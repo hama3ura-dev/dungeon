@@ -242,7 +242,25 @@ p.muted { font-size: 13px; }
 .frow .fn { flex: 1; min-width: 0; display: grid; }
 .frow .fn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facct { font-size: 11px; color: var(--ash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fmark { flex: none; color: var(--torch); font-size: 13px; }
+.fmark { flex: none; min-width: 1em; color: var(--torch); font-size: 13px; }
+/* 職業で しぼりこむ ボタン（一覧の上に 固定） */
+.fbar {
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px;
+  padding-bottom: 4px; background: rgba(11, 10, 9, .96);
+}
+.ffilter {
+  min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--stone-2); color: var(--bone); font-size: 13px; cursor: pointer;
+}
+.ffilter.on { background: var(--torch); border-color: var(--torch); color: var(--ink); }
+.fcomp { margin: 0; font-size: 12px; color: var(--ash); }
+/* 職業の 札 */
+.fjob { flex: none; box-sizing: border-box; width: 4.2em; padding: 1px 0; text-align: center;
+  border-radius: 3px; font-size: 11px; color: var(--ink); }
+.job-fighter { background: #e0806f; }
+.job-thief   { background: #8fcf7a; }
+.job-priest  { background: #8fc0f0; }
+.job-mage    { background: #c7a2f0; }
 
 /* キャラクターの見出し・持ち物 */
 .char-head { display: flex; gap: 10px; align-items: center; }

@@ -1,7 +1,7 @@
 // 酒場：SNS のURLから仲間を召喚する・パーティーを編成する・キャラクターを消す・セーブ／ロード
 
 import { state, save, load, hasSave, alive, MAX_ROSTER, MAX_PARTY } from "./state.js";
-import { JOBS } from "./jobs.js";
+import { JOBS, JOB_ORDER } from "./jobs.js";
 import { STARTER } from "./items/index.js";
 import { giveItem, toggleEquip, recalc, itemName } from "./inventory.js";
 import { parseMisskeyUrl, fetchMisskeyProfile, characterSeed, cleanName, referrerHint, fromMisskeyUser } from "./sns.js";
@@ -205,10 +205,14 @@ async function addHero(auth) {
   return msg;
 }
 
+/** 一覧用の 短い 職業名（札の 幅を そろえるため 3文字まで） */
+const jobLabel = j => (j === "mage" ? "魔法使" : JOBS[j].name);
+
 /** フォロワーの 一覧から 仲間を 選んで 召喚する */
 async function pickFollowers(p, auth) {
-  const users = [];          // 読み込んだ フォロワー（{ info, profile }）
+  const users = [];          // 読み込んだ フォロワー（{ info, profile, seed, job }）
   let nextId = null;
+  let filter = "all";        // 職業で しぼりこみ（"all" か 職業の id）
   const picked = new Set();  // 選んだ acct
   const room = () => MAX_ROSTER - state.roster.length;
   const registered = acct => state.roster.some(c => c.id === acct);
@@ -217,7 +221,12 @@ async function pickFollowers(p, auth) {
     p.log.textContent = "フォロワーを 読み込み中……";
     try {
       const r = await fetchFollowers(auth, nextId);
-      users.push(...r.users.map(u => fromMisskeyUser(u, auth.host)));
+      for (const raw of r.users) {
+        const u = fromMisskeyUser(raw, auth.host);
+        u.seed = await characterSeed(u.info.acct);   // 職業は 召喚する前から わかる（同じ人は いつも同じ）
+        u.job = u.seed.job;
+        users.push(u);
+      }
       nextId = r.nextId;
       p.log.textContent = users.length
         ? `いっしょに 冒険する フォロワーを えらぼう（あと ${room()}人 登録できる。パーティーの 空きは ${MAX_PARTY - state.party.length}人）`
@@ -230,14 +239,30 @@ async function pickFollowers(p, auth) {
 
   return new Promise(resolve => {
     function render() {
-      p.body.innerHTML = `<div class="flist">${users.map((u, i) => {
-        const reg = registered(u.info.acct), sel = picked.has(u.info.acct);
-        return `<button type="button" class="frow ${sel ? "sel" : ""}" data-i="${i}" ${reg ? "disabled" : ""}>
-          ${avatar(u.profile, "sm")}
-          <span class="fn"><span>${esc(u.profile.name)}</span><span class="facct">@${esc(u.info.acct)}</span></span>
-          <span class="fmark">${reg ? "登録済み" : sel ? "✔" : ""}</span>
-        </button>`;
-      }).join("")}</div>`;
+      // 職業ごとの人数（読み込んだ フォロワー）と、しぼりこみの ボタン
+      const count = j => users.filter(u => u.job === j).length;
+      const bar = [["all", "全員", users.length], ...JOB_ORDER.map(j => [j, jobLabel(j), count(j)])]
+        .map(([v, label, n]) => `<button type="button" class="ffilter ${filter === v ? "on" : ""}" data-f="${v}">${label} ${n}</button>`)
+        .join("");
+      // 今のパーティーと 選んだ人の 職業の 内わけ
+      const tally = jobs => JOB_ORDER.map(j => [jobLabel(j),jobs.filter(x => x === j).length])
+        .filter(([, n]) => n).map(([name, n]) => `${name}${n}`).join(" ") || "なし";
+      const chosenJobs = users.filter(u => picked.has(u.info.acct)).map(u => u.job);
+      const comp = `パーティー：${tally(state.party.map(c => c.job))}　／　えらんだ人：${tally(chosenJobs)}`;
+
+      const rows = users.map((u, i) => [u, i]).filter(([u]) => filter === "all" || u.job === filter);
+      p.body.innerHTML = `
+        <div class="fbar">${bar}</div>
+        <p class="fcomp">${comp}</p>
+        <div class="flist">${rows.length ? rows.map(([u, i]) => {
+          const reg = registered(u.info.acct), sel = picked.has(u.info.acct);
+          return `<button type="button" class="frow ${sel ? "sel" : ""}" data-i="${i}" ${reg ? "disabled" : ""}>
+            ${avatar(u.profile, "sm")}
+            <span class="fn"><span>${esc(u.profile.name)}</span><span class="facct">@${esc(u.info.acct)}</span></span>
+            <span class="fjob job-${u.job}">${jobLabel(u.job)}</span>
+            <span class="fmark">${reg ? "登録済み" : sel ? "✔" : ""}</span>
+          </button>`;
+        }).join("") : `<p class="empty">この 職業の フォロワーは まだ いない。${nextId ? "「もっと 見る」で 探そう。" : ""}</p>`}</div>`;
       fixAvatars(p.body);
       const n = picked.size;
       p.cmd.innerHTML = `
@@ -253,6 +278,8 @@ async function pickFollowers(p, auth) {
       resolve();
     }
     function onPick(e) {
+      const f = e.target.closest(".ffilter");
+      if (f) { filter = f.dataset.f; render(); p.body.scrollTop = 0; return; }
       const b = e.target.closest(".frow");
       if (!b || b.disabled) return;
       const acct = users[+b.dataset.i].info.acct;
@@ -280,7 +307,7 @@ async function pickFollowers(p, auth) {
         const names = [];
         for (const u of chosen) {
           if (registered(u.info.acct) || state.roster.length >= MAX_ROSTER) continue;
-          const c = createCharacter(u.info, u.profile, await characterSeed(u.info.acct));
+          const c = createCharacter(u.info, u.profile, u.seed);
           state.roster.push(c);
           if (state.partyIds.length < MAX_PARTY) state.partyIds.push(c.id);
           names.push(c.name);
