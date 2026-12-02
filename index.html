@@ -2,9 +2,35 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- Google アナリティクス（測定ID G-DQ2R6JSDKK）
+     公開ページ（hama3ura-dev.github.io）で開いたときだけ送る。手元の動作確認（localhost）は数えない -->
+<script>
+  if (location.hostname === "hama3ura-dev.github.io") {
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-DQ2R6JSDKK";
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag("js", new Date());
+    gtag("config", "G-DQ2R6JSDKK");
+  }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a09">
 <title>Misskeyの塔 ～藍ちゃんを止めろ～</title>
+<!-- SNS でリンクを貼ったときの表示（画像は tools/og/og.html から作る） -->
+<meta name="description" content="Misskey のフォロワーを仲間に召喚して、暴走した藍ちゃんの待つ5階建ての塔に挑む 3DダンジョンRPG。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Misskeyの塔">
+<meta property="og:title" content="Misskeyの塔 ～藍ちゃんを止めろ～">
+<meta property="og:description" content="Misskey のフォロワーを仲間に召喚して、暴走した藍ちゃんの待つ5階建ての塔に挑む 3DダンジョンRPG。">
+<meta property="og:url" content="https://hama3ura-dev.github.io/dungeon/">
+<meta property="og:image" content="https://hama3ura-dev.github.io/dungeon/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Misskeyの塔 ～藍ちゃんを止めろ～ タイトルと3Dダンジョンの画面">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap">

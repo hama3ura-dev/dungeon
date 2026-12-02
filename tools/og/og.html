@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>OG画像の元（1200×630）</title>
+<!--
+  SNS でリンクを貼ったときに出る画像（img/og.png）の元になるページ。
+  ゲーム本体と同じ dungeon.js で 塔の中（3D）を描き、タイトル画面の塔の手前に斜めに置く。
+
+  作り直し方（PowerShell、このフォルダの2つ上＝ゲームのフォルダで）:
+    python -m http.server 8765
+    & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=15000 --screenshot="img\og.png" "http://localhost:8765/tools/og/og.html"
+
+  ?x=0&y=7&dir=1&map=b1f で 塔の中の 立つ位置・向き・階を変えられる。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="../../css/style.css">
+<style>
+  html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+  body { background: #070818; }
+  #og {
+    position: relative; width: 1200px; height: 630px; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 30% 10%, rgba(98, 116, 255, .45), transparent 55%),
+      linear-gradient(#070818 0%, #151b4d 55%, #0b0a09 100%);
+  }
+  .stars {
+    position: absolute; inset: 0; opacity: .8;
+    background-image:
+      radial-gradient(1.5px 1.5px at 6% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 18% 34%, #cfd8ff, transparent),
+      radial-gradient(1.5px 1.5px at 44% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 58% 26%, #cfd8ff, transparent),
+      radial-gradient(1.5px 1.5px at 71% 6%, #fff, transparent), radial-gradient(1.5px 1.5px at 86% 18%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 94% 44%, #cfd8ff, transparent), radial-gradient(1.5px 1.5px at 66% 52%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 3% 58%, #fff, transparent), radial-gradient(1.5px 1.5px at 52% 70%, #cfd8ff, transparent);
+  }
+  /* 塔（タイトル画面と同じ絵を大きく） */
+  .tower { position: absolute; left: 262px; top: 8px; width: 230px; }
+  .tower svg { width: 100%; height: auto; max-height: none; filter: drop-shadow(0 0 30px rgba(98, 116, 255, .55)); }
+  .tower .t-eye { animation: none; fill: #ff6b8a; }
+
+  /* 塔の中のスクリーンショット風カード */
+  .shot {
+    position: absolute; left: 60px; top: 268px; width: 600px; height: 330px;
+    transform: rotate(-7deg); transform-origin: 50% 50%;
+    border: 6px solid var(--bone); border-radius: 10px; overflow: hidden; background: #000;
+    box-shadow: 0 0 0 3px #000, 0 24px 50px rgba(0, 0, 0, .75), 0 0 60px rgba(98, 116, 255, .25);
+  }
+  .shot #stage { position: absolute; inset: 0; min-height: 0; }
+  .shot .hud { font-size: 18px; top: 10px; left: 14px; }
+  .shot #minimap { width: 110px; height: 110px; top: 10px; right: 10px; }
+
+  /* 文字 */
+  .text { position: absolute; left: 700px; right: 40px; top: 150px; text-align: center; }
+  .title {
+    margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: 82px; line-height: 1.15; letter-spacing: .04em;
+    color: var(--bone); text-shadow: 0 0 3px #000, 0 0 26px rgba(98, 116, 255, .9);
+  }
+  .title .sns { display: block; color: #9fb4ff; font-size: 86px; }
+  .sub {
+    margin: 18px 0 0; font-family: var(--font-pixel); font-size: 38px; color: var(--torch); letter-spacing: .06em;
+    text-shadow: 0 0 12px rgba(231, 166, 80, .6);
+  }
+  .tag {
+    display: inline-block; margin-top: 34px; padding: 8px 18px; border: 2px solid var(--bone); border-radius: 6px;
+    background: rgba(11, 10, 9, .7); font-family: var(--font-pixel); font-size: 22px; color: var(--bone); letter-spacing: .04em;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="og">
+  <div class="stars"></div>
+  <div class="tower" id="tower"></div>
+
+  <div class="shot">
+    <div id="stage">
+      <div class="hud"><div id="floor"></div><div id="pos"></div></div>
+      <canvas id="minimap" width="152" height="152"></canvas>
+      <div id="msg"></div>
+    </div>
+  </div>
+
+  <div class="text">
+    <h1 class="title"><span class="sns">Misskey</span>の塔</h1>
+    <p class="sub">～藍ちゃんを止めろ～</p>
+    <div class="tag">フォロワーと挑む3DダンジョンRPG</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import { createDungeon } from "../../js/dungeon.js";
+import { MAPS } from "../../js/maps/index.js";
+import { TOWER_SVG } from "../../js/title.js";
+
+document.getElementById("tower").innerHTML = TOWER_SVG;
+
+const q = new URLSearchParams(location.search);
+const map = MAPS[q.get("map") ?? "b1f"];
+const x = +(q.get("x") ?? 0), y = +(q.get("y") ?? 7), dir = +(q.get("dir") ?? 1);
+
+// 見えている所だけ オートマップに 描く（少し歩いてきた感じに）
+const visited = [];
+for (let i = 0; i <= 4; i++) visited.push(`${x + i},${y}`);
+for (let j = 3; j <= 6; j++) visited.push(`0,${j}`);
+
+const dungeon = createDungeon({ onMoved() {} });
+dungeon.loadMap(map, { x, y, dir }, visited);
+</script>
+</body>
+</html>

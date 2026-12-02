@@ -1,4 +1,4 @@
-// 地下1階のモンスター（弱い順）と出現テーブル
+// 塔 1階のモンスター（弱い順）と出現テーブル
 // 目安のレベル：1〜3
 
 export const monsters = [
@@ -29,10 +29,19 @@ export const monsters = [
   },
 ];
 
+// 元は6階のモンスター。1階に合わせて弱くした（この階では一番強い）
+monsters.push({
+  id: "shadowwolf", name: "シャドウウルフ", img: "img/monster/wolf.svg",
+  tint: "brightness(.55) saturate(.4) hue-rotate(220deg)",
+  level: 3, hp: [12, 16], def: 1, agi: 15, atk: [1, 4], attacks: 2,
+  exp: 40, gold: [10, 22],
+});
+
 export const encounters = [
   { weight: 4, enemies: [{ id: "slime",    count: [2, 4] }] },
   { weight: 3, enemies: [{ id: "bat",      count: [2, 3] }] },
   { weight: 3, enemies: [{ id: "goblin",   count: [1, 3] }] },
   { weight: 2, enemies: [{ id: "goblin",   count: [1, 2] }, { id: "mushroom", count: [1, 2] }] },
   { weight: 1, enemies: [{ id: "skeleton", count: [1, 1] }, { id: "slime",    count: [1, 2] }] },
+  { weight: 1, enemies: [{ id: "shadowwolf", count: [1, 2] }] },
 ];

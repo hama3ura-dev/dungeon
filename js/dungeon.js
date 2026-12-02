@@ -146,7 +146,7 @@ export function createDungeon({ onMoved }) {
     level.add(ceil);
     for (const kind of ["floor", "ceil"]) mats[kind][0].map?.repeat.set(W, H);
 
-    // 階段の目印（上り＝青、下り＝緑の光）と祭壇の光の玉
+    // 階段の目印（S 下り＝青い光を 床の近くに、> 上り＝緑の光を 天井の近くに）と 藍の部屋の 光の玉
     const marker = (cell, color, y) => {
       if (!cell) return null;
       const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), new THREE.MeshBasicMaterial({ color, fog: false }));
@@ -154,8 +154,8 @@ export function createDungeon({ onMoved }) {
       level.add(mesh);
       return mesh;
     };
-    marker(start, 0x7fb8ff, 0.32);
-    marker(findCell(">"), 0x8dff9a, -0.32);
+    marker(start, 0x7fb8ff, -0.32);
+    marker(findCell(">"), 0x8dff9a, 0.32);
     goalMesh = null;
     if (goal) {
       goalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.12),

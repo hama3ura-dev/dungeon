@@ -1,6 +1,6 @@
 // 起動と、シーン（街／ダンジョン／戦闘／キャンプ）の切り替え
 
-import { state, load, resetState, alive, hasOrb } from "./state.js";
+import { state, load, resetState, alive } from "./state.js";
 import { runTitle } from "./title.js";
 import { captureReferrer } from "./sns.js";
 import { FLOORS, MAPS } from "./maps/index.js";
@@ -8,7 +8,6 @@ import { createDungeon } from "./dungeon.js";
 import { startBattle } from "./battle.js";
 import { openCamp, ask } from "./menu.js";
 import { runTown } from "./town.js";
-import { giveItem } from "./inventory.js";
 import { renderParty, say, BACK } from "./ui.js";
 import { rand, pickWeighted } from "./util.js";
 
@@ -52,11 +51,11 @@ async function goTown(message) {
   dungeon.setPaused(true);
   dungeon.setRendering(false);         // 街にいる間は3Dを描かない
   refresh();
-  await runTown(message);              // 「迷宮へ」を選ぶまで待つ
+  await runTown(message);              // 「塔へ」を選ぶまで待つ
   enterDungeon();
 }
 
-/** 街から迷宮に入る（いつも地下1階の階段から） */
+/** 街から塔に入る（いつも1階の入り口の階段から） */
 function enterDungeon() {
   setMode("dungeon");
   goFloor(FLOORS[0], { at: "S" });
@@ -65,11 +64,11 @@ function enterDungeon() {
   refresh();
 }
 
-/** 階を移る。at: "S"（上り階段に立つ）/ ">"（下り階段に立つ） */
+/** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ） */
 function goFloor(map, pos) {
   state.pos.map = map.id;
   dungeon.loadMap(map, pos, state.visited[map.id] ?? []);
-  dungeon.setGoalVisible(!hasOrb() && !state.flags.cleared);
+  dungeon.setGoalVisible(!state.flags.aiStopped);
   const deepest = state.flags.deepest ?? 1;
   state.flags.deepest = Math.max(deepest, floorIndex(map) + 1);
   say(`${map.name}`, 1800);
@@ -97,44 +96,67 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
 
   const map = currentMap();
   const cell = dungeon.cellAt(x, y);
-  if (cell === "S") upStairs(map);
-  else if (cell === ">") downStairs(map);
-  else if (cell === "G") altar(map);
+  if (cell === "S") downStairs(map);
+  else if (cell === ">") upStairs(map);
+  else if (cell === "G") aiRoom(map);
   else if (Math.random() < map.encounterRate) encounter(map);
 }
 
-/* 上り階段：地下1階なら街へ、それ以外は1つ上の階へ */
-async function upStairs(map) {
+/* 下り階段：1階なら街へ、それ以外は1つ下の階へ */
+async function downStairs(map) {
   pause("menu");
   const i = floorIndex(map);
   if (i === 0) {
-    const r = await ask("上り階段", "地上へ 続く 階段が ある。街へ もどる？", [
+    const r = await ask("塔の 入り口", "外へ 出る 扉が ある。街へ もどる？", [
       { label: "街へ もどる", value: true },
-      { label: "迷宮に とどまる", value: BACK },
+      { label: "塔に とどまる", value: BACK },
     ]);
     if (r === true) return goTown("街へ もどった。宿屋で 休むと 回復し、レベルが 上がる。");
   } else {
-    const up = FLOORS[i - 1];
-    const r = await ask("上り階段", `${up.name}へ 続く 上り階段だ。上る？`, [
-      { label: "上る", value: true },
+    const down = FLOORS[i - 1];
+    const r = await ask("下り階段", `${down.name}へ 続く 下り階段だ。下りる？`, [
+      { label: "下りる", value: true },
       { label: "とどまる", value: BACK },
     ]);
-    if (r === true) goFloor(up, { at: ">" });
+    if (r === true) goFloor(down, { at: ">" });
   }
   resume();
 }
 
-/* 下り階段：1つ下の階へ */
-async function downStairs(map) {
-  const down = FLOORS[floorIndex(map) + 1];
-  if (!down) return;
+/* 上り階段：その階の ボスを 倒していれば 1つ上の階へ */
+async function upStairs(map) {
+  const up = FLOORS[floorIndex(map) + 1];
+  if (!up) return;
   pause("menu");
-  const r = await ask("下り階段", `${down.name}へ 続く 下り階段だ。下りる？\n（下の階ほど モンスターが 強くなる）`, [
-    { label: "下りる", value: true },
+  if (!(await floorBoss(map))) return;               // 負けた・引き返した
+  const r = await ask("上り階段", `${up.name}へ 続く 上り階段だ。上る？\n（上の階ほど モンスターが 強くなる）`, [
+    { label: "上る", value: true },
     { label: "とどまる", value: BACK },
   ]);
-  if (r === true) goFloor(down, { at: "S" });
+  if (r === true) goFloor(up, { at: "S" });
   resume();
+}
+
+/**
+ * その階の ボス戦。倒したら state.flags.bosses[階の id] = true
+ * @returns true（倒した・もう倒してある） / false（引き返した・負けた。負けたときは街へ運ばれている）
+ */
+async function floorBoss(map) {
+  const boss = map.boss;
+  state.flags.bosses ??= {};
+  if (!boss || state.flags.bosses[map.id]) return true;
+
+  const go = await ask(boss.name, boss.text, [
+    { label: "たたかう", value: true },
+    { label: "引き返す", value: BACK },
+  ]);
+  if (go !== true) { resume(); return false; }
+  const result = await fight(boss.enemies, { intro: boss.intro, noFlee: true });
+  if (result === "lost") return false;
+  state.flags.bosses[map.id] = true;
+  pause("menu");
+  await ask(boss.name, `${boss.name}を たおした！`, [{ label: "OK", value: true }]);
+  return true;
 }
 
 /* 戦闘（全滅したら街へ） */
@@ -155,27 +177,17 @@ async function encounter(map) {
   if (result !== "lost") resume();
 }
 
-/* 祭壇：番人を倒して星のオーブを手に入れる */
-async function altar(map) {
-  if (state.flags.cleared || hasOrb()) { say("祭壇は からっぽだ。", 1800); return; }
-
-  if (!state.flags.bossDefeated) {
-    pause("menu");
-    const go = await ask("祭壇", "奥の 祭壇で 星のオーブが 光っている。\nその前に 黒い鎧の 騎士が 立ちはだかっている……", [
-      { label: "たたかう", value: true },
-      { label: "引き返す", value: BACK },
-    ]);
-    if (go !== true) { resume(); return; }
-    const result = await fight(map.boss.enemies, { intro: "やみのきしが 剣を かまえた！", noFlee: true });
-    if (result === "lost") return;
-    state.flags.bossDefeated = true;
-  }
+/* 最上階の 奥：暴走した 藍を 止める */
+async function aiRoom(map) {
+  if (state.flags.aiStopped) { say("藍は 静かに ねむっている。", 1800); return; }
 
   pause("menu");
-  const holder = state.party.find(alive);
-  giveItem(holder, "orb");
+  if (!(await floorBoss(map))) return;
+  state.flags.aiStopped = true;
   dungeon.setGoalVisible(false);
-  await ask("星のオーブ", `${holder.name}は 星のオーブを 手に入れた！\nお城へ 持ち帰ろう。`, [{ label: "OK", value: true }]);
+  await ask("藍", "藍の 暴走が とまった……\n「……あれ？ わたし、なにを していたんでしょう？」\n藍は 正気を 取りもどした！ お城へ 知らせに もどろう。", [
+    { label: "OK", value: true },
+  ]);
   resume();
 }
 

@@ -1,9 +1,15 @@
-// 地下3階（記号の意味は b1f.js を参照）
+// 塔 3階（記号の意味は b1f.js を参照）
 import { encounters } from "../monsters/monster3.js";
 
 export default {
   id: "b3f",
-  name: "迷宮 地下3階",
+  name: "塔 3階",
+  boss: {
+    name: "村上さん",
+    text: "上り階段の 前に、村上さんが 立っている。\n「ここから 先は 通せませんね」",
+    intro: "村上さんが しごとの かおに なった！",
+    enemies: [{ id: "murakami", count: 1 }, { id: "sorcerer", count: 2 }],
+  },
   startDir: 2,
   wallTint: 0xbfe8bf,          // 苔むした石
   layout: [

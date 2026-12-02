@@ -1,9 +1,15 @@
-// 地下2階（記号の意味は b1f.js を参照）
+// 塔 2階（記号の意味は b1f.js を参照）
 import { encounters } from "../monsters/monster2.js";
 
 export default {
   id: "b2f",
-  name: "迷宮 地下2階",
+  name: "塔 2階",
+  boss: {
+    name: "ツチコノ村上さん",
+    text: "上り階段の 前で、ツチコノ村上さんが とぐろを まいている……！",
+    intro: "ツチコノ村上さんが こちらに 気づいた！",
+    enemies: [{ id: "tsuchikonomurakami", count: 1 }, { id: "spider", count: 2 }],
+  },
   startDir: 2,
   wallTint: 0xc8d4ff,          // 青みがかった石
   layout: [

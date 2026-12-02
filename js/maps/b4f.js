@@ -1,9 +1,15 @@
-// 地下4階（記号の意味は b1f.js を参照）
+// 塔 4階（記号の意味は b1f.js を参照）
 import { encounters } from "../monsters/monster4.js";
 
 export default {
   id: "b4f",
-  name: "迷宮 地下4階",
+  name: "塔 4階",
+  boss: {
+    name: "しゅりろ",
+    text: "上り階段の 前で、しゅりろが 端末を たたいている。\n「藍の ところへは 行かせない」",
+    intro: "しゅりろが こちらを ふりむいた！",
+    enemies: [{ id: "shuriro", count: 1 }, { id: "necromancer", count: 1 }],
+  },
   startDir: 2,
   wallTint: 0xffd2a0,          // 赤茶けた岩
   layout: [

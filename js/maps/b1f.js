@@ -1,12 +1,19 @@
-// 地下1階
+// 塔 1階
 // '+' 柱 / '-' '|' 壁 / 'D' 扉 / ' ' 通路
-// 'S' 上り階段（地下1階では街へ） / '>' 下り階段 / 'G' 祭壇（地下6階だけ）
+// 'S' 下り階段（1階では街へ） / '>' 上り階段（手前に その階の ボスが いる） / 'G' 藍の 部屋（5階だけ）
 
 import { encounters } from "../monsters/monster1.js";
 
 export default {
   id: "b1f",
-  name: "迷宮 地下1階",
+  name: "塔 1階",
+  // この階の ボス（上り階段の 前で 待ちかまえている）
+  boss: {
+    name: "巨大にゃんぷっぷ",
+    text: "上り階段の 前を、巨大な にゃんぷっぷが ふさいでいる……！",
+    intro: "巨大にゃんぷっぷが ぷっぷと ふくらんだ！",
+    enemies: [{ id: "giantnyanpuppu", count: 1 }, { id: "slime", count: 2 }],
+  },
   startDir: 2,                 // 階段から降りたときの向き（0北 1東 2南 3西）
   wallTint: 0xffffff,          // 壁の色味（階ごとの雰囲気）
   layout: [

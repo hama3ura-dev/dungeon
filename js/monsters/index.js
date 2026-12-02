@@ -1,6 +1,6 @@
 // モンスターの読み込み口
 // モンスターの中身と出現テーブルは、階ごとのファイルにある：
-//   monster1.js（地下1階） … monster6.js（地下6階）、boss.js（祭壇の番人）
+//   monster1.js（1階） … monster5.js（5階）、boss.js（各階のボス）
 // ここでは、それらを1つにまとめて id で引けるようにしているだけ。
 //
 // ── 各ファイルの書き方 ──
@@ -34,15 +34,14 @@ import * as floor2 from "./monster2.js";
 import * as floor3 from "./monster3.js";
 import * as floor4 from "./monster4.js";
 import * as floor5 from "./monster5.js";
-import * as floor6 from "./monster6.js";
 import * as boss from "./boss.js";
 
-/** 階ごとの出現テーブル（FLOOR_ENCOUNTERS[0] が地下1階） */
-export const FLOOR_ENCOUNTERS = [floor1, floor2, floor3, floor4, floor5, floor6].map(f => f.encounters);
+/** 階ごとの出現テーブル（FLOOR_ENCOUNTERS[0] が1階） */
+export const FLOOR_ENCOUNTERS = [floor1, floor2, floor3, floor4, floor5].map(f => f.encounters);
 
 /** すべてのモンスターを id で引けるようにしたもの */
 export const MONSTERS = Object.fromEntries(
-  [floor1, floor2, floor3, floor4, floor5, floor6, boss]
+  [floor1, floor2, floor3, floor4, floor5, boss]
     .flatMap(f => f.monsters)
     .map(m => [m.id, m])
 );

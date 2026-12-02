@@ -6,7 +6,7 @@
 //   state.party     ↑の id から引いたキャラクターの配列（読み取り専用）
 //   state.gold      所持金（パーティー共通）
 //   state.visited   オートマップで歩いたマス（階ごと）
-//   state.flags     進行状況（bossDefeated: 祭壇の番人を倒した / cleared: ゲームクリア）
+//   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア）
 
 import { recalc } from "./inventory.js";
 export { JOBS } from "./jobs.js";
@@ -21,7 +21,7 @@ function freshState() {
     gold: 300,
     pos: { map: "b1f", x: null, y: null, dir: 0 },
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
-    flags: {},            // bossDefeated / cleared / deepest（到達した一番深い階）
+    flags: {},            // bosses { b1f: true, ... } / aiStopped / cleared / deepest（到達した一番高い階）
   };
 }
 

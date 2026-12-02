@@ -3,7 +3,7 @@
 
 import { hasSave } from "./state.js";
 
-const TOWER_SVG = `
+export const TOWER_SVG = `
 <svg class="t-tower" viewBox="0 0 120 220" aria-hidden="true">
   <defs>
     <radialGradient id="t-glow" cx="50%" cy="50%" r="50%">

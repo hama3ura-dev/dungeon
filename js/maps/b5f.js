@@ -1,9 +1,16 @@
-// 地下5階（記号の意味は b1f.js を参照）
+// 塔 5階（最上階。記号の意味は b1f.js を参照）
+// 'G' の部屋に、暴走した 藍が いる
 import { encounters } from "../monsters/monster5.js";
 
 export default {
   id: "b5f",
-  name: "迷宮 地下5階",
+  name: "塔 5階（最上階）",
+  boss: {
+    name: "藍",
+    text: "部屋の 奥で、藍が ものすごい いきおいで ノートを 投稿しつづけている……\nもう だれの 声も 届いていないようだ。",
+    intro: "藍の 目が 赤く 光った！",
+    enemies: [{ id: "ai", count: 1 }, { id: "reddragon", count: 1 }],
+  },
   startDir: 2,
   wallTint: 0xd4b8ff,          // 紫の結晶が混じった壁
   layout: [
@@ -24,7 +31,7 @@ export default {
     "+ + + +-+ + + + +-+ + + +",
     "| |   | | | | |   |     |",
     "+ +-+-+D+ + +D+-+ + +-+ +",
-    "|   |     |   |>| |     |",
+    "|   |     |   |G| |     |",
     "+-+ +-+ +-+-+-+ + + + + +",
     "| |   |         |   D | |",
     "+ +-+ +-+-+-+-+-+ +-+ + +",
@@ -44,7 +51,7 @@ export default {
     { weight: 1,   id: "tower" },
     { weight: 1,   id: "platemail" },
     { weight: 1,   id: "elvencloak" },
-    { weight: 0.4, id: "flamesword" },
-    { weight: 0.3, id: "dragonmail" },
+    { weight: 0.7, id: "flamesword" },     // 元は6階の宝箱だけで出ていた
+    { weight: 0.6, id: "dragonmail" },
   ],
 };

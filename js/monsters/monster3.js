@@ -1,4 +1,4 @@
-// 地下3階のモンスター（弱い順）と出現テーブル
+// 塔 3階のモンスター（弱い順）と出現テーブル
 // 目安のレベル：5〜8
 
 export const monsters = [
@@ -34,10 +34,19 @@ export const monsters = [
   },
 ];
 
+// 元は6階のモンスター。3階に合わせて弱くした（この階では一番強い）
+monsters.push({
+  id: "crystalgolem", name: "クリスタルゴーレム", img: "img/monster/golem.svg",
+  tint: "hue-rotate(150deg) saturate(2) brightness(1.3)", size: 1.15,
+  level: 8, hp: [50, 60], def: 4, agi: 5, atk: [6, 11], sleepResist: 100,
+  exp: 190, gold: [25, 55],
+});
+
 export const encounters = [
   { weight: 4, enemies: [{ id: "acidslime",      count: [2, 3] }] },
   { weight: 3, enemies: [{ id: "hellhound",      count: [1, 3] }] },
   { weight: 3, enemies: [{ id: "sorcerer",       count: [1, 2] }, { id: "acidslime", count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "stonegolem",     count: [1, 1] }, { id: "sorcerer",  count: [1, 1] }] },
   { weight: 2, enemies: [{ id: "skeletonknight", count: [1, 2] }] },
+  { weight: 1, enemies: [{ id: "crystalgolem",   count: [1, 1] }, { id: "acidslime", count: [0, 2] }] },
 ];

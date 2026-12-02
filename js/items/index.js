@@ -21,7 +21,7 @@ export const ITEMS = {
   longsword:  { name: "ロングソード",   type: "weapon", min: 3, max: 9,  price: 150, jobs: ["fighter"] },
   magestaff:  { name: "まどうしのつえ", type: "weapon", min: 2, max: 6,  price: 300, jobs: ["mage"] },
   battleaxe:  { name: "バトルアックス", type: "weapon", min: 4, max: 12, price: 450, jobs: ["fighter"] },
-  // ↓ ここから下は宝箱でしか手に入らない（地下2階より深い階）
+  // ↓ ここから下は宝箱でしか手に入らない（2階より上の階）
   starstaff:    { name: "ほしのつえ",       type: "weapon", min: 3, max: 8,  price: 1000, jobs: ["mage"] },
   holymace:     { name: "せいなるメイス",   type: "weapon", min: 4, max: 10, price: 1100, jobs: ["fighter", "priest"] },
   mithrilsword: { name: "ミスリルソード",   type: "weapon", min: 5, max: 12, price: 1500, jobs: ["fighter", "thief"] },
@@ -57,7 +57,8 @@ export const ITEMS = {
   },
 
   /* ---------- 大事なもの ---------- */
-  orb: { name: "星のオーブ", type: "key", price: 0, desc: "迷宮の祭壇に眠っていた宝珠。お城へ持ち帰ろう" },
+  // 昔の物語（地下迷宮）の だいじな物。今は 手に入らないが、古いセーブデータに 残っていても 困らないよう 残している
+  orb: { name: "星のオーブ", type: "key", price: 0, desc: "昔の 冒険の 記念の 宝珠" },
 };
 
 // 未鑑定のときの名前

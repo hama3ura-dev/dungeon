@@ -1,4 +1,4 @@
-// 地下4階のモンスター（弱い順）と出現テーブル
+// 塔 4階のモンスター（弱い順）と出現テーブル
 // 目安のレベル：8〜11
 
 export const monsters = [
@@ -35,10 +35,20 @@ export const monsters = [
   },
 ];
 
+// 元は6階のモンスター。4階に合わせて弱くした（この階では一番強い）
+monsters.push({
+  id: "bonedragon", name: "ボーンドラゴン", img: "img/monster/dragon.svg",
+  tint: "grayscale(1) brightness(1.4)", size: 1.15,
+  level: 11, hp: [60, 72], def: 5, agi: 9, atk: [8, 14], sleepResist: 100,
+  spell: { name: "しのいき", chance: 30, target: "all", dmg: [8, 14] },
+  exp: 360, gold: [50, 100],
+});
+
 export const encounters = [
   { weight: 4, enemies: [{ id: "bloodbat",    count: [2, 3] }] },
   { weight: 3, enemies: [{ id: "troll",       count: [1, 2] }] },
   { weight: 3, enemies: [{ id: "evileye",     count: [1, 2] }, { id: "bloodbat", count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "queenspider", count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "necromancer", count: [1, 1] }, { id: "troll",    count: [1, 1] }] },
+  { weight: 1, enemies: [{ id: "bonedragon",  count: [1, 1] }, { id: "bloodbat", count: [0, 2] }] },
 ];
