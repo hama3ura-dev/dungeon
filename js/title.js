@@ -36,6 +36,26 @@ export const TOWER_SVG = `
     <rect x="30" y="132" width="60" height="3"/><rect x="26" y="172" width="68" height="3"/></g>
 </svg>`;
 
+/* タイトルの 絵：img/title.png が あれば それを使い、なければ 上の 塔の絵（SVG）を使う
+   （差し替え方は mod.txt）。読みこみを 待つあいだは 何も 出さず、ちらつかないようにする */
+const TITLE_IMAGE = "img/title.png";
+
+function useTitleImage(box) {
+  let done = false;
+  const show = () => { if (!done) { done = true; box.style.visibility = ""; } };
+  const img = new Image();
+  img.onload = () => {
+    if (done) return;                 // 間に合わなかったら 塔の絵のまま
+    img.className = "t-tower t-tower-img";
+    img.alt = "";
+    box.replaceChildren(img);
+    show();
+  };
+  img.onerror = show;
+  setTimeout(show, 1500);             // 通信が おそいときは 塔の絵を 先に出す
+  img.src = TITLE_IMAGE;
+}
+
 /** タイトル画面を出し、選ばれたら "new" か "continue" を返す */
 export function runTitle() {
   const layer = document.getElementById("title-layer");
@@ -44,7 +64,7 @@ export function runTitle() {
   layer.innerHTML = `
     <div class="t-sky" aria-hidden="true"></div>
     <div class="t-inner">
-      ${TOWER_SVG}
+      <div class="t-art" style="visibility:hidden">${TOWER_SVG}</div>
       <h1 class="t-title"><span class="t-sns">Misskey</span>の塔</h1>
       <p class="t-sub">～藍ちゃんを止めろ～</p>
       <div class="t-menu" role="menu">
@@ -55,6 +75,7 @@ export function runTitle() {
       <button type="button" class="t-bgm" aria-pressed="${bgmEnabled()}">${bgmLabel()}</button>
     </div>`;
   layer.hidden = false;
+  useTitleImage(layer.querySelector(".t-art"));
 
   const buttons = [...layer.querySelectorAll(".t-menu button")];
   const enabled = () => buttons.filter(b => !b.disabled);
