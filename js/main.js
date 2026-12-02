@@ -21,6 +21,10 @@ function setMode(m) {
   document.body.dataset.mode = m;      // CSS で移動ボタンなどの表示を切り替える
 }
 
+/* 前の戦闘から 何歩 歩いたか（戦闘が 起きたら 0 にもどす） */
+const ENCOUNTER_MAX = 30;
+let calmSteps = 0;
+
 function refresh() {
   renderParty();
   goldEl.textContent = `${state.gold} G`;
@@ -106,7 +110,11 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   if (cell === "S") downStairs(map);
   else if (cell === ">") upStairs(map);
   else if (cell === "G") aiRoom(map);
-  else if (Math.random() < map.encounterRate) encounter(map);
+  else {
+    // 1歩ごとに encounterRate の確率で戦闘。ENCOUNTER_MAX 歩 歩いても 出なければ 必ず出す
+    calmSteps++;
+    if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map);
+  }
 }
 
 /* 下り階段：1階なら街へ、それ以外は1つ下の階へ */
@@ -176,6 +184,7 @@ async function fight(enemies, opts) {
 }
 
 async function encounter(map) {
+  calmSteps = 0;
   const pattern = pickWeighted(map.encounters);
   const enemies = pattern.enemies
     .map(e => ({ id: e.id, count: rand(e.count[0], e.count[1]) }))
