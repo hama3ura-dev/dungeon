@@ -70,6 +70,29 @@ export function createDungeon({ onMoved }) {
     applyTex(kind, setupTex(new THREE.CanvasTexture(TEX_GEN[kind]()), kind));
     loader.load(`img/${kind}.png`, tex => applyTex(kind, setupTex(tex, kind)), undefined, () => {});
   }
+  /* 階段の 絵：下り＝床に 描いた「地下へ 降りる 石段」、上り＝天井へ 続く 石段（立体）。
+     img/stairs_down.png（床の絵）・img/stairs_up.png（上り階段の 石）が あれば それを使う */
+  const stairMats = {
+    down:  new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    top:   new THREE.MeshBasicMaterial(),       // 段の 上の面
+    front: new THREE.MeshBasicMaterial(),       // 段の 前と 横の面（暗め）
+    hole:  new THREE.MeshBasicMaterial({ color: 0x030303 }),   // 上り階段の 上の 天井の 穴
+  };
+  const stairTex = kind => {
+    const t = new THREE.CanvasTexture(STAIR_GEN[kind]());
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;
+    t.anisotropy = maxAniso;
+    return t;
+  };
+  stairMats.down.map = stairTex("down");
+  stairMats.top.map = stairMats.front.map = stairTex("up");
+  loader.load("img/stairs_down.png", t => { stairMats.down.map = setupTex(t, "stairs"); stairMats.down.needsUpdate = true; }, undefined, () => {});
+  loader.load("img/stairs_up.png", t => {
+    stairMats.top.map = stairMats.front.map = setupTex(t, "stairs");
+    stairMats.top.needsUpdate = stairMats.front.needsUpdate = true;
+  }, undefined, () => {});
+
   /** 階ごとの色味：壁・扉・床・天井に色を掛ける */
   function setTint(hex) {
     const c = new THREE.Color(hex);
@@ -79,6 +102,9 @@ export function createDungeon({ onMoved }) {
     mats.door[1].color.set(0xb4b0aa);
     mats.floor[0].color.copy(c).lerp(new THREE.Color(0xffffff), 0.5);
     mats.ceil[0].color.copy(c).multiplyScalar(0.8);
+    stairMats.down.color.copy(mats.floor[0].color);
+    stairMats.top.color.copy(c).lerp(new THREE.Color(0xffffff), 0.5);
+    stairMats.front.color.copy(c).multiplyScalar(0.42);
   }
 
   /* ================= 階の読み込み ================= */
@@ -98,6 +124,47 @@ export function createDungeon({ onMoved }) {
   function findCell(ch) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (cellAt(x, y) === ch) return { x, y };
     return null;
+  }
+
+  /** 階段の 向き：壁に 向かって 上る（下る）。反対側が 通路に なっている 壁を 選ぶ */
+  function stairDir(c) {
+    for (let d = 0; d < 4; d++) if (edge(c.x, c.y, d) === WALL && edge(c.x, c.y, (d + 2) % 4) !== WALL) return d;
+    for (let d = 0; d < 4; d++) if (edge(c.x, c.y, d) === WALL) return d;
+    return 0;
+  }
+
+  /* 階段は「北（-z）へ 向かって 上る・下る」形で 作り、向き d に 回す */
+  const turn = d => -d * Math.PI / 2;
+
+  /** 下り階段：床に 描いた 石段の 絵（手前が 入り口、奥へ 行くほど 深く 暗い） */
+  function downStairs(c, d) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), stairMats.down);
+    m.rotation.order = "YXZ";
+    m.rotation.set(-Math.PI / 2, turn(d), 0);
+    m.position.set(c.x, -0.5, c.y);
+    return m;
+  }
+
+  /** 上り階段：マスの 奥半分に 石段を 積み、天井の 穴へ 続く */
+  function upStairs(c, d) {
+    const g = new THREE.Group();
+    const N = 8, front = 0.02, back = -0.48, w = 0.9;
+    const step = (front - back) / N;
+    for (let i = 0; i < N; i++) {
+      const zf = front - i * step, hgt = (i + 1) / N;
+      const box = new THREE.BoxGeometry(w, hgt, zf - back);
+      const f = stairMats.front, t = stairMats.top;
+      const mesh = new THREE.Mesh(box, [f, f, t, f, f, f]);      // 面の順: +x,-x,+y,-y,+z,-z
+      mesh.position.set(0, -0.5 + hgt / 2, (zf + back) / 2);
+      g.add(mesh);
+    }
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.5), stairMats.hole);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.set(0, 0.497, -0.23);
+    g.add(hole);
+    g.rotation.y = turn(d);
+    g.position.set(c.x, 0, c.y);
+    return g;
   }
 
   /**
@@ -146,16 +213,10 @@ export function createDungeon({ onMoved }) {
     level.add(ceil);
     for (const kind of ["floor", "ceil"]) mats[kind][0].map?.repeat.set(W, H);
 
-    // 階段の目印（S 下り＝青い光を 床の近くに、> 上り＝緑の光を 天井の近くに）と 藍の部屋の 光の玉
-    const marker = (cell, color, y) => {
-      if (!cell) return null;
-      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), new THREE.MeshBasicMaterial({ color, fog: false }));
-      mesh.position.set(cell.x, y, cell.y);
-      level.add(mesh);
-      return mesh;
-    };
-    marker(start, 0x7fb8ff, -0.32);
-    marker(findCell(">"), 0x8dff9a, 0.32);
+    // 階段（S 下り＝床に 地下へ 降りる 石段の 絵、> 上り＝天井へ 続く 石段）と 藍の部屋の 光の玉
+    const down = findCell("S"), up = findCell(">");
+    if (down) level.add(downStairs(down, stairDir(down)));
+    if (up) level.add(upStairs(up, stairDir(up)));
     goalMesh = null;
     if (goal) {
       goalMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.12),
@@ -356,6 +417,79 @@ function drawBricks(g, r) {
     }
   }
 }
+/* 階段の 絵（128×128）。下り：絵の 下が 入り口、上へ 行くほど 深く 暗い */
+function makeCanvas128(draw) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  draw(g);
+  return c;
+}
+function grainRect(g, r, amt, x, y, w, h) {
+  const img = g.getImageData(x, y, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const n = (r() - 0.5) * amt;
+    d[i] += n; d[i+1] += n; d[i+2] += n;
+  }
+  g.putImageData(img, x, y);
+}
+const STAIR_GEN = {
+  down: () => makeCanvas128(g => {
+    const r = rng(41);
+    // まわりの 石の ふち（石を 並べた 枠）
+    g.fillStyle = "#1c1916"; g.fillRect(0, 0, 128, 128);
+    const stone = (x, y, w, h) => {
+      const v = 96 + Math.floor(r() * 26);
+      g.fillStyle = `rgb(${v+8},${v+2},${v-8})`; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+      g.fillStyle = "rgba(255,240,220,.16)"; g.fillRect(x + 1, y + 1, w - 2, 1);
+      g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x + 1, y + h - 2, w - 2, 1);
+    };
+    for (let x = 0; x < 128; x += 16) { stone(x, 0, 16, 12); stone(x, 116, 16, 12); }
+    for (let y = 12; y < 116; y += 13) { stone(0, y, 14, 13); stone(114, y, 14, 13); }
+    // 穴の 中：両側の 壁（奥ほど 狭く 暗い）
+    const top = 12, bottom = 116, left = 14, right = 114;
+    const grad = g.createLinearGradient(0, top, 0, bottom);
+    grad.addColorStop(0, "#000"); grad.addColorStop(1, "#2b2620");
+    g.fillStyle = grad; g.fillRect(left, top, right - left, bottom - top);
+    // 石段：手前（下）から 奥（上）へ、だんだん 細く 暗く なる
+    const heights = [16, 14, 12, 11, 10, 9, 8];
+    let y = bottom, inset = 2;
+    heights.forEach((hgt, k) => {
+      const v = Math.max(18, 150 - k * 20);
+      const x0 = left + inset, x1 = right - inset;
+      g.fillStyle = `rgb(${v+6},${v},${v-8})`;                     // 段の 上の面
+      g.fillRect(x0, y - hgt, x1 - x0, hgt);
+      g.fillStyle = `rgba(255,240,220,${0.22 - k * 0.03})`;         // 段の ふちの 光
+      g.fillRect(x0, y - hgt, x1 - x0, 1);
+      g.fillStyle = "rgba(0,0,0,.55)";                              // 次の 段との さかい目の 影
+      g.fillRect(x0, y - hgt - 2, x1 - x0, 2);
+      for (let j = 0; j < 2; j++) {                                 // 石の つぎ目
+        const sx = x0 + Math.floor(((j + 1) / 3 + (r() - 0.5) * 0.12) * (x1 - x0));
+        g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(sx, y - hgt, 1, hgt);
+      }
+      y -= hgt + 2;
+      inset += 4;
+    });
+    // いちばん 奥は 闇
+    const dark = g.createLinearGradient(0, top, 0, y + 4);
+    dark.addColorStop(0, "rgba(0,0,0,1)"); dark.addColorStop(1, "rgba(0,0,0,.6)");
+    g.fillStyle = dark; g.fillRect(left, top, right - left, y + 4 - top);
+    grainRect(g, r, 16, 0, 0, 128, 128);
+  }),
+  up: () => makeCanvas(g => {
+    const r = rng(53);
+    g.fillStyle = "#86807a"; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 3; i++) {                                    // 石の つぎ目
+      const x = 10 + Math.floor(r() * 44);
+      g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x, 0, 1, 64);
+    }
+    g.fillStyle = "rgba(255,245,230,.25)"; g.fillRect(0, 0, 64, 3);   // ふちの 光
+    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 61, 64, 3);
+    grain(g, r, 26);
+  }),
+};
+
 const TEX_GEN = {
   wall: () => makeCanvas(g => { const r = rng(7); drawBricks(g, r); grain(g, r, 18); }),
   door: () => makeCanvas(g => {
