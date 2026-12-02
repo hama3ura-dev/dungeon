@@ -6,7 +6,7 @@ import { captureReferrer } from "./sns.js";
 import { resumeAfterLogin } from "./miauth.js";
 import { FLOORS, MAPS } from "./maps/index.js";
 import { createDungeon } from "./dungeon.js";
-import { startBattle } from "./battle.js";
+import { startBattle, takeAlarm } from "./battle.js";
 import { openCamp, ask } from "./menu.js";
 import { runTown } from "./town.js";
 import { renderParty, say, BACK } from "./ui.js";
@@ -265,8 +265,11 @@ async function encounter(map) {
   const enemies = pattern.enemies
     .map(e => ({ id: e.id, count: rand(e.count[0], e.count[1]) }))
     .filter(e => e.count > 0);
-  const result = await fight(enemies, { treasure: { rate: map.treasureRate, table: map.treasure } });
-  if (result !== "lost") resume();
+  const floor = FLOORS.indexOf(map) + 1;              // わなの 強さに 使う
+  const result = await fight(enemies, { treasure: { rate: map.treasureRate, table: map.treasure, floor } });
+  if (result === "lost") return;
+  if (takeAlarm()) return encounter(map);              // 宝箱の「けいほう」の わな：続けて 戦闘
+  resume();
 }
 
 /* 最上階の 奥：暴走した 藍を 止める */

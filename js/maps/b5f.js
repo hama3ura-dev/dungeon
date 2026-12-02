@@ -57,5 +57,6 @@ export default {
     { weight: 1,   id: "elvencloak" },
     { weight: 0.7, id: "flamesword" },     // 元は6階の宝箱だけで出ていた
     { weight: 0.6, id: "dragonmail" },
+    { weight: 0.8, id: "elvenbow" },     // 飛び道具（宝箱だけ）
   ],
 };

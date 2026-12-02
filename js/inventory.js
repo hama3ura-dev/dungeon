@@ -21,7 +21,7 @@ export function itemName(it) {
 export function itemDesc(it) {
   const d = ITEMS[it.id];
   if (it.known === false) return "効果は 鑑定するまで わからない";
-  if (d.type === "weapon") return `攻撃 ${d.min}-${d.max}`;
+  if (d.type === "weapon") return `攻撃 ${d.min}-${d.max}${d.ranged ? "　飛び道具（後列から攻撃できる）" : ""}`;
   if (d.type === "armor" || d.type === "shield") return `防御 +${d.def}`;
   return d.desc ?? "";
 }
@@ -30,6 +30,9 @@ export function canEquip(c, it) {
   const d = ITEMS[it.id];
   return EQUIP_TYPES.includes(d.type) && (!d.jobs || d.jobs.includes(c.job));
 }
+
+/** 飛び道具を 装備しているか（後列からも 攻撃できる） */
+export const hasRanged = c => c.items.some(i => i.eq && ITEMS[i.id].ranged);
 
 /** 装備から攻撃力・防御力を計算し直す（rules.js は c.weapon と c.def を使う） */
 export function recalc(c) {

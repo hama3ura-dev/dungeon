@@ -7,7 +7,7 @@ import { RULES, expNeeded } from "./rules.js";
 import { MONSTERS } from "./monsters/index.js";
 import { spellsFor } from "./spells/index.js";
 import { ITEMS } from "./items/index.js";
-import { itemName, isTool, isEquipment, removeItem, giveItem } from "./inventory.js";
+import { itemName, isTool, isEquipment, removeItem, giveItem, hasRanged } from "./inventory.js";
 import { rand, chance, pick, pickWeighted } from "./util.js";
 import { choose, BACK, renderParty, waitOrSkip } from "./ui.js";
 
@@ -161,11 +161,13 @@ async function commandPhase(opts) {
     const c = actors[i];
     refresh(state.party.indexOf(c));
     const isFront = frontRow(state.party).includes(c);
+    const canFight = isFront || hasRanged(c);          // 飛び道具なら 後列からも 届く
     const spells = spellsFor(c).filter(s => s.mp <= c.mp);
     const tools = c.items.filter(isTool);
 
     const options = [
-      { label: "たたかう", value: "fight", disabled: !isFront, note: isFront ? "" : "後列からは届かない" },
+      { label: "たたかう", value: "fight", disabled: !canFight,
+        note: canFight ? (isFront ? "" : "飛び道具で こうげき") : "後列からは届かない（飛び道具なら 届く）" },
       { label: "じゅもん", value: "spell", disabled: !spells.length },
       { label: "どうぐ",   value: "item",  disabled: !tools.length },
       { label: "ぼうぎょ", value: "defend", note: "受けるダメージ半分" },
@@ -441,6 +443,7 @@ async function finish(result, opts) {
       }
     }
     await treasure(opts.treasure, winners);
+    if (!state.party.some(alive)) result = "lost";     // わなで 全滅することも ある
   }
   if (result === "lost") await log("パーティーは ぜんめつした…", 900);
 
@@ -458,14 +461,107 @@ async function finish(result, opts) {
   return result;
 }
 
-/** 宝箱：武器・鎧・盾は未鑑定で手に入る */
+/* ================= 戦闘のあとの 宝箱と わな ================= */
+
+// わなの 種類（weight は 出やすさ、minFloor はその階から 出る）
+const TRAPS = [
+  { id: "needle", name: "どくばり", weight: 4, minFloor: 1 },
+  { id: "bomb",   name: "ばくだん", weight: 3, minFloor: 1 },
+  { id: "gas",    name: "どくガス", weight: 2, minFloor: 2 },
+  { id: "alarm",  name: "けいほう", weight: 2, minFloor: 2 },
+];
+
+// 「けいほう」の わなが 鳴ったら true（main.js が 続けて 戦闘を 起こす）
+let alarmRang = false;
+export function takeAlarm() { const a = alarmRang; alarmRang = false; return a; }
+
+/** わなが 作動する */
+async function springTrap(trap, who, floor) {
+  await log(`${trap.name}の わなが さどうした！`, 600);
+  const living = state.party.filter(alive);
+  if (trap.id === "needle") {
+    const t = alive(who) ? who : pick(living);
+    await hurt(t, rand(1, 3) * floor);
+    if (alive(t)) { t.status.poison = true; refresh(); await log(`${t.name}は どくに おかされた！`); }
+  } else if (trap.id === "bomb") {
+    for (const t of living) await hurt(t, rand(2, 4) * floor);
+  } else if (trap.id === "gas") {
+    for (const t of living) {
+      if (chance(25)) { await log(`${t.name}は いきを とめて ふせいだ。`, 380); continue; }
+      t.status.poison = true;
+      refresh();
+      await log(`${t.name}は どくに おかされた！`, 380);
+    }
+  } else if (trap.id === "alarm") {
+    alarmRang = true;
+    await log("けたたましい 音が なりひびいた！ モンスターが あつまってくる…！", 900);
+  }
+}
+
+/** 宝箱：わなを しらべる・はずす・あける・立ち去る。武器・鎧・盾は未鑑定で手に入る */
 async function treasure(t, winners) {
   if (!t || !chance(t.rate * 100)) return;
   const { id } = pickWeighted(t.table);
   const known = !["weapon", "armor", "shield"].includes(ITEMS[id].type);
+  const floor = t.floor ?? 1;
+  const trap = chance(RULES.trapChance(floor))
+    ? pickWeighted(TRAPS.filter(x => x.minFloor <= floor)) : null;
+  const inspected = new Set();          // しらべた人（1人 1回まで）
+  let hint = "";                        // しらべて わかったこと
+
   await log("たからばこを みつけた！", 600);
-  const taker = winners.find(c => giveItem(c, id, known));
+  const who = (title, rate) => choose(ui.cmd, title, [
+    ...state.party.filter(alive).map(c => ({ label: c.name, value: c,
+      disabled: title.startsWith("だれが しらべる") && inspected.has(c),
+      note: `${rate(c)}${title.startsWith("だれが しらべる") && inspected.has(c) ? "　もう しらべた" : ""}` })),
+    { label: "もどる", value: BACK },
+  ]);
+  const skill = r => r >= 70 ? "とくい" : r >= 40 ? "ふつう" : "にがて";
+
+  while (true) {
+    const cmd = await choose(ui.cmd, `たからばこ${hint ? "（" + hint + "）" : ""}`, [
+      { label: "わなを しらべる", value: "inspect", note: "盗賊が とくい" },
+      { label: "わなを はずす",   value: "disarm",  note: "しっぱいすると わなが 作動" },
+      { label: "あける",         value: "open" },
+      { label: "立ち去る",       value: "leave" },
+    ]);
+    if (cmd === "leave") { await log("たからばこを そのままにして 立ち去った。", 500); return; }
+
+    if (cmd === "inspect") {
+      const c = await who("だれが しらべる？", c => skill(RULES.trapInspectChance(c, floor)));
+      if (c === BACK) continue;
+      inspected.add(c);
+      await log(`${c.name}は たからばこを しらべた……`, 500);
+      if (chance(RULES.trapInspectChance(c, floor))) {
+        hint = trap ? `${trap.name}の わな` : "わなは ない";
+        await log(trap ? `「${trap.name}」の わなが しかけてある！` : "わなは なさそうだ。", 600);
+      } else {
+        await log("よく わからなかった。", 500);
+      }
+      continue;
+    }
+
+    if (cmd === "disarm") {
+      const c = await who("だれが はずす？", c => skill(RULES.trapDisarmChance(c, floor)));
+      if (c === BACK) continue;
+      await log(`${c.name}は わなを はずそうとした……`, 500);
+      if (!trap) await log("わなは かかっていなかった。", 500);
+      else if (chance(RULES.trapDisarmChance(c, floor))) await log(`${trap.name}の わなを はずした！`, 600);
+      else await springTrap(trap, c, floor);
+      break;
+    }
+
+    if (cmd === "open") {
+      const c = state.party.find(alive);
+      if (trap) await springTrap(trap, c, floor);
+      break;
+    }
+  }
+  if (!state.party.some(alive)) return;
+
+  await log("たからばこを あけた。", 400);
+  const taker = state.party.filter(alive).find(c => giveItem(c, id, known));
   if (!taker) { await log("しかし みんなの もちものが いっぱいだ…", 700); return; }
   const it = taker.items[taker.items.length - 1];
-  await log(`${taker.name}は ${itemName(it)}を てにいれた。${isEquipment(it) && !known ? "（武器屋で鑑定できる）" : ""}`, 800);
+  await log(`${taker.name}は ${itemName(it)}を てにいれた。${isEquipment(it) && !known ? "（武器屋か 盗賊が 鑑定できる）" : ""}`, 800);
 }

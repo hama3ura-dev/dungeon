@@ -52,5 +52,6 @@ export default {
     { weight: 1,   id: "kite" },
     { weight: 0.6, id: "holymace" },
     { weight: 0.6, id: "elvencloak" },
+    { weight: 0.8, id: "crossbow" },     // 飛び道具
   ],
 };

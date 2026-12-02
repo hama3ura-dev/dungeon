@@ -56,5 +56,6 @@ export default {
     { weight: 0.6, id: "mithrilsword" },
     { weight: 0.6, id: "tower" },
     { weight: 0.5, id: "platemail" },
+    { weight: 0.6, id: "elvenbow" },     // 飛び道具（宝箱だけ）
   ],
 };

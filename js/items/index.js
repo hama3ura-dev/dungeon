@@ -6,6 +6,7 @@
 //   def    鎧・盾の防御力
 //   price  武器屋での値段（売値はこの半分）
 //   jobs   装備できる職業（省略すると全職業）
+//   ranged 飛び道具（true なら 後列からも「たたかう」が できる）
 //   use    道具を使ったときの処理  async (ctx, 使った人, 対象) => { ... }
 //
 // 宝箱から出た武器・鎧・盾は「未鑑定」で、武器屋で鑑定するまで本当の名前がわからない。
@@ -26,6 +27,13 @@ export const ITEMS = {
   holymace:     { name: "せいなるメイス",   type: "weapon", min: 4, max: 10, price: 1100, jobs: ["fighter", "priest"] },
   mithrilsword: { name: "ミスリルソード",   type: "weapon", min: 5, max: 12, price: 1500, jobs: ["fighter", "thief"] },
   flamesword:   { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 16, price: 4000, jobs: ["fighter"] },
+
+  // 飛び道具（ranged: true）：後列からでも「たたかう」が できる。そのぶん 同じ値段の 剣より 弱め
+  sling:     { name: "スリング",     type: "weapon", min: 1, max: 3,  price: 25,  ranged: true },
+  shortbow:  { name: "ショートボウ", type: "weapon", min: 2, max: 5,  price: 90,  ranged: true, jobs: ["fighter", "thief"] },
+  knives:    { name: "なげナイフ",   type: "weapon", min: 2, max: 6,  price: 140, ranged: true, jobs: ["thief"] },
+  crossbow:  { name: "クロスボウ",   type: "weapon", min: 3, max: 8,  price: 400, ranged: true, jobs: ["fighter", "thief"] },
+  elvenbow:  { name: "エルフのゆみ", type: "weapon", min: 5, max: 11, price: 1800, ranged: true, jobs: ["fighter", "thief"] },  // 宝箱だけ
 
   /* ---------- 鎧 ---------- */
   clothes: { name: "ぬののふく",       type: "armor", def: 1, price: 15 },
@@ -71,6 +79,7 @@ for (const [id, d] of Object.entries(ITEMS)) {
 // 武器屋の品ぞろえ（宝箱でしか手に入らない物は入れない）
 export const SHOP_STOCK = [
   "staff", "dagger", "mace", "shortsword", "longsword",
+  "sling", "shortbow", "knives", "crossbow",
   "clothes", "robe", "leather", "chain",
   "buckler", "kite",
   "herb", "highherb", "antidote",

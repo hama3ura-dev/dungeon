@@ -97,6 +97,7 @@ async function charShop(p, c) {
       if (it === BACK) continue;
       state.gold -= identifyFee(it);
       it.known = true;
+      delete it.fail;                       // 盗賊が 鑑定に 失敗した 記録（menu.js）
       recalc(c);
       p.log.textContent = `店主「ふむ……こいつは『${itemName(it)}』だな。${itemDesc(it)}」`;
     }

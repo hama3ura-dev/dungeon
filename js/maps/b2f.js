@@ -52,5 +52,6 @@ export default {
     { weight: 0.8, id: "magestaff" },
     { weight: 0.6, id: "battleaxe" },
     { weight: 0.4, id: "mithril" },
+    { weight: 0.8, id: "knives" },       // 飛び道具
   ],
 };

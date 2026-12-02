@@ -57,6 +57,29 @@ export const RULES = {
 
   /** 毎ターン終わりに眠りから覚める確率（%） */
   wakeChance: 35,
+
+  /* ---------- 宝箱の わな（floor は 階の 数 1〜5） ---------- */
+  /** 宝箱に わなが かかっている確率（%）：上の階ほど 高い */
+  trapChance(floor) {
+    return clamp(30 + floor * 8, 0, 90);
+  },
+  /** わなを しらべて 正しく わかる確率（%）：盗賊は 得意 */
+  trapInspectChance(c, floor) {
+    return c.job === "thief"
+      ? clamp(65 + c.level * 4 + (c.agi - 10) * 3 - floor * 3, 10, 95)
+      : clamp(20 + c.level * 2 - floor * 3, 5, 50);
+  },
+  /** わなを はずせる確率（%）：失敗すると わなが 作動する */
+  trapDisarmChance(c, floor) {
+    return c.job === "thief"
+      ? clamp(55 + c.level * 5 + (c.agi - 10) * 3 - floor * 5, 5, 95)
+      : clamp(10 + c.level * 2 - floor * 3, 2, 40);
+  },
+
+  /** 盗賊が 未鑑定品を 鑑定できる確率（%）。値段の 高い品ほど むずかしい */
+  appraiseChance(c, price) {
+    return clamp(45 + c.level * 5 + (c.int - 10) * 2 + (c.agi - 10) * 2 - Math.floor(price / 100), 10, 95);
+  },
 };
 
 /** 防御力（ぼうぎょの呪文などの上乗せ込み） */
