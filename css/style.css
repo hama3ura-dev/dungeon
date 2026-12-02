@@ -230,6 +230,20 @@ p.muted { font-size: 13px; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; }
 .stats div { display: flex; justify-content: space-between; border-bottom: 1px dotted var(--line); }
 
+/* フォロワーの一覧（Misskey から召喚） */
+.flist { display: grid; gap: 4px; }
+.frow {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 8px; text-align: left;
+  border: 1px solid var(--line); border-radius: 4px; background: rgba(42, 37, 32, .6); color: var(--bone);
+  font-size: 14px; cursor: pointer;
+}
+.frow.sel { border-color: var(--torch); background: rgba(231, 166, 80, .18); }
+.frow:disabled { opacity: .5; cursor: default; }
+.frow .fn { flex: 1; min-width: 0; display: grid; }
+.frow .fn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facct { font-size: 11px; color: var(--ash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmark { flex: none; color: var(--torch); font-size: 13px; }
+
 /* キャラクターの見出し・持ち物 */
 .char-head { display: flex; gap: 10px; align-items: center; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; }

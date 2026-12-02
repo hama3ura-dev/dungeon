@@ -11,10 +11,18 @@ import { esc } from "./util.js";
 
 const layer = document.getElementById("town-layer");
 
-/** 街の画面。塔に入ると決めたら終わる */
-export async function runTown(message = "") {
+/**
+ * 街の画面。塔に入ると決めたら終わる
+ * @param opts.tavern "login" / "cancel"：Misskey ログインから もどってきた → 酒場の 続きから始める
+ */
+export async function runTown(message = "", opts = {}) {
   const p = openPanel(layer, "");
   let note = message;
+
+  if (opts.tavern) {
+    await tavern(p, { login: opts.tavern, note: message });
+    note = "";
+  }
 
   while (true) {
     p.setTitle("城下町 ルーメン");

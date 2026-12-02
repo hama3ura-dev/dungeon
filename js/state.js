@@ -58,14 +58,19 @@ export function hasSave() {
 }
 export function load() {
   try {
-    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!data) return false;
-    resetState();
-    Object.assign(state, data);
-    // 古いセーブ（地図が1階分だけの配列）を階ごとの形に直す
-    if (Array.isArray(state.visited)) state.visited = { b1f: state.visited };
-    state.visited ??= {};
-    state.roster.forEach(recalc);
-    return true;
+    return restore(JSON.parse(localStorage.getItem(SAVE_KEY)));
   } catch { return false; }
+}
+
+/** JSON から読んだデータで state を置きかえる（セーブの読み込みと、Misskey ログインから もどったとき） */
+export function restore(data) {
+  if (!data) return false;
+  resetState();
+  Object.assign(state, data);
+  // 古いセーブ（地図が1階分だけの配列）を階ごとの形に直す
+  if (Array.isArray(state.visited)) state.visited = { b1f: state.visited };
+  state.visited ??= {};
+  state.flags ??= {};
+  state.roster.forEach(recalc);
+  return true;
 }

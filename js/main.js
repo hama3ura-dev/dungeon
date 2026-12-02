@@ -3,6 +3,7 @@
 import { state, load, resetState, alive } from "./state.js";
 import { runTitle } from "./title.js";
 import { captureReferrer } from "./sns.js";
+import { resumeAfterLogin } from "./miauth.js";
 import { FLOORS, MAPS } from "./maps/index.js";
 import { createDungeon } from "./dungeon.js";
 import { startBattle } from "./battle.js";
@@ -36,22 +37,28 @@ dungeon = createDungeon({ onMoved });
 dungeon.setPaused(true);
 dungeon.setRendering(false);           // タイトル画面の間は3Dを描かない
 
-setMode("title");
-const choice = await runTitle();       // 「はじめから」/「とちゅうから」を選ぶまで待つ
-if (choice === "new") resetState();
-const loaded = choice === "continue" && load();
+// Misskey でログインして もどってきたときは、タイトルを出さずに 酒場の 続きから
+const back = resumeAfterLogin();
+if (back) {
+  goTown(back === "login" ? "" : "Misskey での ログインを とりやめた。", { tavern: back });
+} else {
+  setMode("title");
+  const choice = await runTitle();     // 「はじめから」/「とちゅうから」を選ぶまで待つ
+  if (choice === "new") resetState();
+  const loaded = choice === "continue" && load();
 
-goTown(loaded
-  ? "セーブデータを 読み込んだ。"
-  : "ようこそ、城下町へ。まずは 酒場で 仲間を 召喚しよう。");
+  goTown(loaded
+    ? "セーブデータを 読み込んだ。"
+    : "ようこそ、城下町へ。まずは 酒場で 仲間を 召喚しよう。");
+}
 
 /* ================= 街 ================= */
-async function goTown(message) {
+async function goTown(message, opts) {
   setMode("town");
   dungeon.setPaused(true);
   dungeon.setRendering(false);         // 街にいる間は3Dを描かない
   refresh();
-  await runTown(message);              // 「塔へ」を選ぶまで待つ
+  await runTown(message, opts);        // 「塔へ」を選ぶまで待つ
   enterDungeon();
 }
 

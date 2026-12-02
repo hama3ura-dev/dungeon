@@ -90,6 +90,25 @@ export async function fetchMisskeyProfile({ server, username, host }, { timeout 
   }
 }
 
+/**
+ * Misskey の API が返すユーザー（UserLite）を、召喚に使う形にする
+ * @param server 問い合わせたサーバー（u.host が null なら、このサーバーの人）
+ */
+export function fromMisskeyUser(u, server) {
+  const host = u.host && u.host.toLowerCase() !== server.toLowerCase() ? u.host : null;
+  return {
+    info: {
+      server, username: u.username, host,
+      acct: `${u.username}@${host ?? server}`.toLowerCase(),
+      url: `https://${server}/@${u.username}${host ? "@" + host : ""}`,
+    },
+    profile: {
+      name: cleanName(u.name || u.username),
+      icon: typeof u.avatarUrl === "string" && u.avatarUrl.startsWith("https://") ? u.avatarUrl : "",
+    },
+  };
+}
+
 /** 表示名を整える：カスタム絵文字 :xxx: を除き、12文字までにする */
 export function cleanName(name) {
   const s = String(name).replace(/:[\w@.-]+:/g, "").replace(/\s+/g, " ").trim();

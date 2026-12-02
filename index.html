@@ -2,6 +2,18 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- Misskey でログインして もどってきたとき（?session=…）：session を預かって URL から消す。
+     アナリティクスなど ほかへ 送らないよう、何よりも先に 実行する（js/miauth.js が使う） -->
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (!q.has("session")) return;
+    try { sessionStorage.setItem("mygame-dungeon-miauth-return", JSON.stringify(q.get("session"))); } catch (e) {}
+    q.delete("session");
+    var rest = q.toString();
+    history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+  })();
+</script>
 <!-- Google アナリティクス（測定ID G-DQ2R6JSDKK）
      公開ページ（hama3ura-dev.github.io）で開いたときだけ送る。手元の動作確認（localhost）は数えない -->
 <script>

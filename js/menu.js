@@ -7,6 +7,7 @@ import { expNeeded } from "./rules.js";
 import { openPanel, choose, BACK, renderParty, statusText, avatar, fixAvatars } from "./ui.js";
 import { equipMenu, toolMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemmenu.js";
 import { isTool, isEquipment } from "./inventory.js";
+import { reorderParty } from "./party.js";
 import { esc } from "./util.js";
 
 const layer = document.getElementById("menu-layer");
@@ -28,9 +29,9 @@ export function detailTable(chars, { mark } = {}) {
     </div>`).join("")}</div>`;
 }
 
-/** キャンプを開く（閉じるまで待つ） */
-export async function openCamp() {
-  const p = openPanel(layer, "キャンプ");
+/** キャンプを開く（閉じるまで待つ）。酒場からも「パーティー」の画面として開く */
+export async function openCamp(title = "キャンプ") {
+  const p = openPanel(layer, title);
   const draw = () => {
     p.body.innerHTML = detailTable(state.party) + `<p class="gold">所持金 ${state.gold} G</p>`;
     fixAvatars(p.body);
@@ -46,9 +47,12 @@ export async function openCamp() {
       { label: "じゅもん", value: "spell", disabled: !casters.length },
       { label: "どうぐ",   value: "item",  disabled: !members.some(c => c.items.some(isTool)) },
       { label: "そうび",   value: "equip", disabled: !members.some(c => c.items.some(isEquipment)) },
+      { label: "ならびかえ", value: "order", disabled: state.party.length < 2, note: "前列・後列を 入れかえる" },
       { label: "とじる",   value: BACK, note: "Esc" },
     ]);
     if (cmd === BACK) { p.close(); return; }
+
+    if (cmd === "order") await reorderParty(p, draw);
 
     if (cmd === "spell") await campSpell(p, casters);
 
