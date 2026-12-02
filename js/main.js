@@ -12,6 +12,7 @@ import { runTown } from "./town.js";
 import { renderParty, say, BACK } from "./ui.js";
 import { rand, pickWeighted } from "./util.js";
 import { playBgm } from "./bgm.js";
+import { giveItem, itemName, canEquip } from "./inventory.js";
 
 const goldEl = document.getElementById("gold");
 
@@ -83,6 +84,7 @@ function goFloor(map, pos) {
   state.pos.map = map.id;
   playBgm(floorSong(map));
   dungeon.loadMap(map, pos, state.visited[map.id] ?? []);
+  dungeon.setFloorState({ locked: !hasKey(map), opened: openedChests(map) });
   dungeon.setGoalVisible(!state.flags.aiStopped);
   const deepest = state.flags.deepest ?? 1;
   state.flags.deepest = Math.max(deepest, floorIndex(map) + 1);
@@ -114,11 +116,79 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   if (cell === "S") downStairs(map);
   else if (cell === ">") upStairs(map);
   else if (cell === "G") aiRoom(map);
+  else if (map.chests?.[cell]) chestEvent(map, cell);
   else {
     // 1歩ごとに encounterRate の確率で戦闘。ENCOUNTER_MAX 歩 歩いても 出なければ 必ず出す
     calmSteps++;
     if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map);
   }
+}
+
+/* ================= 宝箱と 鍵 =================
+   各階の chests に 中身を書く（地図の a〜z の マス）。
+   開けた 宝箱は state.flags.chests["b1f:a"]、手に入れた 鍵は state.flags.keys["b1f"] に 記録する。
+   その階の ボスを 倒していれば 鍵も 開いている あつかい（上の階から 降りてきたとき 閉じこめられないように） */
+const hasKey = map => !!(state.flags.keys?.[map.id] || state.flags.bosses?.[map.id]);
+const openedChests = map => Object.keys(state.flags.chests ?? {})
+  .filter(k => k.startsWith(map.id + ":")).map(k => k.slice(map.id.length + 1));
+
+async function chestEvent(map, ch) {
+  const def = map.chests[ch];
+  const id = `${map.id}:${ch}`;
+  state.flags.chests ??= {};
+  if (state.flags.chests[id]) { say("からっぽの 宝箱だ。", 1500); return; }
+
+  pause("menu");
+  const go = await ask("宝箱", def.find ?? "宝箱が ある。開けてみる？", [
+    { label: "開ける", value: true },
+    { label: "そのままに する", value: BACK },
+  ]);
+  if (go !== true) { resume(); return; }
+
+  // 番人つきの 宝箱：勝てば 中身が 手に入る
+  if (def.enemies) {
+    const result = await fight(def.enemies, { intro: def.intro ?? "宝箱の 番人が あらわれた！" });
+    if (result === "lost") return;
+    if (result === "fled") { resume(); return; }
+    pause("menu");
+  }
+
+  const lines = [];
+  if (def.key) {
+    state.flags.keys ??= {};
+    state.flags.keys[map.id] = true;
+    dungeon.setLocked(false);
+    lines.push(def.text ?? "この階の 扉の 鍵を 手に入れた！\n鍵の かかった 扉が 開くように なった。");
+  }
+  if (def.item) {
+    // 装備できる 仲間 → ほかの 生きている 仲間 → 戦闘不能の 仲間 の 順に 持たせる
+    const probe = { id: def.item, known: true };
+    const members = [...new Set([
+      ...state.party.filter(c => alive(c) && canEquip(c, probe)),
+      ...state.party.filter(alive),
+      ...state.party,
+    ])];
+    const taker = members.find(c => giveItem(c, def.item, true));
+    if (!taker) {
+      // 持てないときは 宝箱を 閉じたまま（あとで また 開けられる）
+      lines.push(`${itemName({ id: def.item, known: true })}が 入っている。\nしかし みんなの もちものが いっぱいで 持てない……`);
+      await ask("宝箱", lines.join("\n"), [{ label: "OK", value: true }]);
+      resume();
+      return;
+    }
+    lines.push(`${taker.name}は ${itemName(taker.items[taker.items.length - 1])}を 手に入れた！`);
+    if (def.text && !def.key) lines.unshift(def.text);
+  }
+  if (def.gold) {
+    state.gold += def.gold;
+    lines.push(`${def.gold} G を 手に入れた！`);
+  }
+
+  state.flags.chests[id] = true;
+  dungeon.setChestOpened(ch);
+  refresh();
+  await ask("宝箱", lines.join("\n") || "宝箱は からっぽだった。", [{ label: "OK", value: true }]);
+  resume();
 }
 
 /* 下り階段：1階なら街へ、それ以外は1つ下の階へ */

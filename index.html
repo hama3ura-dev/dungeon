@@ -70,12 +70,13 @@
         <button id="map-btn" type="button" title="地図の表示切替 (M)">地図</button>
       </div>
       <div class="pad" aria-label="移動ボタン">
-        <button type="button" data-act="left"  title="左を向く (A / ←)">↺</button>
+        <!-- 上の段：横移動・前進・横移動 ／ 下の段：左を向く・後退・右を向く -->
+        <button type="button" data-act="sl"    title="左へ横移動 (Q)" aria-label="左へ横移動"><svg class="strafe" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 12 L11 5 V9.5 H21 V14.5 H11 V19 Z"/><path d="M24 9.5 H27 M24 14.5 H29" class="trail"/></svg></button>
         <button type="button" data-act="fwd"   title="前進 (W / ↑)">↑</button>
-        <button type="button" data-act="right" title="右を向く (D / →)">↻</button>
-        <button type="button" data-act="sl"    title="左へ横移動 (Q)">←</button>
+        <button type="button" data-act="sr"    title="右へ横移動 (E)" aria-label="右へ横移動"><svg class="strafe" viewBox="0 0 32 24" aria-hidden="true"><path d="M29 12 L21 5 V9.5 H11 V14.5 H21 V19 Z"/><path d="M8 9.5 H5 M8 14.5 H3" class="trail"/></svg></button>
+        <button type="button" data-act="left"  title="左を向く (A / ←)">←</button>
         <button type="button" data-act="back"  title="後退 (S / ↓)">↓</button>
-        <button type="button" data-act="sr"    title="右へ横移動 (E)">→</button>
+        <button type="button" data-act="right" title="右を向く (D / →)">→</button>
       </div>
     </div>
 

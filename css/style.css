@@ -80,6 +80,10 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 #console .side button { width: 76px; height: 46px; font-size: 14px; }
 .pad { display: grid; grid-template-columns: repeat(3, 58px); gap: 6px; }
 .pad button { height: 46px; font-size: 20px; touch-action: none; }
+/* 横移動ボタンの 絵（矢印と 動きの 線） */
+.pad .strafe { display: block; width: 30px; height: 22px; margin: auto; pointer-events: none; }
+.pad .strafe path { fill: currentColor; }
+.pad .strafe .trail { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; opacity: .7; }
 .pad button:active, .pad button.on, #console .side button:active { background: var(--torch); color: var(--ink); }
 
 /* ---------- 共通のウィンドウと選択ボタン ---------- */
