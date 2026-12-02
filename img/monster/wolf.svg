@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
+  <ellipse cx="32" cy="60" rx="22" ry="3" fill="#000" opacity=".35"/>
+  <!-- しっぽ -->
+  <path d="M50 36 Q60 30 58 20 Q56 30 48 32 Z" fill="#6b6f78"/>
+  <!-- 胴 -->
+  <path d="M16 34 Q22 26 40 28 Q52 30 52 40 Q50 46 44 46 L20 46 Q14 42 16 34 Z" fill="#7d828c"/>
+  <path d="M22 44 Q32 40 44 44" stroke="#5e626b" stroke-width="2" fill="none"/>
+  <!-- 脚 -->
+  <path d="M20 44 L18 58 M26 45 L26 58 M42 45 L42 58 M48 43 L50 57" stroke="#6b6f78" stroke-width="5" stroke-linecap="round"/>
+  <!-- 頭 -->
+  <path d="M8 30 L14 20 L16 10 L22 18 L28 14 L28 24 Q30 32 22 36 L12 36 Q6 35 8 30 Z" fill="#8c919b"/>
+  <path d="M4 31 L12 30 L12 35 L6 35 Z" fill="#8c919b"/>
+  <circle cx="5" cy="31.5" r="1.6" fill="#1a1a1a"/>
+  <path d="M16 24 L22 26" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="19" cy="26.5" r="1.6" fill="#ffd34a"/>
+  <path d="M7 35 L8 38 L9 35 M10 35 L11 38 L12 35" fill="#fff"/>
+</svg>

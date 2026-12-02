@@ -1,0 +1,71 @@
+// ゲーム全体で共有するデータ
+// どのファイルからも import { state } from "./state.js" で同じものを読み書きする
+//
+//   state.roster    酒場に登録したキャラクター（最大10人）
+//   state.partyIds  パーティーに入っている人の id（最大4人。並び順の先頭2人が前列）
+//   state.party     ↑の id から引いたキャラクターの配列（読み取り専用）
+//   state.gold      所持金（パーティー共通）
+//   state.visited   オートマップで歩いたマス（階ごと）
+//   state.flags     進行状況（bossDefeated: 祭壇の番人を倒した / cleared: ゲームクリア）
+
+import { recalc } from "./inventory.js";
+export { JOBS } from "./jobs.js";
+
+export const MAX_ROSTER = 10;
+export const MAX_PARTY = 4;
+
+function freshState() {
+  return {
+    roster: [],
+    partyIds: [],
+    gold: 300,
+    pos: { map: "b1f", x: null, y: null, dir: 0 },
+    visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
+    flags: {},            // bossDefeated / cleared / deepest（到達した一番深い階）
+  };
+}
+
+export const state = freshState();
+
+// state.party は partyIds から毎回作る（セーブデータには含めない）
+Object.defineProperty(state, "party", {
+  get() { return this.partyIds.map(id => this.roster.find(c => c.id === id)).filter(Boolean); },
+  enumerable: false,
+});
+
+export function resetState() {
+  Object.assign(state, freshState());
+}
+
+/* ---------- 便利な関数 ---------- */
+export const alive = c => c.hp > 0;
+
+/** 前列 = 生きているメンバーの先頭2人 */
+export const frontRow = party => party.filter(alive).slice(0, 2);
+
+/** だれかが「星のオーブ」を持っているか */
+export const hasOrb = () => state.roster.some(c => c.items.some(i => i.id === "orb"));
+
+/* ---------- セーブ / ロード（ブラウザの localStorage） ---------- */
+const SAVE_KEY = "mygame-dungeon-save-v2";
+
+export function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); return true; }
+  catch { return false; }
+}
+export function hasSave() {
+  try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; }
+}
+export function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!data) return false;
+    resetState();
+    Object.assign(state, data);
+    // 古いセーブ（地図が1階分だけの配列）を階ごとの形に直す
+    if (Array.isArray(state.visited)) state.visited = { b1f: state.visited };
+    state.visited ??= {};
+    state.roster.forEach(recalc);
+    return true;
+  } catch { return false; }
+}

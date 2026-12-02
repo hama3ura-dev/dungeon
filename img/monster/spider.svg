@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
+  <ellipse cx="32" cy="60" rx="24" ry="3" fill="#000" opacity=".35"/>
+  <!-- 脚 -->
+  <g stroke="#3d2a4a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 36 L14 24 L4 34"/><path d="M25 40 L10 34 L4 46"/><path d="M26 44 L12 46 L8 58"/><path d="M28 46 L20 54 L18 60"/>
+    <path d="M38 36 L50 24 L60 34"/><path d="M39 40 L54 34 L60 46"/><path d="M38 44 L52 46 L56 58"/><path d="M36 46 L44 54 L46 60"/>
+  </g>
+  <!-- 腹 -->
+  <ellipse cx="32" cy="24" rx="13" ry="12" fill="#5a3f6e"/>
+  <path d="M27 16 L32 22 L37 16 M27 28 L32 24 L37 28" stroke="#c83a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- 頭 -->
+  <ellipse cx="32" cy="41" rx="9" ry="7" fill="#4a3358"/>
+  <circle cx="28" cy="39" r="2" fill="#ff4b4b"/><circle cx="36" cy="39" r="2" fill="#ff4b4b"/>
+  <circle cx="30.5" cy="36.5" r="1.2" fill="#ff4b4b"/><circle cx="33.5" cy="36.5" r="1.2" fill="#ff4b4b"/>
+  <path d="M29 46 L28 50 M35 46 L36 50" stroke="#e8e2d0" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

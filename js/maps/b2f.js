@@ -1,0 +1,46 @@
+// 地下2階（記号の意味は b1f.js を参照）
+import { encounters } from "../monsters/monster2.js";
+
+export default {
+  id: "b2f",
+  name: "迷宮 地下2階",
+  startDir: 2,
+  wallTint: 0xc8d4ff,          // 青みがかった石
+  layout: [
+    "+-+-+-+-+-+-+-+-+-+-+",
+    "|S  |         |   | |",
+    "+ + + +D+-+ + +D+ + +",
+    "| | D |     | D |   |",
+    "+ +-+-+-+ + +-+-+-+ +",
+    "|       |   |   |   |",
+    "+ +-+-+ +-+ + +D+ +-+",
+    "| | |         | | D |",
+    "+ + + + + +D+ +-+-+ +",
+    "| |         | |     |",
+    "+ +-+-+-+-+-+ + +-+-+",
+    "|   D     |       | |",
+    "+ + +-+-+D+ + +-+ + +",
+    "|     |   | |   |   |",
+    "+ + +-+ + + +-+ + + +",
+    "| | | D | |       | |",
+    "+ + + + +-+-+ + + + +",
+    "| | |       | | | | |",
+    "+ + +-+-+ +D+ + +-+ +",
+    "| D     D | D      >|",
+    "+-+-+-+-+-+-+-+-+-+-+",
+  ],
+  encounterRate: 0.1,
+  encounters,
+  treasureRate: 0.38,
+  treasure: [
+    { weight: 5,   id: "herb" },
+    { weight: 3,   id: "antidote" },
+    { weight: 1,   id: "highherb" },
+    { weight: 1,   id: "longsword" },
+    { weight: 1,   id: "chain" },
+    { weight: 1,   id: "kite" },
+    { weight: 0.8, id: "magestaff" },
+    { weight: 0.6, id: "battleaxe" },
+    { weight: 0.4, id: "mithril" },
+  ],
+};

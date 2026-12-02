@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
+  <ellipse cx="32" cy="61" rx="15" ry="3" fill="#000" opacity=".35"/>
+  <!-- 剣 -->
+  <path d="M48 40 L58 6" stroke="#c9ced6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M44 38 L52 41" stroke="#8a6a3a" stroke-width="3" stroke-linecap="round"/>
+  <!-- 背骨と肋骨 -->
+  <path d="M32 26 L32 46" stroke="#e8e2d0" stroke-width="3"/>
+  <path d="M24 30 Q32 33 40 30 M23 35 Q32 38 41 35 M25 40 Q32 42 39 40" stroke="#e8e2d0" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- 腕 -->
+  <path d="M24 28 L18 40 L22 48 M40 28 L46 36 L48 40" stroke="#e8e2d0" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 腰と脚 -->
+  <path d="M26 46 L38 46 L36 50 L28 50 Z" fill="#e8e2d0"/>
+  <path d="M28 50 L26 60 M36 50 L38 60" stroke="#e8e2d0" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- 頭蓋骨 -->
+  <path d="M23 16 C23 8 41 8 41 16 L41 20 Q41 24 37 24 L37 27 L27 27 L27 24 Q23 24 23 20 Z" fill="#f2ecdc"/>
+  <ellipse cx="28" cy="17" rx="3" ry="3.4" fill="#1a1414"/>
+  <ellipse cx="36" cy="17" rx="3" ry="3.4" fill="#1a1414"/>
+  <circle cx="28" cy="17" r="1" fill="#ff5a3c"/>
+  <circle cx="36" cy="17" r="1" fill="#ff5a3c"/>
+  <path d="M32 20 L31 22.5 L33 22.5 Z" fill="#1a1414"/>
+  <path d="M29 24.5 L29 27 M32 24.5 L32 27 M35 24.5 L35 27" stroke="#1a1414" stroke-width="1"/>
+</svg>

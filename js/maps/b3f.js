@@ -1,0 +1,46 @@
+// 地下3階（記号の意味は b1f.js を参照）
+import { encounters } from "../monsters/monster3.js";
+
+export default {
+  id: "b3f",
+  name: "迷宮 地下3階",
+  startDir: 2,
+  wallTint: 0xbfe8bf,          // 苔むした石
+  layout: [
+    "+-+-+-+-+-+-+-+-+-+-+",
+    "|S  |   D     |     |",
+    "+-+ +-+-+ + + + +-+ +",
+    "| |   |   | |   |   |",
+    "+ +-+ + +-+D+-+-+ +-+",
+    "|   |   |   | | D | |",
+    "+-+ +-+-+ + + + +-+ +",
+    "|   |     |   | |   |",
+    "+ + + + +-+ +-+ + + +",
+    "|     |   | |   | | |",
+    "+ + +-+-+ + + +-+ + +",
+    "| | |   |         | |",
+    "+ +-+ + +D+-+-+ +-+ +",
+    "|     | |   D |   | |",
+    "+ +-+-+ + +-+-+-+ + +",
+    "|   D | | | D   |   |",
+    "+-+-+ + + + +-+ +-+ +",
+    "|     | | |   | |   |",
+    "+ +-+ + + +-+ + +D+-+",
+    "|>    |       |   D |",
+    "+-+-+-+-+-+-+-+-+-+-+",
+  ],
+  encounterRate: 0.1,
+  encounters,
+  treasureRate: 0.4,
+  treasure: [
+    { weight: 3,   id: "herb" },
+    { weight: 3,   id: "highherb" },
+    { weight: 2,   id: "antidote" },
+    { weight: 1,   id: "battleaxe" },
+    { weight: 1,   id: "magestaff" },
+    { weight: 1,   id: "mithril" },
+    { weight: 1,   id: "kite" },
+    { weight: 0.6, id: "holymace" },
+    { weight: 0.6, id: "elvencloak" },
+  ],
+};

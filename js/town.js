@@ -1,0 +1,183 @@
+// 街：酒場・武器屋・寺院・お城・迷宮の入り口
+// #town-layer を画面いっぱいに表示する。「迷宮へ」を選ぶと runTown が終わり、main.js がダンジョンを始める。
+
+import { state, alive, hasOrb } from "./state.js";
+import { JOBS } from "./jobs.js";
+import { expNeeded, levelUp, STAT_NAME } from "./rules.js";
+import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from "./ui.js";
+import { removeItem } from "./inventory.js";
+import { tavern } from "./tavern.js";
+import { shop } from "./shop.js";
+import { esc } from "./util.js";
+
+const layer = document.getElementById("town-layer");
+
+/** 街の画面。迷宮に入ると決めたら終わる */
+export async function runTown(message = "") {
+  const p = openPanel(layer, "");
+  let note = message;
+
+  while (true) {
+    p.setTitle("城下町 ルーメン");
+    p.body.innerHTML = `
+      <p>石畳の 通りに、酒場の 灯りと 鍛冶屋の 槌音。北には お城、南の はずれには 迷宮の 入り口が 口を開けている。</p>
+      <p class="gold">所持金 ${state.gold} G${state.flags.cleared ? "　<span class=\"badge\">クリア済み</span>" : ""}</p>`;
+    p.log.textContent = note;
+    note = "";
+    renderParty();
+
+    const ready = state.party.some(alive);
+    const where = await choose(p.cmd, "どこへ 行く？", [
+      { label: "酒場",   value: "tavern", note: "仲間の召喚・編成・セーブ" },
+      { label: "宿屋",   value: "inn",    note: "回復・レベルアップ" },
+      { label: "武器屋", value: "shop",   note: "売買・鑑定・装備" },
+      { label: "寺院",   value: "temple", note: "戦闘不能の仲間を いきかえらせる" },
+      { label: "お城",   value: "castle", note: "王に 会う" },
+      { label: "迷宮へ", value: "dungeon", disabled: !ready,
+        note: ready ? "パーティーで 迷宮に 入る" : "生きている 仲間が パーティーに 必要" },
+    ]);
+
+    if (where === "tavern") await tavern(p);
+    if (where === "inn")    await inn(p);
+    if (where === "shop")   await shop(p);
+    if (where === "temple") await temple(p);
+    if (where === "castle") await castle(p);
+    if (where === "dungeon") { p.close(); return; }
+  }
+}
+
+/* ================= 宿屋 =================
+   泊まると回復し、経験値がたまっていればレベルが上がる（レベルアップは宿屋でだけ起きる） */
+const ROOMS = [
+  { name: "馬小屋",       price: c => 0,             desc: "無料。MPだけ 回復する",   hp: false, cure: false },
+  { name: "ふつうの部屋", price: c => 10 * c.level,  desc: "HPと MPが 全回復",        hp: true,  cure: false },
+  { name: "特別室",       price: c => 50 * c.level,  desc: "全回復＋毒も 治る",       hp: true,  cure: true  },
+];
+
+async function inn(p) {
+  p.setTitle("宿屋《まどろみ亭》");
+  p.log.textContent = "女将「いらっしゃい。泊まって いくかい？ 経験を 積んだ人は、ひと晩 休めば 強くなれるよ」";
+
+  while (true) {
+    const guestsAll = state.roster.filter(alive);
+    p.body.innerHTML = `<p>泊まると 回復し、経験値が たまっていれば レベルが 上がる。料金は 1人ずつ レベルで 決まる。</p>
+      ${levelInfoHtml(guestsAll)}
+      <p class="gold">所持金 ${state.gold} G</p>`;
+    fixAvatars(p.body);
+
+    const partyAlive = state.party.filter(alive);
+    const who = await choose(p.cmd, "だれが 泊まる？", [
+      ...(partyAlive.length ? [{ label: "パーティー全員", value: "party", note: `${partyAlive.length}人` }] : []),
+      ...guestsAll.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name} Lv${c.level}${canLevelUp(c) ? "　LvUP" : ""}` })),
+      { label: "宿屋を出る", value: BACK },
+    ]);
+    if (who === BACK) return;
+    const guests = who === "party" ? partyAlive : [who];
+
+    const room = await choose(p.cmd, `どの 部屋に する？（所持金 ${state.gold} G）`, [
+      ...ROOMS.map(r => {
+        const total = guests.reduce((s, c) => s + r.price(c), 0);
+        return { label: r.name, value: r, disabled: state.gold < total, note: `${total} G　${r.desc}` };
+      }),
+      { label: "もどる", value: BACK },
+    ]);
+    if (room === BACK) continue;
+
+    state.gold -= guests.reduce((s, c) => s + room.price(c), 0);
+    const lines = [];
+    for (const c of guests) {
+      if (room.hp) c.hp = c.maxHp;
+      c.mp = c.maxMp;
+      if (room.cure) delete c.status.poison;
+      let grew = false;
+      while (c.exp >= expNeeded(c.level)) {
+        const up = levelUp(c);
+        grew = true;
+        lines.push(`${c.name}は レベル${c.level}に あがった！ 最大HP+${up.hp}${up.mp ? `　最大MP+${up.mp}` : ""}${up.stat ? `　${STAT_NAME[up.stat]}+1` : ""}`);
+      }
+      if (!grew) lines.push(`${c.name}は つぎの レベルまで あと ${expNeeded(c.level) - c.exp}。`);
+    }
+    renderParty();
+    p.body.innerHTML = `<p>${room.name}で ひと晩 休んだ。朝に なった。</p>
+      <ul class="results">${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+      <p class="gold">所持金 ${state.gold} G</p>`;
+    p.log.textContent = "女将「よく 眠れたかい？ 気をつけて いっておいで」";
+    await choose(p.cmd, "", [{ label: "つづける", value: true }]);
+  }
+}
+
+const canLevelUp = c => c.exp >= expNeeded(c.level);
+
+function levelInfoHtml(chars) {
+  if (!chars.length) return "";
+  return `<ul class="results">${chars.map(c => `<li>${avatar(c)} ${esc(c.name)}　Lv${c.level}
+    ${canLevelUp(c) ? `<span class="badge">レベルアップ できる</span>` : `<span class="muted">あと ${expNeeded(c.level) - c.exp}</span>`}</li>`).join("")}</ul>`;
+}
+
+/* ================= 寺院 ================= */
+const reviveCost = c => c.level * 100;
+
+async function temple(p) {
+  p.setTitle("寺院《白き灯》");
+  p.log.textContent = "神官「迷える 魂を 呼び戻しに 来たのか」";
+
+  while (true) {
+    const dead = state.roster.filter(c => !alive(c));
+    p.body.innerHTML = dead.length
+      ? `<p>戦闘不能の 仲間を いきかえらせる。お布施は レベル × 100 G。</p><p class="gold">所持金 ${state.gold} G</p>`
+      : `<p>神官「いまは 祈りを 必要とする者は おらぬようだ」</p>`;
+
+    const c = await choose(p.cmd, dead.length ? "だれを いきかえらせる？" : "", [
+      ...dead.map(c => ({ label: c.name, value: c, disabled: state.gold < reviveCost(c), note: `お布施 ${reviveCost(c)} G` })),
+      { label: "寺院を出る", value: BACK },
+    ]);
+    if (c === BACK) return;
+
+    const cost = reviveCost(c);
+    if (!(await yesNo(p.cmd, `${cost} G で ${c.name}を いきかえらせる？`))) continue;
+    state.gold -= cost;
+    c.hp = c.maxHp;
+    c.mp = c.maxMp;
+    c.status = {};
+    renderParty();
+    p.log.textContent = `神官「……おお、${c.name}の 魂が もどってきた！」`;
+  }
+}
+
+/* ================= お城 ================= */
+async function castle(p) {
+  p.setTitle("お城");
+  p.log.textContent = "";
+
+  // 星のオーブを持ってきた → ゲームクリア
+  if (hasOrb()) {
+    const holder = state.roster.find(c => c.items.some(i => i.id === "orb"));
+    removeItem(holder, holder.items.find(i => i.id === "orb"));
+    state.flags.cleared = true;
+    state.gold += 1000;
+    renderParty();
+    p.body.innerHTML = `
+      <div class="ending">
+        <p class="ending-title">GAME CLEAR</p>
+        <p>王「おお……これぞ まさしく 星のオーブ！ 闇の騎士を 退け、よくぞ 持ち帰ってくれた。<br>
+        この国は 救われた。褒美として 1000 G を 取らせよう」</p>
+        <p class="muted">${esc(holder.name)}たちの 名は、城下町で 長く 語り継がれることだろう。<br>
+        このあとも 迷宮での 冒険を 続けられます。酒場で セーブしておきましょう。</p>
+      </div>`;
+    await choose(p.cmd, "", [{ label: "王の前を 下がる", value: BACK }]);
+    return;
+  }
+
+  p.body.innerHTML = state.flags.cleared
+    ? `<p>王「英雄たちよ、よく来た。そなたらの おかげで 国は 平和だ。迷宮の 探索を 続けるのも よかろう」</p>`
+    : `<p>王「よくぞ 参った、冒険者たちよ。<br>
+       南の 迷宮の 奥深く、祭壇に『星のオーブ』が 眠っている。<br>
+       闇の騎士が それを 守っているという。番人を 倒し、オーブを ここへ 持ち帰ってほしい」</p>
+       <ul class="goal">
+         <li>迷宮は 地下6階まで ある。最下層の 奥（地図で 金色の マス）に 祭壇が ある</li>
+         <li>各階の 下り階段（地図で 緑の マス）を 探して 下へ 進もう。下の階ほど モンスターが 強い</li>
+         <li>祭壇の 番人は 強い。レベルを 上げ、武器屋で 装備を 整えてから 挑もう</li>
+         <li>星のオーブを 持って お城に 来れば ゲームクリア</li>
+       </ul>`;
+  await choose(p.cmd, "", [{ label: "お城を出る", value: BACK }]);
+}

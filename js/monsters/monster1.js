@@ -1,0 +1,38 @@
+// 地下1階のモンスター（弱い順）と出現テーブル
+// 目安のレベル：1〜3
+
+export const monsters = [
+  {
+    id: "slime", name: "スライム", img: "img/monster/slime.svg",
+    level: 1, hp: [4, 8], def: 0, agi: 6, atk: [1, 3],
+    exp: 8, gold: [1, 4],
+  },
+  {
+    id: "bat", name: "おおコウモリ", img: "img/monster/bat.svg",
+    level: 1, hp: [3, 6], def: 0, agi: 16, atk: [1, 3],
+    exp: 10, gold: [0, 2],
+  },
+  {
+    id: "mushroom", name: "どくキノコ", img: "img/monster/mushroom.svg",
+    level: 2, hp: [6, 10], def: 1, agi: 5, atk: [1, 3], poison: 35,
+    exp: 16, gold: [2, 6],
+  },
+  {
+    id: "goblin", name: "ゴブリン", img: "img/monster/goblin.svg",
+    level: 2, hp: [7, 12], def: 1, agi: 9, atk: [2, 5],
+    exp: 18, gold: [3, 10],
+  },
+  {
+    id: "skeleton", name: "がいこつけんし", img: "img/monster/skeleton.svg",
+    level: 3, hp: [12, 18], def: 2, agi: 8, atk: [3, 7], hitBonus: 5, sleepResist: 100,
+    exp: 35, gold: [8, 20],
+  },
+];
+
+export const encounters = [
+  { weight: 4, enemies: [{ id: "slime",    count: [2, 4] }] },
+  { weight: 3, enemies: [{ id: "bat",      count: [2, 3] }] },
+  { weight: 3, enemies: [{ id: "goblin",   count: [1, 3] }] },
+  { weight: 2, enemies: [{ id: "goblin",   count: [1, 2] }, { id: "mushroom", count: [1, 2] }] },
+  { weight: 1, enemies: [{ id: "skeleton", count: [1, 1] }, { id: "slime",    count: [1, 2] }] },
+];

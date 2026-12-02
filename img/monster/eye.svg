@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
+  <ellipse cx="32" cy="61" rx="12" ry="2.5" fill="#000" opacity=".25"/>
+  <!-- 触手 -->
+  <g stroke="#7a3f5a" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M22 44 Q18 52 22 58"/><path d="M30 47 Q28 54 31 60"/><path d="M38 46 Q41 53 38 59"/><path d="M44 42 Q50 48 47 56"/>
+    <path d="M18 18 Q10 10 14 4"/><path d="M46 18 Q54 10 50 4"/>
+  </g>
+  <circle cx="14" cy="4" r="2.5" fill="#ffd34a"/><circle cx="50" cy="4" r="2.5" fill="#ffd34a"/>
+  <!-- 体 -->
+  <circle cx="32" cy="30" r="18" fill="#a8557a"/>
+  <path d="M18 24 Q22 14 32 12" stroke="#c77a9b" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- 大きな目 -->
+  <ellipse cx="32" cy="30" rx="11" ry="9" fill="#fff8e6"/>
+  <circle cx="32" cy="30" r="5.5" fill="#2bb673"/>
+  <ellipse cx="32" cy="30" rx="1.8" ry="4.5" fill="#0d1a12"/>
+  <path d="M21 26 Q32 18 43 26" stroke="#7a3f5a" stroke-width="2" fill="none"/>
+</svg>

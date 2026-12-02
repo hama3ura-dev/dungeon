@@ -1,0 +1,14 @@
+# Claude Code の設定（個人の環境用）
+.claude/
+
+# OS が作るファイル
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# エディタの設定
+.vscode/
+.idea/
+
+# Python のローカルサーバーなどで作られることがあるもの
+__pycache__/

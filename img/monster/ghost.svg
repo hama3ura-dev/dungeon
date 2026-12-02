@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
+  <ellipse cx="32" cy="61" rx="14" ry="2.5" fill="#000" opacity=".25"/>
+  <path d="M14 54 L14 26 Q14 8 32 8 Q50 8 50 26 L50 54 L45 49 L40 55 L35 49 L30 55 L25 49 L20 55 Z" fill="#cfe3f2" opacity=".92"/>
+  <path d="M18 28 Q18 13 30 11" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
+  <!-- 腕 -->
+  <path d="M14 34 Q6 36 6 44 Q10 40 15 41 Z M50 34 Q58 36 58 44 Q54 40 49 41 Z" fill="#cfe3f2" opacity=".85"/>
+  <ellipse cx="25" cy="27" rx="4" ry="5" fill="#1d2a3a"/>
+  <ellipse cx="39" cy="27" rx="4" ry="5" fill="#1d2a3a"/>
+  <ellipse cx="32" cy="39" rx="4" ry="5.5" fill="#1d2a3a"/>
+</svg>

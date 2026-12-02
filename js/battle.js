@@ -1,0 +1,471 @@
+// 戦闘シーン
+// ダンジョンの絵の上に #battle-layer を重ねて表示し、終わったら消してダンジョンに戻る。
+// 計算式は rules.js、モンスターは monsters/、呪文は spells/、アイテムは items/ にある。
+
+import { state, alive, frontRow } from "./state.js";
+import { RULES, expNeeded } from "./rules.js";
+import { MONSTERS } from "./monsters/index.js";
+import { spellsFor } from "./spells/index.js";
+import { ITEMS } from "./items/index.js";
+import { itemName, isTool, isEquipment, removeItem, giveItem } from "./inventory.js";
+import { rand, chance, pick, pickWeighted } from "./util.js";
+import { choose, BACK, renderParty, waitOrSkip } from "./ui.js";
+
+const layer = document.getElementById("battle-layer");
+let ui = {};
+let groups = [];          // [{ def, members: [モンスター, ...] }]
+
+/**
+ * 戦闘を開始する。
+ * @param encounter [{ id: "slime", count: 3 }, ...]
+ * @param opts.intro    最初に出すメッセージ（ボス戦など）
+ * @param opts.treasure { rate: 0.35, table: [{ id, weight }, ...] } 勝ったときの宝箱
+ * @param opts.noFlee   true なら逃げられない
+ * @returns "win" | "fled" | "lost"
+ */
+export async function startBattle(encounter, opts = {}) {
+  groups = encounter.map(e => ({
+    def: MONSTERS[e.id],
+    members: Array.from({ length: e.count }, () => makeMonster(MONSTERS[e.id])),
+  }));
+
+  layer.innerHTML = `
+    <div class="b-enemies"></div>
+    <div class="b-bottom">
+      <div class="window b-log" aria-live="polite"></div>
+      <div class="window cmd"></div>
+    </div>`;
+  ui = {
+    enemies: layer.querySelector(".b-enemies"),
+    log: layer.querySelector(".b-log"),
+    cmd: layer.querySelector(".cmd"),
+  };
+  layer.hidden = false;
+  refresh();
+
+  if (opts.intro) await log(opts.intro, 900);
+  const names = groups.map(g => `${g.def.name}×${g.members.length}`).join("、");
+  await log(`${names} が あらわれた！`, 800);
+
+  const surprise = opts.intro ? null : RULES.surprise(state.party.filter(alive), allEnemies());
+  if (surprise === "party") await log("モンスターは まだ こちらに きづいていない！", 700);
+  if (surprise === "enemy") await log("ふいを つかれた！", 700);
+
+  for (let round = 1; ; round++) {
+    /* --- 1. 味方のコマンド入力 --- */
+    let plan = (round === 1 && surprise === "enemy") ? [] : await commandPhase(opts);
+    refresh();
+
+    /* --- 2. 逃走 --- */
+    if (plan[0]?.type === "flee") {
+      await log(`${plan[0].actor.name}たちは にげだした…`, 500);
+      if (chance(RULES.fleeChance(state.party.filter(alive), allEnemies().filter(alive)))) {
+        await log("うまく にげきった！", 700);
+        return finish("fled", opts);
+      }
+      await log("しかし まわりこまれてしまった！", 600);
+      plan = [];
+    }
+
+    /* --- 3. 敵の行動を決める --- */
+    const enemyPlan = (round === 1 && surprise === "party") ? [] :
+      allEnemies().filter(m => alive(m) && !m.status.sleep).map(m => ({ type: "fight", actor: m }));
+
+    /* --- 4. 素早さ順に並べて実行 --- */
+    for (const p of plan) if (p.type === "defend") p.actor.defending = true;
+    const order = [...plan, ...enemyPlan]
+      .map(p => ({ p, ini: RULES.initiative(p.actor) }))
+      .sort((a, b) => b.ini - a.ini)
+      .map(x => x.p);
+
+    for (const action of order) {
+      await run(action);
+      const result = check();
+      if (result) return finish(result, opts);
+    }
+
+    /* --- 5. ターンの終わり（眠り・毒） --- */
+    await endOfRound();
+    const result = check();
+    if (result) return finish(result, opts);
+  }
+}
+
+/* ================= モンスター ================= */
+function makeMonster(def) {
+  const hp = rand(def.hp[0], def.hp[1]);
+  return {
+    name: def.name, isEnemy: true, def: def.def, level: def.level,
+    hp, maxHp: hp,
+    str: def.str ?? 10, agi: def.agi, luk: def.luk ?? 5, int: def.int ?? 8, pie: def.pie ?? 8,
+    weapon: { min: def.atk[0], max: def.atk[1] },
+    attacks: def.attacks ?? 1, hitBonus: def.hitBonus ?? 0,
+    poison: def.poison ?? 0, sleepResist: def.sleepResist ?? 0,
+    spell: def.spell ?? null,
+    exp: def.exp, gold: rand(def.gold[0], def.gold[1]),
+    status: {},
+  };
+}
+const allEnemies = () => groups.flatMap(g => g.members);
+const groupOf = m => groups.find(g => g.members.includes(m));
+const aliveGroups = () => groups.filter(g => g.members.some(alive));
+
+/* ================= 表示 ================= */
+function refresh(activeIdx = -1) {
+  renderParty(undefined, state.party, activeIdx);
+  ui.enemies.innerHTML = "";
+  for (const g of groups) {
+    const living = g.members.filter(alive);
+    if (!living.length) continue;
+    const fig = document.createElement("figure");
+    fig.dataset.gid = groups.indexOf(g);
+    const sleeping = living.filter(m => m.status.sleep).length;
+    fig.innerHTML = `<img src="${g.def.img}" alt="">
+      <figcaption>${g.def.name} ×${living.length}${sleeping ? `<small>（${sleeping}匹ねむり）</small>` : ""}</figcaption>`;
+    const img = fig.querySelector("img");
+    if (g.def.tint) img.style.filter = g.def.tint;                    // 色違い
+    if (g.def.size) img.style.setProperty("--size", g.def.size);   // ボスなどを大きく
+    ui.enemies.append(fig);
+  }
+}
+
+function flash(target) {
+  if (!target.isEnemy) {
+    const partyEl = document.getElementById("party");
+    partyEl.classList.remove("shake");
+    void partyEl.offsetWidth;
+    partyEl.classList.add("shake");
+    return;
+  }
+  const fig = ui.enemies.querySelector(`figure[data-gid="${groups.indexOf(groupOf(target))}"]`);
+  if (!fig) return;
+  fig.classList.remove("hit");
+  void fig.offsetWidth;
+  fig.classList.add("hit");
+}
+
+async function log(text, ms = 520) {
+  const line = document.createElement("div");
+  line.textContent = text;
+  ui.log.append(line);
+  while (ui.log.children.length > 5) ui.log.firstChild.remove();
+  await waitOrSkip(ms);
+}
+
+/* ================= コマンド入力 ================= */
+async function commandPhase(opts) {
+  const actors = state.party.filter(c => alive(c) && !c.status.sleep);
+  const plan = [];
+  let i = 0;
+  while (i < actors.length) {
+    const c = actors[i];
+    refresh(state.party.indexOf(c));
+    const isFront = frontRow(state.party).includes(c);
+    const spells = spellsFor(c).filter(s => s.mp <= c.mp);
+    const tools = c.items.filter(isTool);
+
+    const options = [
+      { label: "たたかう", value: "fight", disabled: !isFront, note: isFront ? "" : "後列からは届かない" },
+      { label: "じゅもん", value: "spell", disabled: !spells.length },
+      { label: "どうぐ",   value: "item",  disabled: !tools.length },
+      { label: "ぼうぎょ", value: "defend", note: "受けるダメージ半分" },
+      { label: "にげる",   value: "flee", disabled: !!opts.noFlee, note: opts.noFlee ? "にげられない！" : "" },
+    ];
+    if (i > 0) options.push({ label: "もどる", value: BACK });
+
+    const cmd = await choose(ui.cmd, `${c.name}は どうする？`, options);
+
+    if (cmd === BACK) { i--; plan.pop(); continue; }
+    if (cmd === "flee") return [{ type: "flee", actor: c }];
+    if (cmd === "defend") { plan.push({ type: "defend", actor: c }); i++; continue; }
+
+    if (cmd === "fight") {
+      const g = await chooseGroup("どれを こうげきする？");
+      if (g === BACK) continue;
+      plan.push({ type: "fight", actor: c, group: g });
+      i++;
+      continue;
+    }
+
+    if (cmd === "spell") {
+      const spell = await choose(ui.cmd, `${c.name}の じゅもん（MP ${c.mp}）`, [
+        ...spells.map(s => ({ label: s.name, value: s, note: `MP${s.mp}　${s.desc}` })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (spell === BACK) continue;
+      const target = await chooseSpellTarget(spell);
+      if (target === BACK) continue;
+      plan.push({ type: "spell", actor: c, spell, target });
+      i++;
+      continue;
+    }
+
+    if (cmd === "item") {
+      const item = await choose(ui.cmd, `${c.name}の どうぐ`, [
+        ...tools.map(it => ({ label: itemName(it), value: it, note: ITEMS[it.id].desc })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (item === BACK) continue;
+      const target = await chooseAlly();
+      if (target === BACK) continue;
+      plan.push({ type: "item", actor: c, item, target });
+      i++;
+    }
+  }
+  return plan;
+}
+
+function chooseGroup(title) {
+  return choose(ui.cmd, title, [
+    ...aliveGroups().map(g => ({ label: `${g.def.name} ×${g.members.filter(alive).length}`, value: g })),
+    { label: "もどる", value: BACK },
+  ]);
+}
+
+function chooseAlly(title = "だれに つかう？") {
+  return choose(ui.cmd, title, [
+    ...state.party.filter(alive).map(c => ({
+      label: c.name, value: c, note: `HP ${c.hp}/${c.maxHp}${c.status.poison ? "　どく" : ""}` })),
+    { label: "もどる", value: BACK },
+  ]);
+}
+
+function chooseSpellTarget(spell) {
+  switch (spell.target) {
+    case "enemyOne":
+    case "enemyGroup": return chooseGroup("どれに となえる？");
+    case "ally": return chooseAlly("だれに となえる？");
+    default: return "all";            // enemyAll / allyAll
+  }
+}
+
+/* ================= 行動の実行 ================= */
+async function run(a) {
+  const c = a.actor;
+  if (!alive(c)) return;
+  if (c.status.sleep) { await log(`${c.name}は ねむっている…`, 380); return; }
+
+  if (a.type === "defend") {
+    await log(`${c.name}は みを まもっている。`, 380);
+    return;
+  }
+
+  if (a.type === "fight") {
+    if (c.isEnemy) {
+      if (c.spell && chance(c.spell.chance)) { await enemySpell(c); return; }
+      const targets = frontRow(state.party);       // 敵の打撃は前列にしか届かない
+      if (targets.length) await attack(c, pick(targets));
+    } else {
+      const g = a.group.members.some(alive) ? a.group : aliveGroups()[0];
+      if (g) await attack(c, pick(g.members.filter(alive)));
+    }
+    return;
+  }
+
+  if (a.type === "spell") {
+    const s = a.spell;
+    if (c.mp < s.mp) { await log(`${c.name}は MPが たりない！`); return; }
+    c.mp -= s.mp;
+    refresh();
+    await log(`${c.name}は ${s.name}を となえた！`);
+    const targets = spellTargets(s, a.target);
+    if (!targets.length) { await log("しかし あいてが いなかった。"); return; }
+    await s.effect(battleCtx, c, targets);
+    return;
+  }
+
+  if (a.type === "item") {
+    if (!c.items.includes(a.item)) { await log(`${c.name}は もう それを もっていない。`); return; }
+    const name = itemName(a.item);
+    removeItem(c, a.item);
+    await log(`${c.name}は ${name}を つかった！`);
+    await ITEMS[a.item.id].use(battleCtx, c, a.target);
+  }
+}
+
+function spellTargets(spell, target) {
+  switch (spell.target) {
+    case "enemyOne": {
+      const g = target.members.some(alive) ? target : aliveGroups()[0];
+      return g ? [pick(g.members.filter(alive))] : [];
+    }
+    case "enemyGroup": {
+      const g = target.members.some(alive) ? target : aliveGroups()[0];
+      return g ? g.members.filter(alive) : [];
+    }
+    case "enemyAll": return allEnemies().filter(alive);
+    case "ally":     return alive(target) ? [target] : [];
+    case "allyAll":  return state.party.filter(alive);
+    default: return [];
+  }
+}
+
+async function attack(att, tgt) {
+  await log(`${att.name}の こうげき！`, 380);
+  const times = RULES.attacks(att);
+  for (let n = 0; n < times && alive(tgt); n++) {
+    if (!chance(RULES.hitChance(att, tgt))) {
+      await log(`${tgt.name}は ひらりと かわした。`);
+      continue;
+    }
+    let dmg = RULES.damage(att, tgt);
+    if (chance(RULES.critChance(att))) {
+      dmg *= 2;
+      await log("かいしんの いちげき！", 400);
+    }
+    if (tgt.defending) dmg = Math.max(1, Math.floor(dmg / 2));
+    await hurt(tgt, dmg);
+    if (att.poison && alive(tgt) && chance(att.poison)) {
+      tgt.status.poison = true;
+      refresh();
+      await log(`${tgt.name}は どくに おかされた！`);
+    }
+  }
+}
+
+/** モンスターの特技（ブレスや呪文）。防御力は無視、「ぼうぎょ」中は半分。前列・後列どちらにも届く */
+async function enemySpell(c) {
+  const s = c.spell;
+  await log(`${c.name}は ${s.name}を はなった！`, 500);
+  const living = state.party.filter(alive);
+  const targets = s.target === "all" ? living : [pick(living)];
+  for (const t of targets) {
+    if (!alive(t)) continue;
+    if (s.dmg) {
+      let dmg = rand(s.dmg[0], s.dmg[1]);
+      if (t.defending) dmg = Math.max(1, Math.floor(dmg / 2));
+      await hurt(t, dmg);
+    }
+    if (s.status && alive(t) && chance(s.statusChance ?? 100)) {
+      if (s.status === "sleep" && chance(t.level * 3)) { await log(`${t.name}は たえた！`, 380); continue; }
+      t.status[s.status] = true;
+      refresh();
+      await log(s.status === "sleep" ? `${t.name}は ねむってしまった！` : `${t.name}は どくに おかされた！`);
+    }
+  }
+}
+
+async function hurt(tgt, n) {
+  tgt.hp = Math.max(0, tgt.hp - n);
+  flash(tgt);
+  refresh();
+  await log(`${tgt.name}に ${n} のダメージ！`);
+  if (tgt.hp === 0) {
+    tgt.status = {};
+    tgt.defending = false;
+    refresh();
+    await log(tgt.isEnemy ? `${tgt.name}を たおした！` : `${tgt.name}は たおれた…`, 600);
+  } else if (tgt.status.sleep && chance(50)) {
+    tgt.status.sleep = false;
+    refresh();
+    await log(`${tgt.name}は めを さました！`);
+  }
+}
+
+/* 呪文・道具から使う道具（spells/*.js と items/index.js の effect / use に渡される） */
+const battleCtx = {
+  log: text => log(text),
+  damage: (t, n) => hurt(t, Math.max(1, n)),
+  async heal(t, n) {
+    if (!alive(t)) { await log(`${t.name}には ききめがない…`); return; }
+    const before = t.hp;
+    t.hp = Math.min(t.maxHp, t.hp + n);
+    refresh();
+    await log(`${t.name}の HPが ${t.hp - before} かいふくした。`);
+  },
+  async inflict(t, status, pct) {
+    if (chance(pct)) {
+      t.status[status] = true;
+      refresh();
+      await log(status === "sleep" ? `${t.name}は ねむってしまった！` : `${t.name}は どくに おかされた！`);
+    } else {
+      await log(`${t.name}には きかなかった。`);
+    }
+  },
+  async cure(t, status) {
+    if (!alive(t) || !t.status[status]) { await log(`${t.name}には ききめがなかった。`); return; }
+    delete t.status[status];
+    refresh();
+    await log(`${t.name}の どくが きえた。`);
+  },
+  async buffDef(t, n) {
+    t.defBonus = (t.defBonus ?? 0) + n;
+    await log(`${t.name}の ぼうぎょりょくが ${n} あがった。`, 380);
+  },
+};
+
+/* ================= ターンの終わり ================= */
+async function endOfRound() {
+  for (const c of [...state.party, ...allEnemies()]) {
+    if (alive(c) && c.status.sleep && chance(RULES.wakeChance)) {
+      c.status.sleep = false;
+      refresh();
+      await log(`${c.name}は めを さました。`, 380);
+    }
+  }
+  for (const c of state.party) {
+    if (alive(c) && c.status.poison) {
+      const d = Math.max(1, Math.floor(c.maxHp / 10));
+      await log(`${c.name}は どくで くるしんでいる。`, 380);
+      await hurt(c, d);
+    }
+    c.defending = false;
+  }
+  refresh();
+}
+
+function check() {
+  if (!state.party.some(alive)) return "lost";
+  if (!allEnemies().some(alive)) return "win";
+  return null;
+}
+
+/* ================= 戦闘の終了 ================= */
+async function finish(result, opts) {
+  refresh();
+  if (result === "win") {
+    const exp = allEnemies().reduce((s, m) => s + m.exp, 0);
+    const gold = allEnemies().reduce((s, m) => s + m.gold, 0);
+    const winners = state.party.filter(alive);
+    const share = Math.floor(exp / winners.length);
+    state.gold += gold;
+    await log(`モンスターを やっつけた！`, 500);
+    await log(`それぞれ ${share} の経験値と、${gold} ゴールドを てにいれた。`, 700);
+    // レベルアップは宿屋で休んだときに行う。ここでは知らせるだけ
+    for (const c of winners) {
+      const ready = c.exp >= expNeeded(c.level);
+      c.exp += share;
+      if (!ready && c.exp >= expNeeded(c.level)) {
+        refresh();
+        await log(`${c.name}は 宿屋で 休めば レベルが あがる！`, 800);
+      }
+    }
+    await treasure(opts.treasure, winners);
+  }
+  if (result === "lost") await log("パーティーは ぜんめつした…", 900);
+
+  await choose(ui.cmd, "", [{ label: result === "lost" ? "……" : "つづける", value: true }]);
+
+  // 戦闘中だけの効果を消す
+  for (const c of state.party) {
+    c.defending = false;
+    c.defBonus = 0;
+    if (c.status.sleep) delete c.status.sleep;
+  }
+  layer.hidden = true;
+  layer.innerHTML = "";
+  renderParty();
+  return result;
+}
+
+/** 宝箱：武器・鎧・盾は未鑑定で手に入る */
+async function treasure(t, winners) {
+  if (!t || !chance(t.rate * 100)) return;
+  const { id } = pickWeighted(t.table);
+  const known = !["weapon", "armor", "shield"].includes(ITEMS[id].type);
+  await log("たからばこを みつけた！", 600);
+  const taker = winners.find(c => giveItem(c, id, known));
+  if (!taker) { await log("しかし みんなの もちものが いっぱいだ…", 700); return; }
+  const it = taker.items[taker.items.length - 1];
+  await log(`${taker.name}は ${itemName(it)}を てにいれた。${isEquipment(it) && !known ? "（武器屋で鑑定できる）" : ""}`, 800);
+}
