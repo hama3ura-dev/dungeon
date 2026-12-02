@@ -2,6 +2,9 @@
 // セーブデータが無い（または localStorage が使えない）ときは「とちゅうから」を選べない
 
 import { hasSave } from "./state.js";
+import { bgmEnabled, setBgm } from "./bgm.js";
+
+const bgmLabel = () => `♪ BGM：${bgmEnabled() ? "ON" : "OFF"}`;
 
 export const TOWER_SVG = `
 <svg class="t-tower" viewBox="0 0 120 220" aria-hidden="true">
@@ -49,6 +52,7 @@ export function runTitle() {
         <button type="button" role="menuitem" data-v="continue" ${canContinue ? "" : "disabled"}>とちゅうから</button>
       </div>
       <p class="t-note">${canContinue ? "&nbsp;" : "セーブデータが ありません"}</p>
+      <button type="button" class="t-bgm" aria-pressed="${bgmEnabled()}">${bgmLabel()}</button>
     </div>`;
   layer.hidden = false;
 
@@ -66,6 +70,13 @@ export function runTitle() {
       list[(next + list.length) % list.length].focus();
     }
     function onClick(e) {
+      const t = e.target.closest(".t-bgm");
+      if (t) {
+        setBgm(!bgmEnabled());
+        t.textContent = bgmLabel();
+        t.setAttribute("aria-pressed", bgmEnabled());
+        return;
+      }
       const b = e.target.closest("button[data-v]");
       if (!b || b.disabled) return;
       removeEventListener("keydown", onKey);

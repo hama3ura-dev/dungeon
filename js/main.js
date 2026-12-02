@@ -11,6 +11,7 @@ import { openCamp, ask } from "./menu.js";
 import { runTown } from "./town.js";
 import { renderParty, say, BACK } from "./ui.js";
 import { rand, pickWeighted } from "./util.js";
+import { playBgm } from "./bgm.js";
 
 const goldEl = document.getElementById("gold");
 
@@ -32,6 +33,7 @@ function refresh() {
 
 const currentMap = () => MAPS[state.pos.map] ?? FLOORS[0];
 const floorIndex = map => FLOORS.indexOf(map);
+const floorSong = map => `floor${floorIndex(map) + 1}`;   // 階ごとの BGM（js/songs.js）
 
 /* ================= 起動 ================= */
 captureReferrer();                     // Misskey などから来たなら、そのサーバーを覚えておく
@@ -59,6 +61,7 @@ if (back) {
 /* ================= 街 ================= */
 async function goTown(message, opts) {
   setMode("town");
+  playBgm("town");
   dungeon.setPaused(true);
   dungeon.setRendering(false);         // 街にいる間は3Dを描かない
   refresh();
@@ -78,6 +81,7 @@ function enterDungeon() {
 /** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ） */
 function goFloor(map, pos) {
   state.pos.map = map.id;
+  playBgm(floorSong(map));
   dungeon.loadMap(map, pos, state.visited[map.id] ?? []);
   dungeon.setGoalVisible(!state.flags.aiStopped);
   const deepest = state.flags.deepest ?? 1;
@@ -177,8 +181,10 @@ async function floorBoss(map) {
 /* 戦闘（全滅したら街へ） */
 async function fight(enemies, opts) {
   pause("battle");
+  playBgm(opts?.noFlee ? "boss" : "battle");          // ボス戦は にげられない
   const result = await startBattle(enemies, opts);   // 戦闘が終わるまでここで待つ
   refresh();
+  if (result !== "lost") playBgm(floorSong(currentMap()));
   if (result === "lost") await wipe();
   return result;
 }

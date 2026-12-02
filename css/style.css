@@ -344,6 +344,11 @@ td.eq { color: var(--torch); width: 1.2em; }
 .t-menu button:focus-visible::before, .t-menu button:hover:not(:disabled)::before { content: "▶ "; }
 .t-menu button:disabled { cursor: not-allowed; color: #5d554a; border-color: #3b342c; background: rgba(11, 10, 9, .5); }
 .t-note { margin: 0; font-size: 12px; color: var(--ash); min-height: 1.4em; }
+.t-bgm {
+  margin-top: 4px; min-height: 36px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 18px;
+  background: rgba(11, 10, 9, .5); color: var(--ash); font: inherit; font-size: 13px; cursor: pointer;
+}
+.t-bgm[aria-pressed="true"] { color: var(--bone); }
 
 /* 横幅がとても狭い端末 */
 @media (max-width: 350px) {

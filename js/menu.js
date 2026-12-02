@@ -9,6 +9,7 @@ import { equipMenu, toolMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemm
 import { isTool, isEquipment } from "./inventory.js";
 import { reorderParty } from "./party.js";
 import { esc } from "./util.js";
+import { bgmEnabled, setBgm } from "./bgm.js";
 
 const layer = document.getElementById("menu-layer");
 
@@ -48,9 +49,12 @@ export async function openCamp(title = "キャンプ") {
       { label: "どうぐ",   value: "item",  disabled: !members.some(c => c.items.some(isTool)) },
       { label: "そうび",   value: "equip", disabled: !members.some(c => c.items.some(isEquipment)) },
       { label: "ならびかえ", value: "order", disabled: state.party.length < 2, note: "前列・後列を 入れかえる" },
+      { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", note: "音楽を 鳴らす・止める" },
       { label: "とじる",   value: BACK, note: "Esc" },
     ]);
     if (cmd === BACK) { p.close(); return; }
+
+    if (cmd === "bgm") setBgm(!bgmEnabled());
 
     if (cmd === "order") await reorderParty(p, draw);
 

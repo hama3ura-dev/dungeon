@@ -8,6 +8,7 @@ import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from 
 import { tavern } from "./tavern.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
+import { bgmEnabled, setBgm } from "./bgm.js";
 
 const layer = document.getElementById("town-layer");
 
@@ -42,7 +43,10 @@ export async function runTown(message = "", opts = {}) {
       { label: "お城",   value: "castle", note: "王に 会う" },
       { label: "塔へ",   value: "dungeon", disabled: !ready,
         note: ready ? "パーティーで 塔に 入る" : "生きている 仲間が パーティーに 必要" },
+      { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", note: "音楽を 鳴らす・止める" },
     ]);
+
+    if (where === "bgm") setBgm(!bgmEnabled());
 
     if (where === "tavern") await tavern(p);
     if (where === "inn")    await inn(p);
