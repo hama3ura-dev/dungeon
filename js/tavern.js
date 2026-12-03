@@ -5,6 +5,7 @@ import { JOBS, JOB_ORDER } from "./jobs.js";
 import { STARTER } from "./items/index.js";
 import { giveItem, toggleEquip, recalc, itemName } from "./inventory.js";
 import { parseMisskeyUrl, fetchMisskeyProfile, characterSeed, cleanName, referrerHint, fromMisskeyUser } from "./sns.js";
+import { organizeMenu } from "./storage.js";
 import { normalizeHost, startLogin, completeLogin, currentAuth, logout, fetchFollowers } from "./miauth.js";
 import { STAT_NAME } from "./rules.js";
 import { detailTable, openCamp } from "./menu.js";
@@ -36,6 +37,7 @@ export async function tavern(p, opts = {}) {
       { label: "仲間からはずす", value: "remove", disabled: !party.length },
       { label: "ならびかえ",     value: "order",  disabled: party.length < 2, note: "前列・後列を 入れかえる" },
       { label: "もちもの・じゅもん", value: "camp", disabled: !party.length, note: "どうぐ・そうび・じゅもん・ならびかえ" },
+      { label: "もちものを 整理する", value: "organize", disabled: !party.length, note: "ならべかえ・わたす・倉庫" },
       { label: "キャラクターを消す", value: "delete", disabled: !state.roster.length },
       { label: "セーブする",     value: "save" },
       { label: "ロードする",     value: "load",   disabled: !hasSave() },
@@ -47,6 +49,7 @@ export async function tavern(p, opts = {}) {
     if (cmd === "summon") await summon(p);
     if (cmd === "order") await reorderParty(p, () => draw(p));
     if (cmd === "camp") await openCamp("パーティー");
+    if (cmd === "organize") await organizeMenu(p);
 
     if (cmd === "add") {
       const c = await choose(p.cmd, "だれを パーティーに 加える？（後ろに並ぶ）", [
@@ -77,7 +80,7 @@ export async function tavern(p, opts = {}) {
       ]);
       if (c === BACK) continue;
       const orb = c.items.some(i => i.id === "orb") ? "星のオーブも 失われる。" : "";
-      if (await yesNo(p.cmd, `${c.name}を 消す？ 持ち物も なくなり、元には もどせない。${orb}`)) {
+      if (await yesNo(p.cmd, `${c.name}を 消す？ 持ち物も なくなり、元には もどせない（残したい 物は 先に 倉庫へ）。${orb}`)) {
         state.roster = state.roster.filter(x => x !== c);
         state.partyIds = state.partyIds.filter(id => id !== c.id);
         p.log.textContent = `${c.name}は 旅立っていった……`;

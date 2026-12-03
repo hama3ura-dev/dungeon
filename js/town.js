@@ -1,7 +1,7 @@
 // 街：酒場・武器屋・寺院・お城・塔の入り口
 // #town-layer を画面いっぱいに表示する。「塔へ」を選ぶと runTown が終わり、main.js がダンジョンを始める。
 
-import { state, alive } from "./state.js";
+import { state, alive, MAX_PARTY } from "./state.js";
 import { JOBS } from "./jobs.js";
 import { expNeeded, levelUp, STAT_NAME } from "./rules.js";
 import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from "./ui.js";
@@ -9,6 +9,7 @@ import { tavern } from "./tavern.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
+import { availableReports, postText, nextReward, homeServer, shareUrl } from "./share.js";
 
 const layer = document.getElementById("town-layer");
 
@@ -178,17 +179,97 @@ async function castle(p) {
     return;
   }
 
-  p.body.innerHTML = state.flags.cleared
-    ? `<p>王「英雄たちよ、よく来た。そなたらの おかげで 藍も タイムラインも 平和だ。塔の 探索を 続けるのも よかろう」</p>`
-    : `<p>王「よくぞ 参った、冒険者たちよ。<br>
-       南の 塔の てっぺんで、藍が 暴走して ノートを 投げつづけている。<br>
-       各階には 手ごわい 者たちが 待ちかまえているという。塔を 上り、藍を 止めてほしい」</p>
-       <ul class="goal">
-         <li>塔は 5階建て。最上階の 奥（地図で 金色の マス）に 藍が いる</li>
-         <li>各階の 上り階段（地図で 緑の マス）の 前には ボスが いる。倒すと 上の階へ 進める</li>
-         <li>階段の 部屋には 鍵が かかっている（地図で 赤い 扉）。その階の どこかの 宝箱（金色の 四角）に 鍵が 入っている</li>
-         <li>上の階ほど モンスターが 強い。レベルを 上げ、武器屋で 装備を 整えてから 挑もう</li>
-         <li>藍を 止めて お城に 知らせに 来れば ゲームクリア</li>
-       </ul>`;
-  await choose(p.cmd, "", [{ label: "お城を出る", value: BACK }]);
+  while (true) {
+    const reports = availableReports();
+    p.body.innerHTML = (state.flags.cleared
+      ? `<p>王「英雄たちよ、よく来た。そなたらの おかげで 藍も タイムラインも 平和だ。塔の 探索を 続けるのも よかろう」</p>`
+      : `<p>王「よくぞ 参った、冒険者たちよ。<br>
+         南の 塔の てっぺんで、藍が 暴走して ノートを 投げつづけている。<br>
+         各階には 手ごわい 者たちが 待ちかまえているという。塔を 上り、藍を 止めてほしい」</p>
+         <ul class="goal">
+           <li>塔は 5階建て。最上階の 奥（地図で 金色の マス）に 藍が いる</li>
+           <li>各階の 上り階段（地図で 緑の マス）の 前には ボスが いる。倒すと 上の階へ 進める</li>
+           <li>階段の 部屋には 鍵が かかっている（地図で 赤い 扉）。その階の どこかの 宝箱（金色の 四角）に 鍵が 入っている</li>
+           <li>上の階ほど モンスターが 強い。レベルを 上げ、武器屋で 装備を 整えてから 挑もう</li>
+           <li>藍を 止めて お城に 知らせに 来れば ゲームクリア</li>
+         </ul>`)
+      + `<p>王「まずは 酒場で 4人の パーティーを 組んで 参れ。<br>
+         戦士・僧侶・盗賊・魔法使いが そろえば 心強いが、だれと 組むかは そなたらの 自由じゃ。<br>
+         4人 そろったら、そして 塔で 何か 成しとげたら、わしに 報告せよ。<br>
+         その 報告を Misskey で 皆に 知らせてくれれば、褒美を 取らせよう」</p>
+         <p class="muted">報告できる こと：4人で 挑戦スタート／各階の ボスを 倒した／全滅した（それぞれ 1回）<br>
+         ほうびは 100 G から 報告の たびに 倍に なる（全滅の 報告は 先頭の 仲間が 無料で いきかえる）</p>`;
+
+    const cmd = await choose(p.cmd, "", [
+      { label: "王に 報告する", value: "report", disabled: !reports.length,
+        note: reports.length ? `報告できる ことが ${reports.length}つ ある`
+          : state.party.length < MAX_PARTY && !state.flags.reported?.start ? "4人 そろったら 報告できる" : "今は 報告できる ことが ない" },
+      { label: "お城を出る", value: BACK },
+    ]);
+    if (cmd === BACK) return;
+
+    const r = reports.length === 1 ? reports[0] : await choose(p.cmd, "何を 報告する？", [
+      ...reports.map(r => ({ label: r.title, value: r })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (r === BACK) continue;
+    await report(p, r);
+  }
+}
+
+/**
+ * 王に 報告する：投稿文を 見せ、Misskey の 投稿画面を 別タブで 開く。
+ * 投稿画面から もどってきたら（または「報告した」を 押したら）ほうびを 渡す
+ */
+async function report(p, r) {
+  const text = postText(r);
+  const server = homeServer();
+  const reward = r.id === "wipe" ? null : nextReward();
+  p.log.textContent = "";
+  p.body.innerHTML = `
+    <p>王「ほう、${esc(r.title)}と 申すか。では、その 話を Misskey で 皆にも 伝えてまいれ」</p>
+    <pre class="post-preview">${esc(text)}</pre>
+    <div class="post-links">
+      ${server ? `<a class="post-link" href="${esc(shareUrl(text, server))}" target="_blank" rel="noopener">${esc(server)} で 投稿する</a>` : ""}
+      <a class="post-link${server ? " sub" : ""}" href="${esc(shareUrl(text))}" target="_blank" rel="noopener">${server ? "ほかの サーバーで 投稿する" : "Misskey で 投稿する（サーバーを 選ぶ）"}</a>
+    </div>
+    <p class="muted">別の タブで Misskey の 投稿画面が 開きます。文を 確かめて、ご自身で 投稿してください（直してもOK）。<br>
+    もどってくると ${reward ? `ほうび ${reward} G が もらえます` : "先頭の 仲間が 無料で いきかえります"}。</p>`;
+
+  // 投稿画面を 開いて、この画面に もどってきたら 自動で「報告した」を 押す
+  let opened = false;
+  const onBack = () => {
+    if (!opened || document.visibilityState !== "visible") return;
+    [...p.cmd.querySelectorAll("button")].find(b => b.textContent.includes("報告してきた"))?.click();
+  };
+  p.body.querySelectorAll(".post-link").forEach(a => a.addEventListener("click", () => {
+    opened = true;
+    p.log.textContent = "Misskey の 投稿画面を 開いた。投稿したら この画面に もどってこよう。";
+  }));
+  document.addEventListener("visibilitychange", onBack);
+  addEventListener("focus", onBack);
+  const done = await choose(p.cmd, "", [
+    { label: "報告してきた", value: true, note: reward ? `ほうび ${reward} G` : "先頭の 仲間が いきかえる" },
+    { label: "やめる", value: BACK },
+  ]);
+  document.removeEventListener("visibilitychange", onBack);
+  removeEventListener("focus", onBack);
+  if (done !== true) { p.log.textContent = ""; return; }
+
+  state.flags.reported ??= {};
+  if (r.id === "wipe") {
+    delete state.flags.wipe;
+    const c = state.party.find(c => !alive(c));
+    if (c) {
+      c.hp = c.maxHp; c.mp = c.maxMp; c.status = {};
+      p.log.textContent = `王「よくぞ 恥を しのんで 報告した。その 勇気に 免じて……」 ${c.name}が いきかえった！`;
+    } else {
+      p.log.textContent = "王「よくぞ 報告した。みな 無事で なによりじゃ」";
+    }
+  } else {
+    state.flags.reported[r.id] = true;
+    state.gold += reward;
+    p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
+  }
+  renderParty();
 }

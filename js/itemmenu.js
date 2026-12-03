@@ -4,7 +4,7 @@ import { JOBS } from "./jobs.js";
 import { alive } from "./state.js";
 import { ITEMS } from "./items/index.js";
 import { itemName, itemDesc, canEquip, toggleEquip, isEquipment, isTool, removeItem, MAX_ITEMS } from "./inventory.js";
-import { choose, BACK, avatar } from "./ui.js";
+import { choose, BACK, avatar, yesNo } from "./ui.js";
 import { esc } from "./util.js";
 
 /** キャラクターの見出し（アイコン・名前・攻撃・防御） */
@@ -43,6 +43,51 @@ export async function equipMenu(p, c, redraw) {
     if (it === BACK) return;
     toggleEquip(c, it);
     p.log.textContent = it.eq ? `${c.name}は ${itemName(it)}を そうびした。` : `${c.name}は ${itemName(it)}を はずした。`;
+  }
+}
+
+/**
+ * 持ち物を 仲間に わたす（キャンプ用）。from が わたす人、members が わたせる 相手の 候補。
+ * 装備中の 物は「はずして わたす？」と 聞いてから わたす。鑑定の 状態（known）は そのまま
+ */
+export async function giveMenu(p, from, members, redraw) {
+  while (true) {
+    redraw();
+    if (!from.items.length) { p.log.textContent = `${from.name}の 持ち物は もう ない。`; return; }
+    const it = await choose(p.cmd, `${from.name}は どれを わたす？`, [
+      ...from.items.map(i => ({ label: `${i.eq ? "E " : ""}${itemName(i)}`, value: i,
+                                note: i.eq ? "装備中" : itemDesc(i) })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (it === BACK) return;
+    const name = itemName(it);
+
+    if (it.eq && !(await yesNo(p.cmd, `${name}は 装備中だ。はずして わたす？`))) continue;
+
+    const isKey = ITEMS[it.id].type === "key";
+    const to = await choose(p.cmd, `${name}を だれに わたす？`, [
+      ...members.filter(c => c !== from).map(c => {
+        const full = c.items.length >= MAX_ITEMS && !isKey;
+        const eqNote = isEquipment(it) ? (canEquip(c, it) ? "　装備できる" : "　装備できない") : "";
+        return { label: c.name, value: c, disabled: full,
+                 note: full ? "持ち物が いっぱい" : `持ち物 ${c.items.length}/${MAX_ITEMS}${eqNote}` };
+      }),
+      { label: "もどる", value: BACK },
+    ]);
+    if (to === BACK) continue;
+
+    if (it.eq) toggleEquip(from, it);          // はずす
+    removeItem(from, it);
+    to.items.push(it);
+    p.log.textContent = `${from.name}は ${name}を ${to.name}に わたした。`;
+
+    if (isEquipment(it) && it.known !== false && canEquip(to, it)) {
+      redraw();
+      if (await yesNo(p.cmd, `${to.name}は すぐに ${name}を 装備する？`)) {
+        toggleEquip(to, it);
+        p.log.textContent = `${from.name}は ${name}を ${to.name}に わたした。${to.name}は ${name}を そうびした。`;
+      }
+    }
   }
 }
 

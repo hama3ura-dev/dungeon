@@ -5,8 +5,10 @@
 //   state.partyIds  パーティーに入っている人の id（最大4人。並び順の先頭2人が前列）
 //   state.party     ↑の id から引いたキャラクターの配列（読み取り専用）
 //   state.gold      所持金（パーティー共通）
+//   state.storage   酒場の 倉庫に あずけた アイテム（{ id, known } の 配列）
 //   state.visited   オートマップで歩いたマス（階ごと）
-//   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア）
+//   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア
+//                   reported: 王に 報告した こと / won: ボスを 倒した ときの 仲間 / wipe: まだ 報告していない 全滅）
 
 import { recalc } from "./inventory.js";
 export { JOBS } from "./jobs.js";
@@ -18,7 +20,8 @@ function freshState() {
   return {
     roster: [],
     partyIds: [],
-    gold: 300,
+    storage: [],          // 酒場の 倉庫に あずけた アイテム（パーティー共通。js/storage.js）
+    gold: 0,              // はじめは 0G。お城で 王に 報告すると ほうびが もらえる
     pos: { map: "b1f", x: null, y: null, dir: 0 },
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
     flags: {},            // bosses { b1f: true, ... } / aiStopped / cleared / deepest（到達した一番高い階）

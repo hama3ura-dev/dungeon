@@ -365,3 +365,26 @@ td.eq { color: var(--torch); width: 1.2em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* お城：王への 報告（Misskey への 投稿文の 下書きと リンク） */
+.post-preview {
+  margin: 8px 0; padding: 8px 10px; white-space: pre-wrap; word-break: break-all;
+  font: inherit; font-size: 13px; line-height: 1.6;
+  border: 1px solid var(--line); border-radius: 6px; background: rgba(0, 0, 0, .35); color: var(--bone);
+}
+.post-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.post-link {
+  display: inline-block; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-weight: bold;
+  background: #86b300; color: #10140a; border: 1px solid #a5d600;
+}
+.post-link.sub { background: transparent; color: var(--bone); border-color: var(--line); font-weight: normal; }
+.post-link:hover { filter: brightness(1.1); }
+
+/* 酒場：もちものを 整理する（パーティーの 持ち物と 倉庫） */
+.org-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.org-box { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: rgba(0, 0, 0, .25); min-width: 0; }
+.org-head { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.org-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-items { list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.55; }
+.org-items .eq { display: inline-block; width: 1.2em; color: var(--torch); }
+.org-store { columns: 2; column-gap: 10px; }

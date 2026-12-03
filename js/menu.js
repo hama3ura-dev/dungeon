@@ -6,8 +6,8 @@ import { spellsFor } from "./spells/index.js";
 import { expNeeded, RULES } from "./rules.js";
 import { ITEMS } from "./items/index.js";
 import { openPanel, choose, BACK, renderParty, statusText, avatar, fixAvatars } from "./ui.js";
-import { equipMenu, toolMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemmenu.js";
-import { isTool, isEquipment, itemName, itemDesc, recalc } from "./inventory.js";
+import { equipMenu, toolMenu, giveMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemmenu.js";
+import { isTool, isEquipment, itemName, itemDesc, recalc, MAX_ITEMS } from "./inventory.js";
 import { reorderParty } from "./party.js";
 import { esc, chance } from "./util.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
@@ -51,6 +51,8 @@ export async function openCamp(title = "キャンプ") {
       { label: "じゅもん", value: "spell", disabled: !casters.length },
       { label: "どうぐ",   value: "item",  disabled: !members.some(c => c.items.some(isTool)) },
       { label: "そうび",   value: "equip", disabled: !members.some(c => c.items.some(isEquipment)) },
+      { label: "わたす",   value: "give",  disabled: !state.party.some(c => c.items.length) || state.party.length < 2,
+        note: "持ち物を 仲間に わたす" },
       { label: "かんてい", value: "appraise", disabled: !thieves.length || !unknowns.length,
         note: !thieves.length ? "盗賊が いない" : unknowns.length ? `未鑑定 ${unknowns.length}個` : "未鑑定品は ない" },
       { label: "ならびかえ", value: "order", disabled: state.party.length < 2, note: "前列・後列を 入れかえる" },
@@ -66,6 +68,18 @@ export async function openCamp(title = "キャンプ") {
     if (cmd === "spell") await campSpell(p, casters);
 
     if (cmd === "appraise") await appraise(p, thieves, unknowns);
+
+    if (cmd === "give") {
+      // わたす人は 倒れた 仲間でも よい（倒れた 仲間の 荷物を 受け取れるように）
+      const from = await choose(p.cmd, "だれが わたす？", [
+        ...state.party.map(c => ({ label: c.name, value: c, disabled: !c.items.length,
+                                   note: `持ち物 ${c.items.length}/${MAX_ITEMS}${alive(c) ? "" : "　たおれている"}` })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (from === BACK) continue;
+      const redraw = () => { p.body.innerHTML = charHeaderHtml(from) + itemsHtml(from); fixAvatars(p.body); renderParty(); };
+      await giveMenu(p, from, state.party, redraw);
+    }
 
     if (cmd === "item" || cmd === "equip") {
       const holders = members.filter(c => c.items.some(cmd === "item" ? isTool : isEquipment));

@@ -7,6 +7,7 @@ import { resumeAfterLogin } from "./miauth.js";
 import { FLOORS, MAPS } from "./maps/index.js";
 import { createDungeon } from "./dungeon.js";
 import { startBattle, takeAlarm } from "./battle.js";
+import { partyLabel } from "./share.js";
 import { openCamp, ask } from "./menu.js";
 import { runTown } from "./town.js";
 import { renderParty, say, BACK } from "./ui.js";
@@ -56,7 +57,7 @@ if (back) {
 
   goTown(loaded
     ? "セーブデータを 読み込んだ。"
-    : "ようこそ、城下町へ。まずは 酒場で 仲間を 召喚しよう。");
+    : "ようこそ、城下町へ。まずは お城で 王に 会おう。");
 }
 
 /* ================= 街 ================= */
@@ -243,6 +244,8 @@ async function floorBoss(map) {
   const result = await fight(boss.enemies, { intro: boss.intro, noFlee: true });
   if (result === "lost") return false;
   state.flags.bosses[map.id] = true;
+  state.flags.won ??= {};
+  state.flags.won[map.id] = partyLabel();             // 王への 報告（share.js）で 使う
   pause("menu");
   await ask(boss.name, `${boss.name}を たおした！`, [{ label: "OK", value: true }]);
   return true;
@@ -291,8 +294,10 @@ async function wipe() {
   setMode("menu");
   const lost = Math.floor(state.gold / 2);
   state.gold -= lost;
+  // 王に 全滅を 報告できるように 記録（報告すると 先頭の 仲間が 無料で いきかえる）
+  state.flags.wipe = { floor: FLOORS.indexOf(currentMap()) + 1, party: partyLabel() };
   for (const c of state.party) c.status = {};
-  await ask("全滅", `パーティーは 全滅した……\n通りがかりの 冒険者に 助けられ、街へ 運ばれた。\n所持金が ${lost} G 減った。寺院で 仲間を いきかえらせよう。`, [
+  await ask("全滅", `パーティーは 全滅した……\n通りがかりの 冒険者に 助けられ、街へ 運ばれた。\n所持金が ${lost} G 減った。寺院で 仲間を いきかえらせよう。\nお城の 王に 報告すると、先頭の 仲間を 無料で いきかえらせて もらえる。`, [
     { label: "……", value: true },
   ]);
   await goTown("寺院で 仲間を いきかえらせることが できる。");

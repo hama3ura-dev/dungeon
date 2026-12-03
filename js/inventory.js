@@ -80,3 +80,16 @@ export function sellPrice(it) {
 
 /** 鑑定料 */
 export const identifyFee = it => Math.max(10, Math.floor(ITEMS[it.id].price / 4));
+
+/* ---------- 持ち物の ならべかえ ---------- */
+// 装備中 → 装備していない の 順。その中は 武器 → 鎧 → 盾 → 兜 → 靴 → 道具 → 大事なもの
+// （兜 helmet・靴 boots は まだ ない。作ったときに この 順に ならぶ）
+const SORT_TYPES = ["weapon", "armor", "shield", "helmet", "boots", "tool", "key"];
+const sortRank = it => {
+  const t = SORT_TYPES.indexOf(ITEMS[it.id].type);
+  return (it.eq ? 0 : 100) + (t < 0 ? 50 : t);
+};
+/** 持ち物を 決まった 順に ならべかえる（同じ 種類どうしは 今の 順の まま） */
+export function sortItems(c) {
+  c.items = c.items.map((it, i) => [it, i]).sort((a, b) => sortRank(a[0]) - sortRank(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
