@@ -136,6 +136,9 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 .b-enemies figcaption { font-size: 13px; line-height: 1.3; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
 .b-enemies figcaption small { display: block; color: #9fc7ff; font-size: 12px; }
 .b-enemies figure.hit img { animation: hit .3s; }
+/* 敵を 選ぶとき（battle.js の chooseGroup）：絵を タップしても 選べる */
+.b-enemies figure.pickable { cursor: pointer; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .8)) drop-shadow(0 0 7px rgba(231, 166, 80, .95)); }
+.b-enemies figure.pickable figcaption { color: var(--torch); }
 @keyframes hit {
   0%, 100% { transform: translateX(0); opacity: 1; }
   25% { transform: translateX(-8px); opacity: .25; }
@@ -148,7 +151,13 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 }
 .b-log div:last-child { color: #fff; }
 .b-log div:not(:last-child) { color: var(--ash); }
-#battle-layer .cmd { grid-template-columns: 1fr 1fr; }
+/* コマンド枠の 高さを 固定して、上から 詰めて ならべる。選択肢の 数が 変わっても
+   1番目の ボタン（たたかう → スライム …）が いつも 同じ 場所に 出る。多いときは 枠の 中で スクロール */
+#battle-layer .cmd {
+  grid-template-columns: 1fr 1fr; align-content: start;
+  height: 214px; overflow-y: auto; overscroll-behavior: contain;
+  background: rgb(11, 10, 9);   /* 下に ある 移動ボタンが 透けて 見えないように */
+}
 
 /* ---------- 街・メニュー（#main 全体に重ねる） ---------- */
 #town-layer, #menu-layer {

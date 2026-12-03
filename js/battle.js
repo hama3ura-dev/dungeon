@@ -40,6 +40,10 @@ export async function startBattle(encounter, opts = {}) {
     log: layer.querySelector(".b-log"),
     cmd: layer.querySelector(".cmd"),
   };
+  ui.enemies.addEventListener("click", e => {
+    const fig = e.target.closest("figure.pickable");
+    if (fig && groupPick) groupPick(Number(fig.dataset.gid));
+  });
   layer.hidden = false;
   refresh();
 
@@ -109,6 +113,7 @@ function makeMonster(def) {
 const allEnemies = () => groups.flatMap(g => g.members);
 const groupOf = m => groups.find(g => g.members.includes(m));
 const aliveGroups = () => groups.filter(g => g.members.some(alive));
+let groupPick = null;   // 敵を 選んでいる あいだ：モンスターの 絵を タップしたときの 処理（chooseGroup）
 
 /* ================= 表示 ================= */
 function refresh(activeIdx = -1) {
@@ -127,6 +132,7 @@ function refresh(activeIdx = -1) {
     if (g.def.size) img.style.setProperty("--size", g.def.size);   // ボスなどを大きく
     ui.enemies.append(fig);
   }
+  markPickable();
 }
 
 function flash(target) {
@@ -182,7 +188,8 @@ async function commandPhase(opts) {
     if (cmd === "defend") { plan.push({ type: "defend", actor: c }); i++; continue; }
 
     if (cmd === "fight") {
-      const g = await chooseGroup("どれを こうげきする？");
+      const gs = aliveGroups();      // 敵が 1グループだけなら 選ばずに 決める
+      const g = gs.length === 1 ? gs[0] : await chooseGroup("どれを こうげきする？");
       if (g === BACK) continue;
       plan.push({ type: "fight", actor: c, group: g });
       i++;
@@ -217,11 +224,26 @@ async function commandPhase(opts) {
   return plan;
 }
 
-function chooseGroup(title) {
-  return choose(ui.cmd, title, [
-    ...aliveGroups().map(g => ({ label: `${g.def.name} ×${g.members.filter(alive).length}`, value: g })),
+/**
+ * 敵の グループを 選ぶ。ボタンでも、モンスターの 絵を タップしても 選べる
+ * （絵を タップすると 同じ グループの ボタンを 押したのと 同じ）
+ */
+async function chooseGroup(title) {
+  const gs = aliveGroups();
+  const pr = choose(ui.cmd, title, [
+    ...gs.map(g => ({ label: `${g.def.name} ×${g.members.filter(alive).length}`, value: g })),
     { label: "もどる", value: BACK },
   ]);
+  const buttons = [...ui.cmd.querySelectorAll("button")];   // gs と 同じ 順に ならんでいる
+  groupPick = gid => buttons[gs.indexOf(groups[gid])]?.click();
+  markPickable();
+  try { return await pr; }
+  finally { groupPick = null; markPickable(); }
+}
+
+/** 選べる モンスターの 絵を 光らせる（groupPick が あるあいだ） */
+function markPickable() {
+  for (const fig of ui.enemies.querySelectorAll("figure")) fig.classList.toggle("pickable", !!groupPick);
 }
 
 function chooseAlly(title = "だれに つかう？") {
@@ -235,7 +257,10 @@ function chooseAlly(title = "だれに つかう？") {
 function chooseSpellTarget(spell) {
   switch (spell.target) {
     case "enemyOne":
-    case "enemyGroup": return chooseGroup("どれに となえる？");
+    case "enemyGroup": {
+      const gs = aliveGroups();      // 敵が 1グループだけなら 選ばずに 決める
+      return gs.length === 1 ? gs[0] : chooseGroup("どれに となえる？");
+    }
     case "ally": return chooseAlly("だれに となえる？");
     default: return "all";            // enemyAll / allyAll
   }
