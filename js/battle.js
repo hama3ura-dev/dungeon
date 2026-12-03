@@ -227,7 +227,7 @@ function chooseGroup(title) {
 function chooseAlly(title = "だれに つかう？") {
   return choose(ui.cmd, title, [
     ...state.party.filter(alive).map(c => ({
-      label: c.name, value: c, note: `HP ${c.hp}/${c.maxHp}${c.status.poison ? "　どく" : ""}` })),
+      label: c.name, value: c, char: c, note: `HP ${c.hp}/${c.maxHp}${c.status.poison ? "　どく" : ""}` })),
     { label: "もどる", value: BACK },
   ]);
 }
@@ -511,7 +511,7 @@ async function treasure(t, winners) {
 
   await log("たからばこを みつけた！", 600);
   const who = (title, rate) => choose(ui.cmd, title, [
-    ...state.party.filter(alive).map(c => ({ label: c.name, value: c,
+    ...state.party.filter(alive).map(c => ({ label: c.name, value: c, char: c,
       disabled: title.startsWith("だれが しらべる") && inspected.has(c),
       note: `${rate(c)}${title.startsWith("だれが しらべる") && inspected.has(c) ? "　もう しらべた" : ""}` })),
     { label: "もどる", value: BACK },

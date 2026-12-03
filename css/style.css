@@ -206,12 +206,13 @@ p.muted { font-size: 13px; }
 /* アイコン（読み込めないときは名前の1文字目） */
 .ava {
   position: relative; flex: none; display: inline-grid; place-items: center; vertical-align: middle;
-  width: 22px; height: 22px; border-radius: 50%; overflow: hidden;
+  width: 22px; height: 22px; border-radius: 22%; overflow: hidden;   /* 角の 丸い 四角 */
   background: var(--stone-2); color: var(--ash); font-size: 12px; line-height: 1;
 }
 .ava::before { content: attr(data-i); }
 .ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ava.sm { width: 32px; height: 32px; font-size: 15px; }
+#party .ava.sm { width: 42px; height: 42px; font-size: 19px; }   /* 画面下の パーティー表示は 大きめ */
 .ava.md { width: 44px; height: 44px; font-size: 20px; }
 .ava.lg { width: 88px; height: 88px; font-size: 38px; border: 2px solid var(--bone); }
 
@@ -293,6 +294,11 @@ td.eq { color: var(--torch); width: 1.2em; }
 }
 .pcard.active { border-color: var(--torch); background: rgba(231, 166, 80, .16); }
 .pcard.dead { opacity: .45; }
+/* カードで 仲間を 選ぶとき（ui.js の choose）：選べる カードは 光り、選べない カードは 薄く */
+.pcard.pickable { cursor: pointer; border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch), 0 0 10px rgba(231, 166, 80, .45); }
+.pcard.pickable:hover, .pcard.pickable:focus-visible { background: rgba(231, 166, 80, .16); outline: none; }
+.pcard.unpick { opacity: .35; }
+.cmd-hint { grid-column: 1 / -1; color: var(--torch); font-size: 13px; margin: -2px 0 2px; }
 .pc-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .pc-top { display: flex; gap: 4px; align-items: baseline; font-size: 13px; }
 .pc-row { color: var(--ash); font-size: 11px; }

@@ -69,7 +69,7 @@ export async function giveMenu(p, from, members, redraw) {
       ...members.filter(c => c !== from).map(c => {
         const full = c.items.length >= MAX_ITEMS && !isKey;
         const eqNote = isEquipment(it) ? (canEquip(c, it) ? "　装備できる" : "　装備できない") : "";
-        return { label: c.name, value: c, disabled: full,
+        return { label: c.name, value: c, char: c, disabled: full,
                  note: full ? "持ち物が いっぱい" : `持ち物 ${c.items.length}/${MAX_ITEMS}${eqNote}` };
       }),
       { label: "もどる", value: BACK },
@@ -101,7 +101,7 @@ export async function toolMenu(p, c, targets, redraw) {
   if (it === BACK) return;
   const t = await choose(p.cmd, "だれに つかう？", [
     ...targets.filter(alive).map(t => ({
-      label: t.name, value: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+      label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
     { label: "もどる", value: BACK },
   ]);
   if (t === BACK) return;

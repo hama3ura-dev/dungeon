@@ -15,10 +15,11 @@ export async function shop(p) {
   p.log.textContent = "店主「らっしゃい！ 買うのかい、売るのかい？」";
 
   while (true) {
+    // 買い物が できるのは パーティーの 仲間だけ（酒場で 待機中の 人は 選べない）
     p.body.innerHTML = `<p>だれが 買い物を する？</p><p class="gold">所持金 ${state.gold} G</p>`;
-    if (!state.roster.length) p.log.textContent = "店主「客がいねえな。酒場で 仲間を 集めてきな」";
+    if (!state.party.length) p.log.textContent = "店主「客がいねえな。酒場で パーティーを 組んできな」";
     const c = await choose(p.cmd, "", [
-      ...state.roster.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name}　持ち物 ${c.items.length}/${MAX_ITEMS}` })),
+      ...state.party.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name}　持ち物 ${c.items.length}/${MAX_ITEMS}` })),
       { label: "店を出る", value: BACK },
     ]);
     if (c === BACK) return;

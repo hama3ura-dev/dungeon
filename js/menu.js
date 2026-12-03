@@ -72,7 +72,7 @@ export async function openCamp(title = "キャンプ") {
     if (cmd === "give") {
       // わたす人は 倒れた 仲間でも よい（倒れた 仲間の 荷物を 受け取れるように）
       const from = await choose(p.cmd, "だれが わたす？", [
-        ...state.party.map(c => ({ label: c.name, value: c, disabled: !c.items.length,
+        ...state.party.map(c => ({ label: c.name, value: c, char: c, disabled: !c.items.length,
                                    note: `持ち物 ${c.items.length}/${MAX_ITEMS}${alive(c) ? "" : "　たおれている"}` })),
         { label: "もどる", value: BACK },
       ]);
@@ -84,7 +84,7 @@ export async function openCamp(title = "キャンプ") {
     if (cmd === "item" || cmd === "equip") {
       const holders = members.filter(c => c.items.some(cmd === "item" ? isTool : isEquipment));
       const c = await choose(p.cmd, "だれの？", [
-        ...holders.map(c => ({ label: c.name, value: c })),
+        ...holders.map(c => ({ label: c.name, value: c, char: c })),
         { label: "もどる", value: BACK },
       ]);
       if (c === BACK) continue;
@@ -97,7 +97,7 @@ export async function openCamp(title = "キャンプ") {
 
 async function campSpell(p, casters) {
   const c = await choose(p.cmd, "だれが となえる？", [
-    ...casters.map(c => ({ label: c.name, value: c, note: `MP ${c.mp}/${c.maxMp}` })),
+    ...casters.map(c => ({ label: c.name, value: c, char: c, note: `MP ${c.mp}/${c.maxMp}` })),
     { label: "もどる", value: BACK },
   ]);
   if (c === BACK) return;
@@ -113,7 +113,7 @@ async function campSpell(p, casters) {
   if (s.target === "ally") {
     const t = await choose(p.cmd, "だれに となえる？", [
       ...state.party.filter(alive).map(t => ({
-        label: t.name, value: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+        label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
       { label: "もどる", value: BACK },
     ]);
     if (t === BACK) return;
@@ -134,7 +134,7 @@ async function campSpell(p, casters) {
  */
 async function appraise(p, thieves, unknowns) {
   const c = thieves.length === 1 ? thieves[0] : await choose(p.cmd, "だれが 鑑定する？", [
-    ...thieves.map(c => ({ label: c.name, value: c, note: `Lv${c.level}` })),
+    ...thieves.map(c => ({ label: c.name, value: c, char: c, note: `Lv${c.level}` })),
     { label: "もどる", value: BACK },
   ]);
   if (c === BACK) return;

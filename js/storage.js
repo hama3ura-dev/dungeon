@@ -66,7 +66,7 @@ export async function organizeMenu(p) {
 
 function pickMember(p, title, ok, note = c => `持ち物 ${c.items.length}/${MAX_ITEMS}`) {
   return choose(p.cmd, title, [
-    ...state.party.map(c => ({ label: c.name, value: c, disabled: !ok(c), note: note(c) })),
+    ...state.party.map(c => ({ label: c.name, value: c, char: c, disabled: !ok(c), note: note(c) })),
     { label: "もどる", value: BACK },
   ]);
 }

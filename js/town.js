@@ -71,22 +71,24 @@ async function inn(p) {
   p.log.textContent = "女将「いらっしゃい。泊まって いくかい？ 経験を 積んだ人は、ひと晩 休めば 強くなれるよ」";
 
   while (true) {
-    const guestsAll = state.roster.filter(alive);
+    // 泊まれるのは パーティーの 仲間だけ（酒場で 待機中の 人は 選べない）。戦闘不能の 人は 寺院が 先
+    const party = state.party;
+    const partyAlive = party.filter(alive);
     p.body.innerHTML = `<p>泊まると 回復し、経験値が たまっていれば レベルが 上がる。料金は 1人ずつ レベルで 決まる。</p>
-      ${levelInfoHtml(guestsAll)}
+      ${levelInfoHtml(party)}
       <p class="gold">所持金 ${state.gold} G</p>`;
     fixAvatars(p.body);
 
-    const partyAlive = state.party.filter(alive);
-    const who = await choose(p.cmd, "だれが 泊まる？", [
+    const who = await choose(p.cmd, party.length ? "だれが 泊まる？" : "パーティーが いない。酒場で 仲間を 加えよう", [
       ...(partyAlive.length ? [{ label: "パーティー全員", value: "party", note: `${partyAlive.length}人` }] : []),
-      ...guestsAll.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name} Lv${c.level}${canLevelUp(c) ? "　LvUP" : ""}` })),
+      ...party.map(c => ({ label: c.name, value: c, char: c, disabled: !alive(c),
+                           note: alive(c) ? `${JOBS[c.job].name} Lv${c.level}${canLevelUp(c) ? "　LvUP" : ""}` : "戦闘不能（寺院へ）" })),
       { label: "宿屋を出る", value: BACK },
-    ]);
+    ], { hint: "1人ずつ 泊まるときは、下の 仲間の カードを タップ" });
     if (who === BACK) return;
     const guests = who === "party" ? partyAlive : [who];
 
-    const room = await choose(p.cmd, `どの 部屋に する？（所持金 ${state.gold} G）`, [
+    const room = await choose(p.cmd, `${who === "party" ? "みんな" : who.name}は どの 部屋に する？（所持金 ${state.gold} G）`, [
       ...ROOMS.map(r => {
         const total = guests.reduce((s, c) => s + r.price(c), 0);
         return { label: r.name, value: r, disabled: state.gold < total, note: `${total} G　${r.desc}` };
@@ -140,7 +142,7 @@ async function temple(p) {
       : `<p>神官「いまは 祈りを 必要とする者は おらぬようだ」</p>`;
 
     const c = await choose(p.cmd, dead.length ? "だれを いきかえらせる？" : "", [
-      ...dead.map(c => ({ label: c.name, value: c, disabled: state.gold < reviveCost(c), note: `お布施 ${reviveCost(c)} G` })),
+      ...dead.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < reviveCost(c), note: `お布施 ${reviveCost(c)} G` })),
       { label: "寺院を出る", value: BACK },
     ]);
     if (c === BACK) return;

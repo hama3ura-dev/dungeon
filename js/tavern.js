@@ -53,7 +53,7 @@ export async function tavern(p, opts = {}) {
 
     if (cmd === "add") {
       const c = await choose(p.cmd, "だれを パーティーに 加える？（後ろに並ぶ）", [
-        ...bench.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name} Lv${c.level}${alive(c) ? "" : "　戦闘不能"}` })),
+        ...bench.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}${alive(c) ? "" : "　戦闘不能"}` })),
         { label: "もどる", value: BACK },
       ]);
       if (c !== BACK) {
@@ -64,7 +64,7 @@ export async function tavern(p, opts = {}) {
 
     if (cmd === "remove") {
       const c = await choose(p.cmd, "だれを パーティーから はずす？", [
-        ...state.party.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
+        ...state.party.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
         { label: "もどる", value: BACK },
       ]);
       if (c !== BACK) {
@@ -75,7 +75,7 @@ export async function tavern(p, opts = {}) {
 
     if (cmd === "delete") {
       const c = await choose(p.cmd, "だれを 消す？", [
-        ...state.roster.map(c => ({ label: c.name, value: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
+        ...state.roster.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
         { label: "もどる", value: BACK },
       ]);
       if (c === BACK) continue;
@@ -119,7 +119,7 @@ async function misskeyMenu(p) {
   const cmd = await choose(p.cmd, `@${auth.user.username}@${auth.host} で ログイン中`, [
     { label: "フォロワーから 召喚", value: "followers", disabled: state.roster.length >= MAX_ROSTER,
       note: `登録 ${state.roster.length}/${MAX_ROSTER}` },
-    { label: "自分を 主人公に する", value: "hero", note: "パーティーの 先頭に 入る" },
+    { label: "自分を 主人公に する", value: "hero", note: "パーティーに 空きが あれば 加わる" },
     { label: "別の アカウントで ログイン", value: "relogin" },
     { label: "ログアウト", value: "logout", note: "この ブラウザから ログイン情報を 消す" },
     { label: "もどる", value: BACK },
@@ -183,7 +183,7 @@ async function afterLogin(p) {
   if (state.roster.length < MAX_ROSTER) await pickFollowers(p, auth);
 }
 
-/** ログインした 本人を 主人公として 登録し、パーティーの 先頭に 入れる。メッセージを返す */
+/** ログインした 本人を 主人公として 登録し、パーティーに 空きが あれば 加える。メッセージを返す */
 async function addHero(auth) {
   const { info, profile } = fromMisskeyUser(auth.user, auth.host);
   let c = state.roster.find(x => x.id === info.acct);
@@ -200,10 +200,11 @@ async function addHero(auth) {
   }
   for (const x of state.roster) delete x.hero;
   c.hero = true;
-  const before = state.partyIds.filter(id => id !== c.id);
-  const bumped = before.length >= MAX_PARTY ? state.roster.find(x => x.id === before[MAX_PARTY - 1]) : null;
-  state.partyIds = [c.id, ...before].slice(0, MAX_PARTY);
-  if (bumped) msg += `（${bumped.name}は 酒場で 待つことに なった）`;
+  // パーティーの 並びは 変えない（主人公が 戦士とは かぎらないため 先頭には しない）。空きが あれば 後ろに 加わる
+  if (!state.partyIds.includes(c.id)) {
+    if (state.partyIds.length < MAX_PARTY) { state.partyIds.push(c.id); msg += "パーティーに 加わった。"; }
+    else msg += "パーティーが いっぱいなので、酒場で 待っている。";
+  }
   renderParty();
   return msg;
 }
