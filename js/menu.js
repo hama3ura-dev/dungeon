@@ -3,21 +3,22 @@
 
 import { state, alive, JOBS } from "./state.js";
 import { spellsFor } from "./spells/index.js";
-import { expNeeded, RULES } from "./rules.js";
-import { ITEMS } from "./items/index.js";
+import { expNeeded } from "./rules.js";
 import { openPanel, choose, BACK, renderParty, statusText, avatar, fixAvatars } from "./ui.js";
-import { equipMenu, toolMenu, giveMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemmenu.js";
-import { isTool, isEquipment, itemName, itemDesc, recalc, MAX_ITEMS } from "./inventory.js";
+import { equipMenu, toolMenu, giveMenu, appraiseMenu, campCtx, charHeaderHtml, itemsHtml } from "./itemmenu.js";
+import { isTool, isEquipment, MAX_ITEMS } from "./inventory.js";
 import { reorderParty } from "./party.js";
-import { esc, chance } from "./util.js";
+import { esc } from "./util.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
+import { openStatus } from "./status.js";
 
 const layer = document.getElementById("menu-layer");
 
-/** キャラクターの詳しい情報（スマホ縦画面用のカード。キャンプと酒場で使う） */
-export function detailTable(chars, { mark } = {}) {
+/** キャラクターの詳しい情報（スマホ縦画面用のカード。酒場の「仲間いちらん」で 使う。待機中の 人も 見せるため）
+ *  tap：カードを 押せる 見た目に する（押したときの 処理は 呼ぶ側で 付ける） */
+export function detailTable(chars, { mark, tap } = {}) {
   return `<div class="ccards">${chars.map(c => `
-    <div class="ccard ${alive(c) ? "" : "dead"}">
+    <div class="ccard ${alive(c) ? "" : "dead"}${tap ? " tap" : ""}"${tap ? ` role="button" tabindex="0"` : ""}>
       ${avatar(c, "md")}
       <div class="cc-body">
         <div class="cc-head">
@@ -35,7 +36,8 @@ export function detailTable(chars, { mark } = {}) {
 export async function openCamp(title = "キャンプ") {
   const p = openPanel(layer, title);
   const draw = () => {
-    p.body.innerHTML = detailTable(state.party) + `<p class="gold">所持金 ${state.gold} G</p>`;
+    // 仲間の 情報は 画面下の カード（タップで ステータス画面）に あるので、ここは 所持金だけ
+    p.body.innerHTML = `<p class="gold">所持金 ${state.gold} G</p>`;
     fixAvatars(p.body);
     renderParty();
   };
@@ -56,6 +58,7 @@ export async function openCamp(title = "キャンプ") {
       { label: "かんてい", value: "appraise", disabled: !thieves.length || !unknowns.length,
         note: !thieves.length ? "盗賊が いない" : unknowns.length ? `未鑑定 ${unknowns.length}個` : "未鑑定品は ない" },
       { label: "ならびかえ", value: "order", disabled: state.party.length < 2, note: "前列・後列を 入れかえる" },
+      { label: "ステータス", value: "status", note: "1人ずつ くわしく 見る（カードの タップでも）" },
       { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", note: "音楽を 鳴らす・止める" },
       { label: "とじる",   value: BACK, note: "Esc" },
     ]);
@@ -65,9 +68,17 @@ export async function openCamp(title = "キャンプ") {
 
     if (cmd === "order") await reorderParty(p, draw);
 
+    if (cmd === "status") {
+      const c = await choose(p.cmd, "だれを 見る？", [
+        ...state.party.map(c => ({ label: c.name, value: c, char: c })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (c !== BACK) await openStatus(c, state.party);
+    }
+
     if (cmd === "spell") await campSpell(p, casters);
 
-    if (cmd === "appraise") await appraise(p, thieves, unknowns);
+    if (cmd === "appraise") await appraiseMenu(p, thieves, unknowns);
 
     if (cmd === "give") {
       // わたす人は 倒れた 仲間でも よい（倒れた 仲間の 荷物を 受け取れるように）
@@ -126,41 +137,6 @@ async function campSpell(p, casters) {
   const lines = [];
   await s.effect(campCtx(lines), c, targets);
   p.log.textContent = `${c.name}は ${s.name}を となえた。 ${lines.join(" ")}`;
-}
-
-/**
- * 盗賊の 鑑定（無料・確率）。失敗した品は、その盗賊の レベルが 上がるまで もう一度 ためせない。
- * 失敗の 記録は アイテムの fail: { 盗賊の id: 失敗したときの レベル } に 残す
- */
-async function appraise(p, thieves, unknowns) {
-  const c = thieves.length === 1 ? thieves[0] : await choose(p.cmd, "だれが 鑑定する？", [
-    ...thieves.map(c => ({ label: c.name, value: c, char: c, note: `Lv${c.level}` })),
-    { label: "もどる", value: BACK },
-  ]);
-  if (c === BACK) return;
-
-  const key = c.id ?? c.name;
-  const blocked = it => it.fail?.[key] >= c.level;
-  const pickItem = await choose(p.cmd, `${c.name}が 鑑定する（無料）`, [
-    ...unknowns.map(u => {
-      const rate = RULES.appraiseChance(c, ITEMS[u.it.id].price);
-      return { label: `${itemName(u.it)}（${u.c.name}）`, value: u, disabled: blocked(u.it),
-               note: blocked(u.it) ? "レベルが 上がるまで わからない" : rate >= 70 ? "わかりそう" : rate >= 40 ? "むずかしそう" : "かなり むずかしい" };
-    }),
-    { label: "もどる", value: BACK },
-  ]);
-  if (pickItem === BACK) return;
-
-  const { c: owner, it } = pickItem;
-  if (chance(RULES.appraiseChance(c, ITEMS[it.id].price))) {
-    it.known = true;
-    delete it.fail;
-    recalc(owner);
-    p.log.textContent = `${c.name}は じっくり しらべた。……これは『${itemName(it)}』だ！ ${itemDesc(it)}`;
-  } else {
-    it.fail = { ...it.fail, [key]: c.level };
-    p.log.textContent = `${c.name}は じっくり しらべた。……しかし 正体は わからなかった。（武器屋なら 確実に 鑑定できる）`;
-  }
 }
 
 /** 文章と選択肢だけの小さな窓。選ばれた value を返す */

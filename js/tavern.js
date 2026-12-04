@@ -1,6 +1,7 @@
-// 酒場：SNS のURLから仲間を召喚する・パーティーを編成する・キャラクターを消す・セーブ／ロード
+// 酒場：仲間（いちらん・召喚）・ならびかえ・もちものの 整理・セーブ／ロード
+//   パーティーに 入れる・はずす・キャラクターを 消す は、ステータス画面（js/status.js）で 1人ずつ 行う
 
-import { state, save, load, hasSave, alive, MAX_ROSTER, MAX_PARTY } from "./state.js";
+import { state, save, load, hasSave, MAX_ROSTER, MAX_PARTY } from "./state.js";
 import { JOBS, JOB_ORDER } from "./jobs.js";
 import { STARTER } from "./items/index.js";
 import { giveItem, toggleEquip, recalc, itemName } from "./inventory.js";
@@ -8,9 +9,10 @@ import { parseMisskeyUrl, fetchMisskeyProfile, characterSeed, cleanName, referre
 import { organizeMenu } from "./storage.js";
 import { normalizeHost, startLogin, completeLogin, currentAuth, logout, fetchFollowers } from "./miauth.js";
 import { STAT_NAME } from "./rules.js";
-import { detailTable, openCamp } from "./menu.js";
+import { detailTable } from "./menu.js";
 import { reorderParty } from "./party.js";
-import { choose, BACK, yesNo, avatar, fixAvatars, renderParty } from "./ui.js";
+import { choose, BACK, yesNo, avatar, fixAvatars, renderParty, place } from "./ui.js";
+import { openStatus } from "./status.js";
 import { esc, mod } from "./util.js";
 
 /**
@@ -18,74 +20,33 @@ import { esc, mod } from "./util.js";
  * @param opts.note  最初に出す メッセージ
  */
 export async function tavern(p, opts = {}) {
+  place.tavern = true;                 // ステータス画面の「倉庫」は 酒場でだけ
+  try { await tavernMenu(p, opts); } finally { place.tavern = false; }
+}
+
+async function tavernMenu(p, opts) {
   p.setTitle("酒場《星見の杯》");
-  p.log.textContent = opts.note || "マスター「いらっしゃい。Misskey で ログインすれば、あんたと フォロワーを まとめて 呼べるぜ」";
+  p.greet(opts.note || "マスター「いらっしゃい。Misskey で ログインすれば、あんたと フォロワーを まとめて 呼べるぜ」");
 
   if (opts.login === "login") { draw(p); await afterLogin(p); }
 
   while (true) {
     draw(p);
     const party = state.party;
-    const bench = state.roster.filter(c => !state.partyIds.includes(c.id));
-    const auth = currentAuth();
 
     const cmd = await choose(p.cmd, "", [
-      { label: "Misskeyで 仲間を 集める", value: "misskey",
-        note: auth ? `@${auth.user.username}@${auth.host} で ログイン中` : "自分（主人公）と フォロワーを 召喚" },
-      { label: "URLで 召喚する", value: "summon", disabled: state.roster.length >= MAX_ROSTER, note: `登録 ${state.roster.length}/${MAX_ROSTER}` },
-      { label: "仲間に加える",   value: "add",    disabled: party.length >= MAX_PARTY || !bench.length, note: `パーティー ${party.length}/${MAX_PARTY}` },
-      { label: "仲間からはずす", value: "remove", disabled: !party.length },
+      { label: "なかま", value: "members", note: "いちらん・召喚（パーティーへの 出し入れは ステータス画面で）" },
       { label: "ならびかえ",     value: "order",  disabled: party.length < 2, note: "前列・後列を 入れかえる" },
-      { label: "もちもの・じゅもん", value: "camp", disabled: !party.length, note: "どうぐ・そうび・じゅもん・ならびかえ" },
-      { label: "もちものを 整理する", value: "organize", disabled: !party.length, note: "ならべかえ・わたす・倉庫" },
-      { label: "キャラクターを消す", value: "delete", disabled: !state.roster.length },
+      { label: "もちものを 整理する", value: "organize", disabled: !party.length, note: "ならべかえ・わたす・倉庫・未鑑定を 集める" },
       { label: "セーブする",     value: "save" },
       { label: "ロードする",     value: "load",   disabled: !hasSave() },
       { label: "酒場を出る",     value: BACK },
     ]);
     if (cmd === BACK) return;
 
-    if (cmd === "misskey") await misskeyMenu(p);
-    if (cmd === "summon") await summon(p);
+    if (cmd === "members") await membersMenu(p);
     if (cmd === "order") await reorderParty(p, () => draw(p));
-    if (cmd === "camp") await openCamp("パーティー");
     if (cmd === "organize") await organizeMenu(p);
-
-    if (cmd === "add") {
-      const c = await choose(p.cmd, "だれを パーティーに 加える？（後ろに並ぶ）", [
-        ...bench.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}${alive(c) ? "" : "　戦闘不能"}` })),
-        { label: "もどる", value: BACK },
-      ]);
-      if (c !== BACK) {
-        state.partyIds.push(c.id);
-        p.log.textContent = `${c.name}が パーティーに 加わった。`;
-      }
-    }
-
-    if (cmd === "remove") {
-      const c = await choose(p.cmd, "だれを パーティーから はずす？", [
-        ...state.party.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
-        { label: "もどる", value: BACK },
-      ]);
-      if (c !== BACK) {
-        state.partyIds = state.partyIds.filter(id => id !== c.id);
-        p.log.textContent = `${c.name}は 酒場で 待つことに なった。`;
-      }
-    }
-
-    if (cmd === "delete") {
-      const c = await choose(p.cmd, "だれを 消す？", [
-        ...state.roster.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name} Lv${c.level}` })),
-        { label: "もどる", value: BACK },
-      ]);
-      if (c === BACK) continue;
-      const orb = c.items.some(i => i.id === "orb") ? "星のオーブも 失われる。" : "";
-      if (await yesNo(p.cmd, `${c.name}を 消す？ 持ち物も なくなり、元には もどせない（残したい 物は 先に 倉庫へ）。${orb}`)) {
-        state.roster = state.roster.filter(x => x !== c);
-        state.partyIds = state.partyIds.filter(id => id !== c.id);
-        p.log.textContent = `${c.name}は 旅立っていった……`;
-      }
-    }
 
     if (cmd === "save") {
       p.log.textContent = save()
@@ -101,14 +62,60 @@ export async function tavern(p, opts = {}) {
   }
 }
 
+/** 酒場の 本文：登録の 人数だけ（くわしくは「なかま」→「仲間いちらん」） */
 function draw(p) {
-  const mark = c => (state.partyIds.includes(c.id) ? "★" : "") + (c.hero ? `<span class="badge">主人公</span> ` : "");
   p.body.innerHTML = state.roster.length
-    ? detailTable(state.roster, { mark })
-      + `<p class="muted">★ = パーティーの メンバー。画面下の パーティー表示で 上の段が 前列、下の段が 後列。</p>`
-    : `<p>まだ だれも 登録されていない。「Misskeyで 仲間を 集める」で ログインすると、あなたが 主人公に なり、フォロワーから 仲間を 選べる。</p>`;
-  fixAvatars(p.body);
+    ? `<p>登録 ${state.roster.length}/${MAX_ROSTER}人　パーティー ${state.party.length}/${MAX_PARTY}人</p>
+       <p class="muted">画面下の パーティー表示で 上の段が 前列、下の段が 後列。カードを タップすると ステータス画面。</p>`
+    : `<p>まだ だれも 登録されていない。「なかま」→「Misskeyで 仲間を 召喚」で ログインすると、あなたが 主人公に なり、フォロワーから 仲間を 選べる。</p>`;
   renderParty();
+}
+
+/** なかま：いちらん・召喚 */
+async function membersMenu(p) {
+  while (true) {
+    draw(p);
+    const auth = currentAuth();
+    const cmd = await choose(p.cmd, "なかま", [
+      { label: "仲間いちらん", value: "list", disabled: !state.roster.length,
+        note: `登録 ${state.roster.length}/${MAX_ROSTER}　タップで ステータス画面` },
+      { label: "Misskeyで 仲間を 召喚", value: "misskey",
+        note: auth ? `@${auth.user.username}@${auth.host} で ログイン中` : "自分（主人公）と フォロワーを 召喚" },
+      { label: "URLで 召喚", value: "summon", disabled: state.roster.length >= MAX_ROSTER, note: `登録 ${state.roster.length}/${MAX_ROSTER}` },
+      { label: "もどる", value: BACK },
+    ]);
+    if (cmd === BACK) return;
+    if (cmd === "list") await rosterList(p);
+    if (cmd === "misskey") await misskeyMenu(p);
+    if (cmd === "summon") await summon(p);
+  }
+}
+
+/** 仲間いちらん：登録した 全員の カード（縦に スクロール）。タップで ステータス画面 */
+async function rosterList(p) {
+  const mark = c => (state.partyIds.includes(c.id) ? "★" : "") + (c.hero ? `<span class="badge">主人公</span> ` : "");
+  let scroll = 0;
+  while (state.roster.length) {
+    p.body.innerHTML = detailTable(state.roster, { mark, tap: true })
+      + `<p class="muted">★ = パーティーの メンバー。カードを タップすると ステータス画面（パーティーに 入れる・はずす・消す）。</p>`;
+    fixAvatars(p.body);
+    renderParty();
+    p.body.scrollTop = scroll;
+
+    // カードを 押したら「もどる」を 待つのを 打ち切って、その人の ステータス画面を 開く
+    const ac = new AbortController();
+    const roster = state.roster;
+    p.body.querySelectorAll(".ccard").forEach((el, i) => {
+      el.addEventListener("click", () => ac.abort({ open: roster[i] }));
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ac.abort({ open: roster[i] }); }
+      });
+    });
+    const r = await choose(p.cmd, "仲間いちらん", [{ label: "もどる", value: BACK, note: "Esc" }], { signal: ac.signal });
+    if (r === BACK) return;
+    scroll = p.body.scrollTop;
+    if (r?.open) await openStatus(r.open, state.roster);
+  }
 }
 
 /* ================= Misskey でログインして召喚 ================= */
@@ -191,6 +198,7 @@ async function addHero(auth) {
   if (c) {
     c.name = profile.name;
     if (profile.icon) c.icon = profile.icon;
+    if (profile.banner !== undefined) c.banner = profile.banner;
     msg = `${c.name}が 主人公に なった。`;
   } else {
     if (state.roster.length >= MAX_ROSTER) return "登録が いっぱいで、主人公を 登録できない。だれかを 消してから もう一度。";
@@ -420,6 +428,7 @@ export function createCharacter(info, profile, seed) {
   const c = {
     id: info.acct, url: info.url,
     name: profile.name, icon: profile.icon,
+    ...(profile.banner !== undefined ? { banner: profile.banner } : {}),   // バナー画像（"" は なし）
     job: seed.job, ...s,
     level: 1, exp: 0,
     hp, maxHp: hp, mp, maxMp: mp,

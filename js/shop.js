@@ -12,12 +12,12 @@ import { charHeaderHtml, itemsHtml, equipMenu } from "./itemmenu.js";
 
 export async function shop(p) {
   p.setTitle("武器屋《鉄と火花》");
-  p.log.textContent = "店主「らっしゃい！ 買うのかい、売るのかい？」";
+  p.greet(state.party.length ? "店主「らっしゃい！ 買うのかい、売るのかい？」"
+                             : "店主「客がいねえな。酒場で パーティーを 組んできな」");
 
   while (true) {
     // 買い物が できるのは パーティーの 仲間だけ（酒場で 待機中の 人は 選べない）
     p.body.innerHTML = `<p>だれが 買い物を する？</p><p class="gold">所持金 ${state.gold} G</p>`;
-    if (!state.party.length) p.log.textContent = "店主「客がいねえな。酒場で パーティーを 組んできな」";
     const c = await choose(p.cmd, "", [
       ...state.party.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name}　持ち物 ${c.items.length}/${MAX_ITEMS}` })),
       { label: "店を出る", value: BACK },

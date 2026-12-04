@@ -29,11 +29,15 @@ export function openPanel(layer, title) {
     </div>`;
   const h2 = layer.querySelector("h2");
   h2.textContent = title;
+  const log = layer.querySelector(".m-log");
   return {
     body: layer.querySelector(".m-body"),
-    log: layer.querySelector(".m-log"),
+    log,
     cmd: layer.querySelector(".cmd"),
     setTitle(t) { h2.textContent = t; },
+    /** 施設に 入った ときの あいさつ。最初に メニューを 選んだら 消える（choose() の finish）。
+     *  そのあいだに ほかの メッセージが 書かれたら、そちらは 消さない */
+    greet(text) { log.textContent = text; log.dataset.greet = text; },
     close() { layer.hidden = true; layer.innerHTML = ""; },
   };
 }
@@ -106,6 +110,22 @@ export function renderParty(el = document.getElementById("party"), party = state
 let partyShown = [];   // 画面下に 今 出ている 仲間（renderParty が 描いた 順）
 let picking = null;    // { items: Map(キャラクター → 選択肢), pick(value) }
 
+/* ---------- 上に 重ねる 画面（ステータス画面）----------
+   重ねている あいだは、下の 画面の choose() は キーに 反応しない（数字キー・Esc の 取りあい を 防ぐ）。
+   カードで 選ぶ 状態（picking）も、閉じたら 元に もどす。 */
+let modalDepth = 0;
+const savedPicking = [];
+export function pushModal() { savedPicking.push(picking); picking = null; modalDepth++; applyPicking(); }
+export function popModal() { modalDepth--; picking = savedPicking.pop() ?? null; applyPicking(); }
+
+/* ---------- 画面下の カードを タップしたとき（選ぶ 場面 以外）----------
+   main.js が ステータス画面を 開く 処理を 登録する */
+let cardOpener = null;
+export function onCardTap(fn) { cardOpener = fn; }
+
+/** 今 いる 場所（ステータス画面の「倉庫」は 酒場でだけ 使える） */
+export const place = { tavern: false };
+
 function applyPicking() {
   const cards = document.querySelectorAll("#party .pcard");
   cards.forEach((card, i) => {
@@ -124,12 +144,16 @@ function pickCard(i) {
 }
 
 document.getElementById("party")?.addEventListener("click", e => {
-  const card = e.target.closest(".pcard.pickable");
-  if (card) pickCard([...card.parentElement.children].indexOf(card));
+  const card = e.target.closest(".pcard");
+  if (!card) return;
+  const i = [...card.parentElement.children].indexOf(card);
+  if (card.classList.contains("pickable")) pickCard(i);
+  else if (!picking && cardOpener && partyShown[i]) cardOpener(partyShown[i]);   // ステータス画面
 });
 
 /* ---------- 選択肢ボタン ----------
-   options: [{ label, value, disabled?, note?, char? }]
+   options: [{ label, value, disabled?, note?, char?, icon? }]
+   icon（要素）を 付けると 名前の 横に 出す（街の メニュー：js/townicons.js）
    選ばれた value を返す Promise。数字キー 1〜9 でも選べる。Esc で「もどる」。
    char（キャラクター）を 付けた 選択肢は、その人が 画面下の パーティー表示に いれば
    ボタンを 出さずに カードで 選ぶ（Shift + 1〜4 でも 選べる）。opts.hint は その 案内文 */
@@ -162,6 +186,7 @@ export function choose(container, title, options, opts = {}) {
         const s = document.createElement("span");
         s.className = cls;
         s.textContent = text;
+        if (cls === "l" && o.icon) s.append(o.icon);   // 名前の 横に アイコン（街の メニューなど）
         b.append(s);
       }
       b.addEventListener("click", () => finish(o.value));
@@ -172,9 +197,11 @@ export function choose(container, title, options, opts = {}) {
     const me = { items, pick: v => finish(v) };
     picking = items.size ? me : null;
     applyPicking();
+    const myDepth = modalDepth;   // 上に 画面が 重なっている あいだは キーを 受けない
 
     function onKey(e) {
       if (e.target instanceof HTMLInputElement) return;
+      if (modalDepth !== myDepth) return;
       const card = document.activeElement?.closest?.("#party .pcard.pickable");
       if (card && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
@@ -204,10 +231,18 @@ export function choose(container, title, options, opts = {}) {
       }
     }
     addEventListener("keydown", onKey);
+    // opts.signal：外から 選ぶのを 打ち切る（abort の reason を 返す。ステータス画面の 仲間の 切りかえ）
+    opts.signal?.addEventListener("abort", () => finish(opts.signal.reason), { once: true });
 
+    let done = false;
     function finish(value) {
+      if (done) return;
+      done = true;
       removeEventListener("keydown", onKey);
       if (picking === me) { picking = null; applyPicking(); }
+      // 施設の あいさつ（openPanel の greet）は 最初の 選択で 消す
+      const log = container.closest(".m-panel")?.querySelector(".m-log[data-greet]");
+      if (log) { if (log.textContent === log.dataset.greet) log.textContent = ""; delete log.dataset.greet; }
       container.innerHTML = "";
       resolve(value);
     }

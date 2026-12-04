@@ -1,4 +1,4 @@
-// 酒場の「もちものを 整理する」：パーティーの 持ち物の ならべかえ・わたす・倉庫
+// 酒場の「もちものを 整理する」：パーティーの 持ち物の ならべかえ・わたす・倉庫・未鑑定を 集める
 //
 // 倉庫（state.storage）は 酒場でだけ 出し入れできる。パーティー共通で、STORAGE_MAX 個まで。
 // 塔の 中（キャンプ）からは 使えない。
@@ -44,6 +44,8 @@ export async function organizeMenu(p) {
       { label: "倉庫に あずける", value: "put", disabled: !haveItems || state.storage.length >= STORAGE_MAX,
         note: state.storage.length >= STORAGE_MAX ? "倉庫が いっぱい" : `倉庫 ${state.storage.length}/${STORAGE_MAX}` },
       { label: "倉庫から ひきだす", value: "take", disabled: !state.storage.length },
+      { label: "未鑑定を 集める", value: "gather", disabled: party.length < 2 || !party.some(c => c.items.some(isUnknown)),
+        note: `1人に まとめる（武器屋で 売る・鑑定する 前に）　未鑑定 ${party.reduce((n, c) => n + c.items.filter(isUnknown).length, 0)}個` },
       { label: "もどる", value: BACK },
     ]);
     if (cmd === BACK) return;
@@ -61,7 +63,32 @@ export async function organizeMenu(p) {
 
     if (cmd === "put") await putMenu(p, draw);
     if (cmd === "take") await takeMenu(p, draw);
+    if (cmd === "gather") await gatherUnknown(p);
   }
+}
+
+const isUnknown = it => it.known === false;
+
+/** 未鑑定を 集める：ほかの 仲間の 未鑑定品を、選んだ 1人に 移す（持ち物の 空きの ぶんだけ） */
+async function gatherUnknown(p) {
+  const party = state.party;
+  const others = c => party.filter(x => x !== c).reduce((n, x) => n + x.items.filter(isUnknown).length, 0);
+  const to = await pickMember(p, "だれに 集める？", c => others(c) > 0 && c.items.length < MAX_ITEMS,
+    c => c.items.length >= MAX_ITEMS ? "持ち物が いっぱい" : `持ち物 ${c.items.length}/${MAX_ITEMS}　集まる 未鑑定 ${others(c)}個`);
+  if (to === BACK) return;
+  let moved = 0, left = 0;
+  for (const from of party) {
+    if (from === to) continue;
+    for (const it of from.items.filter(isUnknown)) {
+      if (to.items.length >= MAX_ITEMS) { left++; continue; }
+      if (it.eq) toggleEquip(from, it);   // 装備中なら はずしてから
+      removeItem(from, it);
+      it.eq = false;
+      to.items.push(it);
+      moved++;
+    }
+  }
+  p.log.textContent = `${to.name}に 未鑑定品を ${moved}個 集めた。` + (left ? `（持ち物が いっぱいで ${left}個は 残った）` : "");
 }
 
 function pickMember(p, title, ok, note = c => `持ち物 ${c.items.length}/${MAX_ITEMS}`) {
@@ -71,9 +98,10 @@ function pickMember(p, title, ok, note = c => `持ち物 ${c.items.length}/${MAX
   ]);
 }
 
-/** 倉庫に あずける（装備中の 物は「はずして あずける？」と 聞く） */
-async function putMenu(p, draw) {
-  const c = await pickMember(p, "だれの 持ち物を あずける？", c => c.items.length > 0);
+/** 倉庫に あずける（装備中の 物は「はずして あずける？」と 聞く）。who を 渡すと その人の 持ち物（ステータス画面） */
+export async function putMenu(p, draw, who = null) {
+  state.storage ??= [];
+  const c = who ?? await pickMember(p, "だれの 持ち物を あずける？", c => c.items.length > 0);
   if (c === BACK) return;
   while (true) {
     draw();
@@ -93,8 +121,9 @@ async function putMenu(p, draw) {
   }
 }
 
-/** 倉庫から ひきだす（受け取った人が 装備できれば「すぐに 装備する？」と 聞く） */
-async function takeMenu(p, draw) {
+/** 倉庫から ひきだす（受け取った人が 装備できれば「すぐに 装備する？」と 聞く）。who を 渡すと その人が 受け取る */
+export async function takeMenu(p, draw, who = null) {
+  state.storage ??= [];
   while (true) {
     draw();
     if (!state.storage.length) { p.log.textContent = "倉庫は からっぽに なった。"; return; }
@@ -105,7 +134,8 @@ async function takeMenu(p, draw) {
     if (it === BACK) return;
     const name = itemName(it);
     const isKey = ITEMS[it.id].type === "key";
-    const c = await pickMember(p, `${name}を だれが 持つ？`,
+    if (who && !isKey && who.items.length >= MAX_ITEMS) { p.log.textContent = `${who.name}の 持ち物が いっぱいだ。`; return; }
+    const c = who ?? await pickMember(p, `${name}を だれが 持つ？`,
       c => isKey || c.items.length < MAX_ITEMS,
       c => (!isKey && c.items.length >= MAX_ITEMS) ? "持ち物が いっぱい"
         : `持ち物 ${c.items.length}/${MAX_ITEMS}${isEquipment(it) ? (canEquip(c, it) ? "　装備できる" : "　装備できない") : ""}`);

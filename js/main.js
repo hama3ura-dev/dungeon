@@ -10,7 +10,8 @@ import { startBattle, takeAlarm } from "./battle.js";
 import { partyLabel } from "./share.js";
 import { openCamp, ask } from "./menu.js";
 import { runTown } from "./town.js";
-import { renderParty, say, BACK } from "./ui.js";
+import { renderParty, say, BACK, onCardTap } from "./ui.js";
+import { openStatus, statusOpen } from "./status.js";
 import { rand, pickWeighted } from "./util.js";
 import { playBgm } from "./bgm.js";
 import { giveItem, itemName, canEquip } from "./inventory.js";
@@ -310,6 +311,17 @@ async function camp() {
   await openCamp();
   resume();
 }
+
+/* 画面下の 仲間の カードを タップ → ステータス画面（戦闘中と タイトルでは 開かない）
+   塔の 中を 歩いている ときは 止めてから 開く。街・キャンプ・酒場では 上に 重ねる */
+onCardTap(async c => {
+  if (mode === "battle" || mode === "title") return;
+  if (statusOpen()) return openStatus(c);           // 開いていれば その人に 切りかえ
+  if (mode !== "dungeon") return openStatus(c);
+  pause("menu");
+  await openStatus(c);
+  resume();
+});
 
 /* ================= キーボード ================= */
 const KEYMAP = {

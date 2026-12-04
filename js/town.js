@@ -9,6 +9,7 @@ import { tavern } from "./tavern.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
+import { townIcon } from "./townicons.js";
 import { availableReports, postText, nextReward, homeServer, shareUrl } from "./share.js";
 
 const layer = document.getElementById("town-layer");
@@ -37,14 +38,15 @@ export async function runTown(message = "", opts = {}) {
 
     const ready = state.party.some(alive);
     const where = await choose(p.cmd, "どこへ 行く？", [
-      { label: "酒場",   value: "tavern", note: "仲間の召喚・編成・セーブ" },
-      { label: "宿屋",   value: "inn",    note: "回復・レベルアップ" },
-      { label: "武器屋", value: "shop",   note: "売買・鑑定・装備" },
-      { label: "寺院",   value: "temple", note: "戦闘不能の仲間を いきかえらせる" },
-      { label: "お城",   value: "castle", note: "王に 会う" },
-      { label: "塔へ",   value: "dungeon", disabled: !ready,
+      { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成・セーブ" },
+      { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ" },
+      { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備" },
+      { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "戦闘不能の仲間を いきかえらせる" },
+      { label: "お城",   value: "castle", icon: townIcon("castle"), note: "王に 会う" },
+      { label: "塔へ",   value: "dungeon", icon: townIcon("tower"), disabled: !ready,
         note: ready ? "パーティーで 塔に 入る" : "生きている 仲間が パーティーに 必要" },
-      { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", note: "音楽を 鳴らす・止める" },
+      { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", icon: townIcon(bgmEnabled() ? "bgm" : "bgm_off"),
+        note: "音楽を 鳴らす・止める" },
     ]);
 
     if (where === "bgm") setBgm(!bgmEnabled());
@@ -68,7 +70,7 @@ const ROOMS = [
 
 async function inn(p) {
   p.setTitle("宿屋《まどろみ亭》");
-  p.log.textContent = "女将「いらっしゃい。泊まって いくかい？ 経験を 積んだ人は、ひと晩 休めば 強くなれるよ」";
+  p.greet("女将「いらっしゃい。泊まって いくかい？ 経験を 積んだ人は、ひと晩 休めば 強くなれるよ」");
 
   while (true) {
     // 泊まれるのは パーティーの 仲間だけ（酒場で 待機中の 人は 選べない）。戦闘不能の 人は 寺院が 先
@@ -133,7 +135,7 @@ const reviveCost = c => c.level * 100;
 
 async function temple(p) {
   p.setTitle("寺院《白き灯》");
-  p.log.textContent = "神官「迷える 魂を 呼び戻しに 来たのか」";
+  p.greet("神官「迷える 魂を 呼び戻しに 来たのか」");
 
   while (true) {
     const dead = state.roster.filter(c => !alive(c));

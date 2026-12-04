@@ -62,7 +62,10 @@ export function referrerHint() {
   } catch { return null; }
 }
 
-/** Misskey の公開APIで名前とアイコンを取得する */
+/** https:// の URL だけ 通す（それ以外は ""） */
+const httpsOnly = v => typeof v === "string" && v.startsWith("https://") ? v : "";
+
+/** Misskey の公開APIで名前とアイコン・バナー画像を取得する */
 export async function fetchMisskeyProfile({ server, username, host }, { timeout = 8000 } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
@@ -79,7 +82,8 @@ export async function fetchMisskeyProfile({ server, username, host }, { timeout 
     const u = await res.json();
     return {
       name: cleanName(u.name || u.username),
-      icon: typeof u.avatarUrl === "string" && u.avatarUrl.startsWith("https://") ? u.avatarUrl : "",
+      icon: httpsOnly(u.avatarUrl),
+      banner: httpsOnly(u.bannerUrl),        // プロフィールの バナー画像（ステータス画面の 背景）
     };
   } catch (e) {
     if (e.name === "AbortError") throw new Error("サーバーの応答が遅すぎました。");
@@ -104,7 +108,9 @@ export function fromMisskeyUser(u, server) {
     },
     profile: {
       name: cleanName(u.name || u.username),
-      icon: typeof u.avatarUrl === "string" && u.avatarUrl.startsWith("https://") ? u.avatarUrl : "",
+      icon: httpsOnly(u.avatarUrl),
+      // フォロワー一覧（UserLite）には バナーが 入っていない → undefined（ステータス画面で 取りにいく）
+      ...(u.bannerUrl !== undefined ? { banner: httpsOnly(u.bannerUrl) } : {}),
     },
   };
 }
