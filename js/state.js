@@ -16,6 +16,11 @@ export { JOBS } from "./jobs.js";
 export const MAX_ROSTER = 10;
 export const MAX_PARTY = 4;
 
+/* 地図の 版。js/maps/ の layout を 作り直したら 1つ 上げる
+   → 前の 版の セーブを 読んだとき、オートマップ（歩いたマス）を 消す（古い 地図の 記録が 合わないため）
+   2：全階を 20×20 に（2026-12-04） */
+const MAP_VERSION = 2;
+
 function freshState() {
   return {
     roster: [],
@@ -24,6 +29,7 @@ function freshState() {
     gold: 0,              // はじめは 0G。お城で 王に 報告すると ほうびが もらえる
     pos: { map: "b1f", x: null, y: null, dir: 0 },
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
+    mapVersion: MAP_VERSION,  // 地図の 版（地図を 作り直したら MAP_VERSION を 上げる）
     flags: {},            // bosses { b1f: true, ... } / aiStopped / cleared / deepest（到達した一番高い階）
   };
 }
@@ -73,6 +79,7 @@ export function restore(data) {
   // 古いセーブ（地図が1階分だけの配列）を階ごとの形に直す
   if (Array.isArray(state.visited)) state.visited = { b1f: state.visited };
   state.visited ??= {};
+  if (data.mapVersion !== MAP_VERSION) { state.visited = {}; state.mapVersion = MAP_VERSION; }
   state.flags ??= {};
   state.roster.forEach(recalc);
   return true;
