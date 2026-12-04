@@ -156,6 +156,15 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 .b-enemies figcaption { align-self: stretch; font-size: 13px; line-height: 1.3; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
 .b-enemies figcaption small { display: block; color: #9fc7ff; font-size: 12px; }
 .b-enemies figure.hit img { animation: hit .3s; }
+/* 戦闘の あとの 宝箱（js/chestart.js の ドット絵を 拡大） */
+.b-enemies figure.b-chest { justify-content: flex-end; }
+.b-enemies figure.b-chest img {
+  height: auto; width: min(80cqw, 60cqh, 224px); aspect-ratio: 1; image-rendering: pixelated;
+  filter: drop-shadow(0 0 10px rgba(255, 215, 90, .25)); animation: chest-pop .35s ease-out;
+}
+.b-enemies figure.b-chest.open img { filter: drop-shadow(0 0 16px rgba(255, 215, 90, .55)); }
+.ask-img { display: block; margin: 0 auto 6px; width: min(150px, 45%); aspect-ratio: 1; image-rendering: pixelated; }
+@keyframes chest-pop { from { transform: scale(.85); opacity: .3; } to { transform: none; opacity: 1; } }
 /* 敵を 選ぶとき（battle.js の chooseGroup）：絵を タップしても 選べる */
 .b-enemies figure.pickable { cursor: pointer; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .8)) drop-shadow(0 0 7px rgba(231, 166, 80, .95)); }
 .b-enemies figure.pickable figcaption { color: var(--torch); }
@@ -456,6 +465,28 @@ td.eq { color: var(--torch); width: 1.2em; }
 }
 .post-link.sub { background: transparent; color: var(--bone); border-color: var(--line); font-weight: normal; }
 .post-link:hover { filter: brightness(1.1); }
+
+/* 全滅の 画面（js/wipe.js）：まっ暗な 中に 苔むした お墓が 2列×2段（画面下の パーティーと 同じ 並び） */
+.wipe-panel { background: #000; }
+.wipe-panel h2 { color: var(--blood); }
+.wipe-panel .m-body { grid-template-columns: minmax(0, 1fr); }
+.wipe-graves { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 4px; padding-top: 4px; }
+.grave {
+  width: 50%; min-width: 0; display: flex; flex-direction: column; align-items: center;
+  opacity: 0; animation: grave-in .9s ease-out forwards; animation-delay: calc(var(--i) * .45s + .2s);
+}
+@keyframes grave-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* お墓の 絵（48×56 ドット）を 2.5倍。アイコンは 墓石の 面（絵の 横 56%・縦 36% あたり）に 重ねる */
+.grave .gimg { position: relative; width: 120px; max-width: 100%; aspect-ratio: 48 / 56; }
+.grave .stone { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.grave .ava {
+  position: absolute; left: 56%; top: 36%; transform: translate(-50%, -50%);
+  width: 34%; height: auto; aspect-ratio: 1; font-size: 16px; border-radius: 50%;
+  border: 2px solid #0b1508; background: #17260f; color: #9fd84a;
+  filter: grayscale(.3) sepia(.3) hue-rotate(45deg) saturate(1.1) brightness(.85);   /* うすく 緑がかった 色 */
+}
+.grave .gname { margin-top: 2px; font-size: 13px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; color: var(--bone); }
+.wipe-text { text-align: center; }
 
 /* 酒場：もちものを 整理する（パーティーの 持ち物と 倉庫） */
 .org-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }

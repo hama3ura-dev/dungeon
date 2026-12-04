@@ -23,16 +23,16 @@ export function detailTable(chars, { mark, tap } = {}) {
       <div class="cc-body">
         <div class="cc-head">
           <b>${mark ? `<span class="mark">${mark(c)}</span>` : ""}${esc(c.name)}</b>
-          <span>${JOBS[c.job].name} Lv${c.level}${c.exp >= expNeeded(c.level) ? ` <span class="badge">LvUP</span>` : ""}</span>
+          <span>${JOBS[c.job].name} Lv${c.level}${c.exp >= expNeeded(c) ? ` <span class="badge">LvUP</span>` : ""}</span>
         </div>
         <div class="cc-line">HP ${c.hp}/${c.maxHp}${c.maxMp ? `　MP ${c.mp}/${c.maxMp}` : ""}　<span class="muted">${statusText(c)}</span></div>
         <div class="cc-line muted">力${c.str} 知${c.int} 信${c.pie} 体${c.vit} 速${c.agi} 運${c.luk}</div>
-        <div class="cc-line muted">攻撃 ${c.weapon.min}-${c.weapon.max}　防御 ${c.def}　EXP ${c.exp}/${expNeeded(c.level)}</div>
+        <div class="cc-line muted">攻撃 ${c.weapon.min}-${c.weapon.max}　防御 ${c.def}　EXP ${c.exp}/${expNeeded(c)}</div>
       </div>
     </div>`).join("")}</div>`;
 }
 
-/** キャンプを開く（閉じるまで待つ）。酒場からも「パーティー」の画面として開く */
+/** キャンプを開く（かえりみちの じゅもんで 街へ もどるときは "town" を 返す）（閉じるまで待つ）。酒場からも「パーティー」の画面として開く */
 export async function openCamp(title = "キャンプ") {
   const p = openPanel(layer, title);
   const draw = () => {
@@ -76,7 +76,7 @@ export async function openCamp(title = "キャンプ") {
       if (c !== BACK) await openStatus(c, state.party);
     }
 
-    if (cmd === "spell") await campSpell(p, casters);
+    if (cmd === "spell" && (await campSpell(p, casters)) === "town") { p.close(); return "town"; }   // かえりみち
 
     if (cmd === "appraise") await appraiseMenu(p, thieves, unknowns);
 
@@ -121,7 +121,17 @@ async function campSpell(p, casters) {
   if (s === BACK) return;
 
   let targets;
-  if (s.target === "ally") {
+  if (s.targetDead) {
+    // よみがえり：戦闘不能の 仲間を 選ぶ
+    const dead = state.party.filter(t => !alive(t));
+    if (!dead.length) { p.log.textContent = "戦闘不能の 仲間は いない。"; return; }
+    const t = await choose(p.cmd, "だれに となえる？", [
+      ...dead.map(t => ({ label: t.name, value: t, char: t, note: "たおれている" })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (t === BACK) return;
+    targets = [t];
+  } else if (s.target === "ally") {
     const t = await choose(p.cmd, "だれに となえる？", [
       ...state.party.filter(alive).map(t => ({
         label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
@@ -137,12 +147,15 @@ async function campSpell(p, casters) {
   const lines = [];
   await s.effect(campCtx(lines), c, targets);
   p.log.textContent = `${c.name}は ${s.name}を となえた。 ${lines.join(" ")}`;
+  renderParty();
+  if (lines.town) return "town";
 }
 
 /** 文章と選択肢だけの小さな窓。選ばれた value を返す */
-export async function ask(title, text, options) {
+export async function ask(title, text, options, opts = {}) {
   const p = openPanel(layer, title);
-  p.body.innerHTML = `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
+  // opts.img を 付けると 文の 上に 絵（宝箱など）
+  p.body.innerHTML = (opts.img ? `<img class="ask-img" src="${esc(opts.img)}" alt="">` : "") + `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
   const r = await choose(p.cmd, "", options);
   p.close();
   return r;

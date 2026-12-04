@@ -6,32 +6,39 @@ export const monsters = [
     id: "bloodbat", name: "ブラッドバット", img: "img/monster/bat.svg",
     tint: "hue-rotate(100deg) saturate(1.8)",
     level: 8, hp: [26, 34], def: 3, agi: 18, atk: [4, 9], attacks: 2,
-    exp: 180, gold: [20, 40],
+    weak: ["thunder"],
+    exp: 410, gold: [20, 40],
   },
   {
     id: "troll", name: "トロル", img: "img/monster/goblin.svg",
     tint: "hue-rotate(60deg) saturate(.6) brightness(.9)", size: 1.1,
     level: 8, hp: [45, 55], def: 3, agi: 7, atk: [7, 13],
-    exp: 200, gold: [25, 50],
+    weak: ["fire"],
+    exp: 450, gold: [25, 50],
   },
   {
     id: "evileye", name: "ふしぎなめだま", img: "img/monster/eye.svg",
     level: 9, hp: [30, 38], def: 4, agi: 12, atk: [3, 7],
     spell: { name: "ねむりのまなざし", chance: 35, target: "one", status: "sleep", statusChance: 60 },
-    exp: 220, gold: [30, 60],
+    weak: ["thunder"],
+    exp: 495, gold: [30, 60],
   },
   {
     id: "queenspider", name: "じょおうグモ", img: "img/monster/spider.svg",
     tint: "hue-rotate(200deg) saturate(1.5)", size: 1.1,
     level: 9, hp: [40, 50], def: 4, agi: 13, atk: [6, 11], poison: 50,
-    exp: 250, gold: [35, 70],
+    weak: ["fire"],
+    poisonResist: 50,
+    exp: 560, gold: [35, 70],
   },
   {
     id: "necromancer", name: "ネクロマンサー", img: "img/monster/wizard.svg",
     tint: "hue-rotate(180deg)",
     level: 10, hp: [40, 48], def: 3, agi: 11, atk: [4, 8], sleepResist: 40,
     spell: { name: "やみのほのお", chance: 40, target: "all", dmg: [6, 12] },
-    exp: 300, gold: [50, 90],
+    weak: ["holy"],
+    poisonResist: 50,
+    exp: 675, gold: [50, 90],
   },
 ];
 
@@ -41,7 +48,9 @@ monsters.push({
   tint: "grayscale(1) brightness(1.4)", size: 1.1,
   level: 11, hp: [60, 72], def: 5, agi: 9, atk: [8, 14], sleepResist: 100,
   spell: { name: "しのいき", chance: 30, target: "all", dmg: [8, 14] },
-  exp: 360, gold: [50, 100],
+  weak: ["holy"], resist: ["ice"],
+  poisonResist: 100,
+  exp: 810, gold: [50, 100],
 });
 
 export const encounters = [

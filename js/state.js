@@ -8,7 +8,7 @@
 //   state.storage   酒場の 倉庫に あずけた アイテム（{ id, known } の 配列）
 //   state.visited   オートマップで歩いたマス（階ごと）
 //   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア
-//                   reported: 王に 報告した こと / won: ボスを 倒した ときの 仲間 / wipe: まだ 報告していない 全滅）
+//                   reported: 王に 報告した こと / won: ボスを 倒した ときの 仲間）
 
 import { recalc } from "./inventory.js";
 export { JOBS } from "./jobs.js";

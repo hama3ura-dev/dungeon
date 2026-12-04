@@ -7,33 +7,42 @@ export const monsters = [
     tint: "hue-rotate(250deg) saturate(1.6)",
     level: 11, hp: [40, 50], def: 4, agi: 15, atk: [6, 12], sleepResist: 100,
     spell: { name: "いのちをすう", chance: 30, target: "one", dmg: [10, 16] },
-    exp: 330, gold: [40, 80],
+    weak: ["holy"],
+    poisonResist: 100,
+    exp: 765, gold: [40, 80],
   },
   {
     id: "irongolem", name: "アイアンゴーレム", img: "img/monster/golem.svg",
     tint: "grayscale(1) brightness(1.15) sepia(.2) hue-rotate(180deg)",
     level: 11, hp: [70, 85], def: 6, agi: 5, atk: [9, 15], sleepResist: 70,
-    exp: 360, gold: [30, 70],
+    weak: ["thunder"], resist: ["fire"],
+    poisonResist: 100,
+    exp: 835, gold: [30, 70],
   },
   {
     id: "wyvern", name: "ワイバーン", img: "img/monster/dragon.svg",
     tint: "hue-rotate(100deg)",
     level: 12, hp: [60, 75], def: 5, agi: 14, atk: [8, 14],
     spell: { name: "どくのいき", chance: 30, target: "all", dmg: [6, 12], status: "poison", statusChance: 40 },
-    exp: 400, gold: [50, 100],
+    weak: ["ice"],
+    exp: 925, gold: [50, 100],
   },
   {
     id: "ghoul", name: "グール", img: "img/monster/zombie.svg",
     tint: "hue-rotate(180deg)",
     level: 12, hp: [65, 80], def: 5, agi: 9, atk: [8, 14], attacks: 2, poison: 50, sleepResist: 100,
-    exp: 430, gold: [40, 90],
+    weak: ["fire", "holy"],
+    poisonResist: 100,
+    exp: 1000, gold: [40, 90],
   },
   {
     id: "archfiend", name: "あくまのしさい", img: "img/monster/wizard.svg",
     tint: "hue-rotate(310deg) saturate(1.8)",
     level: 13, hp: [55, 65], def: 5, agi: 13, atk: [6, 12],
     spell: { name: "いかずち", chance: 45, target: "all", dmg: [10, 18] },
-    exp: 500, gold: [80, 150],
+    weak: ["holy"], resist: ["fire"],
+    poisonResist: 50,
+    exp: 1160, gold: [80, 150],
   },
 ];
 
@@ -42,7 +51,9 @@ monsters.push({
   id: "reddragon", name: "レッドドラゴン", img: "img/monster/dragon.svg", size: 1.2,
   level: 14, hp: [110, 130], def: 6, agi: 12, atk: [10, 18], sleepResist: 60,
   spell: { name: "ほのおのいき", chance: 30, target: "all", dmg: [12, 20] },
-  exp: 700, gold: [150, 300],
+  weak: ["ice"], resist: ["fire"],
+  poisonResist: 50,
+  exp: 1625, gold: [150, 300],
 });
 
 export const encounters = [

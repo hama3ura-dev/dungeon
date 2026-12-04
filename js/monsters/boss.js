@@ -14,7 +14,7 @@ export const monsters = [
     tint: "hue-rotate(-150deg) saturate(1.3) brightness(1.3)", size: 1.25,
     level: 4, hp: [45, 55], def: 1, agi: 8, atk: [3, 7], sleepResist: 50,
     spell: { name: "のしかかり", chance: 25, target: "one", dmg: [6, 10] },
-    exp: 120, gold: [80, 120],
+    exp: 300, gold: [80, 120],
   },
   {
     // 2階のボス
@@ -22,7 +22,9 @@ export const monsters = [
     tint: "hue-rotate(40deg) saturate(.8) brightness(1.1)", size: 1.25,
     level: 7, hp: [85, 100], def: 2, agi: 12, atk: [4, 9], sleepResist: 60,
     spell: { name: "しっぽで なぎはらう", chance: 30, target: "all", dmg: [4, 8] },
-    exp: 360, gold: [150, 250],
+    weak: ["ice"],
+    poisonResist: 50,
+    exp: 700, gold: [150, 250],
   },
   {
     // 3階のボス
@@ -30,7 +32,7 @@ export const monsters = [
     tint: "hue-rotate(180deg) saturate(.6) brightness(1.2)", size: 1.25,
     level: 10, hp: [130, 150], def: 3, agi: 11, atk: [6, 12], attacks: 2, sleepResist: 70,
     spell: { name: "ながい しごとの はなし", chance: 30, target: "all", status: "sleep", statusChance: 40 },
-    exp: 800, gold: [300, 450],
+    exp: 1600, gold: [300, 450],
   },
   {
     // 4階のボス
@@ -38,7 +40,8 @@ export const monsters = [
     tint: "hue-rotate(200deg) saturate(1.6)", size: 1.25,
     level: 13, hp: [180, 210], def: 5, agi: 14, atk: [8, 14], attacks: 2, sleepResist: 100,
     spell: { name: "きょうせい デプロイ", chance: 30, target: "all", dmg: [10, 16] },
-    exp: 1600, gold: [500, 700],
+    poisonResist: 50,
+    exp: 3600, gold: [500, 700],
   },
   {
     // 5階のボス（ラスボス）
@@ -46,7 +49,8 @@ export const monsters = [
     tint: "hue-rotate(200deg) saturate(1.5) brightness(1.15)", size: 1.25,
     level: 17, hp: [260, 300], def: 6, agi: 16, atk: [12, 20], attacks: 2, hitBonus: 10, sleepResist: 100,
     spell: { name: "ぼうそう ノート", chance: 30, target: "all", dmg: [14, 22] },
-    exp: 5000, gold: [1000, 1500],
+    poisonResist: 100,
+    exp: 11600, gold: [1000, 1500],
   },
 ];
 

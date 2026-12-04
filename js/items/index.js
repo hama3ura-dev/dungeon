@@ -7,6 +7,7 @@
 //   price  武器屋での値段（売値はこの半分）
 //   jobs   装備できる職業（省略すると全職業）
 //   ranged 飛び道具（true なら 後列からも「たたかう」が できる）
+//   element 武器の 属性 "fire" 火 / "ice" 氷 / "thunder" 雷 / "holy" 聖（モンスターの 弱点なら ダメージ 1.5倍。js/rules.js の ELEMENTS）
 //   use    道具を使ったときの処理  async (ctx, 使った人, 対象) => { ... }
 //
 // 宝箱から出た武器・鎧・盾は「未鑑定」で、武器屋で鑑定するまで本当の名前がわからない。
@@ -24,9 +25,9 @@ export const ITEMS = {
   battleaxe:  { name: "バトルアックス", type: "weapon", min: 4, max: 12, price: 450, jobs: ["fighter"] },
   // ↓ ここから下は宝箱でしか手に入らない（2階より上の階）
   starstaff:    { name: "ほしのつえ",       type: "weapon", min: 3, max: 8,  price: 1000, jobs: ["mage"] },
-  holymace:     { name: "せいなるメイス",   type: "weapon", min: 4, max: 10, price: 1100, jobs: ["fighter", "priest"] },
+  holymace:     { name: "せいなるメイス",   type: "weapon", min: 4, max: 10, price: 1100, jobs: ["fighter", "priest"], element: "holy" },
   mithrilsword: { name: "ミスリルソード",   type: "weapon", min: 5, max: 12, price: 1500, jobs: ["fighter", "thief"] },
-  flamesword:   { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 16, price: 4000, jobs: ["fighter"] },
+  flamesword:   { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 16, price: 4000, jobs: ["fighter"], element: "fire" },
 
   // 飛び道具（ranged: true）：後列からでも「たたかう」が できる。そのぶん 同じ値段の 剣より 弱め
   sling:     { name: "スリング",     type: "weapon", min: 1, max: 3,  price: 25,  ranged: true },

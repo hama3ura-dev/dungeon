@@ -6,10 +6,9 @@
 // 報告できること（それぞれ 1回だけ。記録は state.flags.reported）
 //   start       … 4人の パーティーで 挑戦スタート
 //   boss:b1f 〜 boss:b5f … 各階の ボスを 倒した（5階は 藍を 止めた）
-//   wipe        … 全滅した（全滅するたびに 1回 報告できる。記録は state.flags.wipe）
+//   （全滅の 報告は お城では なく、全滅の 画面から する：js/wipe.js）
 //
 // 報酬：進み具合の 報告（start と boss）は 100G から 1回ごとに 倍（100 → 200 → 400 …）
-//       全滅の 報告は ゴールドの かわりに 先頭の 仲間を 無料で いきかえらせる
 
 import { state, MAX_PARTY } from "./state.js";
 import { JOBS } from "./jobs.js";
@@ -48,11 +47,6 @@ export function availableReports() {
           body: `Misskeyの塔 ${i + 1}階の ボス「${map.boss.name}」を ${who}で 倒しました！ 次は ${i + 2}階へ！` });
   });
 
-  const w = state.flags.wipe;
-  if (w) {
-    list.push({ id: "wipe", title: `${w.floor}階で 全滅した`,
-      body: `Misskeyの塔 ${w.floor}階で ${w.party}が 全滅しました……。でも あきらめずに 再挑戦します！` });
-  }
   return list;
 }
 

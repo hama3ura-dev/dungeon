@@ -163,9 +163,20 @@ export function campCtx(lines) {
     },
     inflict: async () => {},
     async cure(t, status) {
-      if (t.status[status]) { delete t.status[status]; lines.push(`${t.name}の毒が消えた。`); }
+      if (t.status[status]) { delete t.status[status]; lines.push(status === "sleep" ? `${t.name}は目をさました。` : `${t.name}の毒が消えた。`); }
       else lines.push(`${t.name}には効き目がなかった。`);
     },
     buffDef: async () => {},
+    buffStr: async () => {},
+    // 戦闘不能の 仲間を HP1で いきかえらせる（pct% で 成功）
+    async revive(t, pct) {
+      if (alive(t)) { lines.push(`${t.name}には効き目がない。`); return; }
+      if (!chance(pct)) { lines.push(`${t.name}は いきかえらなかった……`); return; }
+      t.hp = 1;
+      t.status = {};
+      lines.push(`${t.name}は いきかえった！（HP 1）`);
+    },
+    // 街へ もどる（かえりみち）。キャンプを 閉じて main.js が 街へ 行く
+    async returnTown() { lines.town = true; },
   };
 }

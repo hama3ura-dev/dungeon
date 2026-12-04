@@ -7,9 +7,10 @@ import { resumeAfterLogin } from "./miauth.js";
 import { FLOORS, MAPS } from "./maps/index.js";
 import { createDungeon } from "./dungeon.js";
 import { startBattle, takeAlarm } from "./battle.js";
-import { partyLabel } from "./share.js";
 import { openCamp, ask } from "./menu.js";
+import { CHEST_IMG } from "./chestart.js";
 import { runTown } from "./town.js";
+import { showWipe } from "./wipe.js";
 import { renderParty, say, BACK, onCardTap } from "./ui.js";
 import { openStatus, statusOpen } from "./status.js";
 import { rand, pickWeighted } from "./util.js";
@@ -18,7 +19,7 @@ import { giveItem, itemName, canEquip } from "./inventory.js";
 
 const goldEl = document.getElementById("gold");
 
-/* 今どの画面か："title" / "town" / "dungeon" / "battle" / "menu" */
+/* 今どの画面か："title" / "town" / "dungeon" / "battle" / "menu" / "wipe"（全滅の 画面） */
 let mode = "title";
 function setMode(m) {
   mode = m;
@@ -28,6 +29,7 @@ function setMode(m) {
 /* 前の戦闘から 何歩 歩いたか（戦闘が 起きたら 0 にもどす） */
 const ENCOUNTER_MAX = 30;
 let calmSteps = 0;
+const clearedRooms = new Set();       // 倒した 玄室の マス（"b1f:9,6" など）。階を 移るか 街に もどると 空に する
 
 function refresh() {
   renderParty();
@@ -83,6 +85,7 @@ function enterDungeon() {
 
 /** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ） */
 function goFloor(map, pos) {
+  clearedRooms.clear();                // 階を 移ると（街から 入る ときも）玄室の 敵が もどる
   state.pos.map = map.id;
   playBgm(floorSong(map));
   dungeon.loadMap(map, pos, state.visited[map.id] ?? []);
@@ -119,6 +122,11 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   else if (cell === ">") upStairs(map);
   else if (cell === "G") aiRoom(map);
   else if (map.chests?.[cell]) chestEvent(map, cell);
+  else if (cell === "R") {
+    // 玄室：倒して いなければ かならず 戦闘（宝箱つき）。倒した あとは ふつうの 通路と 同じ
+    if (!clearedRooms.has(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`);
+    else { calmSteps++; if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map); }
+  }
   else {
     // 1歩ごとに encounterRate の確率で戦闘。ENCOUNTER_MAX 歩 歩いても 出なければ 必ず出す
     calmSteps++;
@@ -144,7 +152,7 @@ async function chestEvent(map, ch) {
   const go = await ask("宝箱", def.find ?? "宝箱が ある。開けてみる？", [
     { label: "開ける", value: true },
     { label: "そのままに する", value: BACK },
-  ]);
+  ], { img: CHEST_IMG.closed });
   if (go !== true) { resume(); return; }
 
   // 番人つきの 宝箱：勝てば 中身が 手に入る
@@ -174,7 +182,7 @@ async function chestEvent(map, ch) {
     if (!taker) {
       // 持てないときは 宝箱を 閉じたまま（あとで また 開けられる）
       lines.push(`${itemName({ id: def.item, known: true })}が 入っている。\nしかし みんなの もちものが いっぱいで 持てない……`);
-      await ask("宝箱", lines.join("\n"), [{ label: "OK", value: true }]);
+      await ask("宝箱", lines.join("\n"), [{ label: "OK", value: true }], { img: CHEST_IMG.open });
       resume();
       return;
     }
@@ -189,7 +197,7 @@ async function chestEvent(map, ch) {
   state.flags.chests[id] = true;
   dungeon.setChestOpened(ch);
   refresh();
-  await ask("宝箱", lines.join("\n") || "宝箱は からっぽだった。", [{ label: "OK", value: true }]);
+  await ask("宝箱", lines.join("\n") || "宝箱は からっぽだった。", [{ label: "OK", value: true }], { img: CHEST_IMG.open });
   resume();
 }
 
@@ -263,15 +271,20 @@ async function fight(enemies, opts) {
   return result;
 }
 
-async function encounter(map) {
+/* 戦闘に なる。room（玄室の マス "x,y"）なら 宝箱は かならず 出て、勝つと その マスを 倒した ことに する
+   玄室：地図の R の マス。踏むと かならず 戦闘（敵も 宝箱の 中身も 通路と 同じ テーブル）。
+   倒した マスは clearedRooms に 入れて、階を 移るか 街に もどるまで 何も 起きない（セーブには 残さない）。にげたら 敵は 残る */
+async function encounter(map, room) {
   calmSteps = 0;
   const pattern = pickWeighted(map.encounters);
   const enemies = pattern.enemies
     .map(e => ({ id: e.id, count: rand(e.count[0], e.count[1]) }))
     .filter(e => e.count > 0);
   const floor = FLOORS.indexOf(map) + 1;              // わなの 強さに 使う
-  const result = await fight(enemies, { treasure: { rate: map.treasureRate, table: map.treasure, floor } });
+  const rate = room ? 1 : map.treasureRate;
+  const result = await fight(enemies, { treasure: { rate, table: map.treasure, floor } });
   if (result === "lost") return;
+  if (result === "win" && room) clearedRooms.add(`${map.id}:${room}`);
   if (takeAlarm()) return encounter(map);              // 宝箱の「けいほう」の わな：続けて 戦闘
   resume();
 }
@@ -290,32 +303,44 @@ async function aiRoom(map) {
   resume();
 }
 
-/* 全滅：所持金が半分になり、街へ運ばれる */
+/* 全滅：所持金が 半分に なり、お墓の 画面（js/wipe.js）。
+   報告を する → Misskey の 投稿画面から もどったら お城へ。主人公（いなければ 先頭）が いきかえる
+   報告しないで 街に もどる → パーティーを 解散して 街へ */
 async function wipe() {
-  setMode("menu");
+  setMode("wipe");
+  playBgm("requiem");
   const lost = Math.floor(state.gold / 2);
   state.gold -= lost;
-  // 王に 全滅を 報告できるように 記録（報告すると 先頭の 仲間が 無料で いきかえる）
-  state.flags.wipe = { floor: FLOORS.indexOf(currentMap()) + 1, party: partyLabel() };
-  for (const c of state.party) c.status = {};
-  await ask("全滅", `パーティーは 全滅した……\n通りがかりの 冒険者に 助けられ、街へ 運ばれた。\n所持金が ${lost} G 減った。寺院で 仲間を いきかえらせよう。\nお城の 王に 報告すると、先頭の 仲間を 無料で いきかえらせて もらえる。`, [
-    { label: "……", value: true },
-  ]);
-  await goTown("寺院で 仲間を いきかえらせることが できる。");
+  refresh();
+  const fallen = state.party;
+  for (const c of fallen) c.status = {};
+  delete state.flags.wipe;             // 前の 版の「お城で 全滅を 報告する」記録（今は 使わない）
+
+  const choice = await showWipe({ fallen, floor: FLOORS.indexOf(currentMap()) + 1, lost });
+
+  if (choice === "report") {
+    const c = fallen.find(c => c.hero) ?? fallen[0];
+    c.hp = c.maxHp; c.mp = c.maxMp; c.status = {};
+    await goTown("", { castle: `王「おお ${c.name}よ、しんでしまうとは なにごとだ！ 特別に ${c.name}だけは 生き返らせた。`
+      + `残りは 寺院で 生き返らせて、もう一度 挑戦してまいれ」` });
+  } else {
+    state.partyIds = [];
+    await goTown("パーティーは 解散した。仲間は 酒場で 待っている。寺院で いきかえらせよう。");
+  }
 }
 
 /* ================= キャンプ ================= */
 async function camp() {
   if (mode !== "dungeon") return;
   pause("menu");
-  await openCamp();
+  if ((await openCamp()) === "town") return goTown("かえりみちの じゅもんで 街へ もどった。");
   resume();
 }
 
 /* 画面下の 仲間の カードを タップ → ステータス画面（戦闘中と タイトルでは 開かない）
    塔の 中を 歩いている ときは 止めてから 開く。街・キャンプ・酒場では 上に 重ねる */
 onCardTap(async c => {
-  if (mode === "battle" || mode === "title") return;
+  if (mode === "battle" || mode === "title" || mode === "wipe") return;
   if (statusOpen()) return openStatus(c);           // 開いていれば その人に 切りかえ
   if (mode !== "dungeon") return openStatus(c);
   pause("menu");

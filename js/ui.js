@@ -88,7 +88,7 @@ export function renderParty(el = document.getElementById("party"), party = state
         <div class="pc-top">
           <span class="pc-row">${row}</span>
           <span class="pc-name">${esc(c.name)}</span>
-          <span class="pc-lv">${JOBS[c.job].short}${c.level}${c.exp >= expNeeded(c.level) ? `<b class="up">↑</b>` : ""}</span>
+          <span class="pc-lv">${JOBS[c.job].short}${c.level}${c.exp >= expNeeded(c) ? `<b class="up">↑</b>` : ""}</span>
         </div>
         <div class="bar hp"><i style="width:${pct(c.hp, c.maxHp)}%"></i></div>
         <div class="pc-nums">

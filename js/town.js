@@ -6,6 +6,7 @@ import { JOBS } from "./jobs.js";
 import { expNeeded, levelUp, STAT_NAME } from "./rules.js";
 import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from "./ui.js";
 import { tavern } from "./tavern.js";
+import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
@@ -17,6 +18,7 @@ const layer = document.getElementById("town-layer");
 /**
  * 街の画面。塔に入ると決めたら終わる
  * @param opts.tavern "login" / "cancel"：Misskey ログインから もどってきた → 酒場の 続きから始める
+ * @param opts.castle 全滅を 報告して もどってきた → お城から 始める（王の ことば）
  */
 export async function runTown(message = "", opts = {}) {
   const p = openPanel(layer, "");
@@ -24,6 +26,11 @@ export async function runTown(message = "", opts = {}) {
 
   if (opts.tavern) {
     await tavern(p, { login: opts.tavern, note: message });
+    note = "";
+  }
+  if (opts.castle) {
+    renderParty();
+    await castle(p, opts.castle);
     note = "";
   }
 
@@ -106,12 +113,15 @@ async function inn(p) {
       c.mp = c.maxMp;
       if (room.cure) delete c.status.poison;
       let grew = false;
-      while (c.exp >= expNeeded(c.level)) {
+      while (c.exp >= expNeeded(c)) {
         const up = levelUp(c);
         grew = true;
         lines.push(`${c.name}は レベル${c.level}に あがった！ 最大HP+${up.hp}${up.mp ? `　最大MP+${up.mp}` : ""}${up.stat ? `　${STAT_NAME[up.stat]}+1` : ""}`);
+        // この レベルで 覚える 呪文（呪文は レベルが 届けば 自動で 使える。ここでは 知らせるだけ）
+        const learned = SPELLS.filter(s => s.school === JOBS[c.job].school && s.level === c.level);
+        if (learned.length) lines.push(`${c.name}は ${learned.map(s => s.name).join("と ")}を おぼえた！`);
       }
-      if (!grew) lines.push(`${c.name}は つぎの レベルまで あと ${expNeeded(c.level) - c.exp}。`);
+      if (!grew) lines.push(`${c.name}は つぎの レベルまで あと ${expNeeded(c) - c.exp}。`);
     }
     renderParty();
     p.body.innerHTML = `<p>${room.name}で ひと晩 休んだ。朝に なった。</p>
@@ -122,12 +132,12 @@ async function inn(p) {
   }
 }
 
-const canLevelUp = c => c.exp >= expNeeded(c.level);
+const canLevelUp = c => c.exp >= expNeeded(c);
 
 function levelInfoHtml(chars) {
   if (!chars.length) return "";
   return `<ul class="results">${chars.map(c => `<li>${avatar(c)} ${esc(c.name)}　Lv${c.level}
-    ${canLevelUp(c) ? `<span class="badge">レベルアップ できる</span>` : `<span class="muted">あと ${expNeeded(c.level) - c.exp}</span>`}</li>`).join("")}</ul>`;
+    ${canLevelUp(c) ? `<span class="badge">レベルアップ できる</span>` : `<span class="muted">あと ${expNeeded(c) - c.exp}</span>`}</li>`).join("")}</ul>`;
 }
 
 /* ================= 寺院 ================= */
@@ -161,9 +171,10 @@ async function temple(p) {
 }
 
 /* ================= お城 ================= */
-async function castle(p) {
+/** @param note 入った ときの 王の ことば（全滅の 報告から 来た ときなど） */
+async function castle(p, note = "") {
   p.setTitle("お城");
-  p.log.textContent = "";
+  p.log.textContent = note;
 
   // 藍の 暴走を 止めて 知らせに来た → ゲームクリア
   if (state.flags.aiStopped && !state.flags.cleared) {
@@ -226,7 +237,7 @@ async function castle(p) {
 async function report(p, r) {
   const text = postText(r);
   const server = homeServer();
-  const reward = r.id === "wipe" ? null : nextReward();
+  const reward = nextReward();
   p.log.textContent = "";
   p.body.innerHTML = `
     <p>王「ほう、${esc(r.title)}と 申すか。では、その 話を Misskey で 皆にも 伝えてまいれ」</p>
@@ -236,7 +247,7 @@ async function report(p, r) {
       <a class="post-link${server ? " sub" : ""}" href="${esc(shareUrl(text))}" target="_blank" rel="noopener">${server ? "ほかの サーバーで 投稿する" : "Misskey で 投稿する（サーバーを 選ぶ）"}</a>
     </div>
     <p class="muted">別の タブで Misskey の 投稿画面が 開きます。文を 確かめて、ご自身で 投稿してください（直してもOK）。<br>
-    もどってくると ${reward ? `ほうび ${reward} G が もらえます` : "先頭の 仲間が 無料で いきかえります"}。</p>`;
+    もどってくると ほうび ${reward} G が もらえます。</p>`;
 
   // 投稿画面を 開いて、この画面に もどってきたら 自動で「報告した」を 押す
   let opened = false;
@@ -251,7 +262,7 @@ async function report(p, r) {
   document.addEventListener("visibilitychange", onBack);
   addEventListener("focus", onBack);
   const done = await choose(p.cmd, "", [
-    { label: "報告してきた", value: true, note: reward ? `ほうび ${reward} G` : "先頭の 仲間が いきかえる" },
+    { label: "報告してきた", value: true, note: `ほうび ${reward} G` },
     { label: "やめる", value: BACK },
   ]);
   document.removeEventListener("visibilitychange", onBack);
@@ -259,19 +270,8 @@ async function report(p, r) {
   if (done !== true) { p.log.textContent = ""; return; }
 
   state.flags.reported ??= {};
-  if (r.id === "wipe") {
-    delete state.flags.wipe;
-    const c = state.party.find(c => !alive(c));
-    if (c) {
-      c.hp = c.maxHp; c.mp = c.maxMp; c.status = {};
-      p.log.textContent = `王「よくぞ 恥を しのんで 報告した。その 勇気に 免じて……」 ${c.name}が いきかえった！`;
-    } else {
-      p.log.textContent = "王「よくぞ 報告した。みな 無事で なによりじゃ」";
-    }
-  } else {
-    state.flags.reported[r.id] = true;
-    state.gold += reward;
-    p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
-  }
+  state.flags.reported[r.id] = true;
+  state.gold += reward;
+  p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
   renderParty();
 }

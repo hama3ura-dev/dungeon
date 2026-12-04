@@ -147,7 +147,7 @@ async function loadBanner(c, done) {
 
 function statusHtml(c, list) {
   const job = JOBS[c.job];
-  const need = expNeeded(c.level);
+  const need = expNeeded(c);
   const pct = (v, max) => max ? Math.max(0, Math.min(100, Math.round(v / max * 100))) : 0;
   const row = !state.party.includes(c) ? "酒場で 待機中" : !alive(c) ? "戦闘不能" : frontRow(state.party).includes(c) ? "前列" : "後列";
   const bg = c.banner

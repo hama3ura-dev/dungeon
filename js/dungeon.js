@@ -3,13 +3,14 @@
 
 import * as THREE from "three";
 import { say } from "./ui.js";
+import { CHEST_IMG } from "./chestart.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];          // 北 東 南 西
 const DIR_NAME = ["北", "東", "南", "西"];
 // 地図の 記号：'-' '|' 壁 / 'D' 扉 / 'L' 鍵の かかった 扉（その階の 鍵で 開く）
 const edgeType = ch => (ch === "-" || ch === "|") ? WALL : ch === "D" ? DOOR : ch === "L" ? LOCKED : NONE;
-// マスの 記号：a〜z は 宝箱（中身は 各階の chests に書く）
+// マスの 記号：a〜z は 宝箱（中身は 各階の chests に書く）、R は 玄室（main.js が 戦闘を 起こす。見た目は ふつうの 床）
 const isChest = ch => ch >= "a" && ch <= "z";
 
 /**
@@ -89,11 +90,14 @@ export function createDungeon({ onMoved }) {
     t.anisotropy = maxAniso;
     return t;
   };
-  // 宝箱（木の 箱に 金の 帯）。img/chest.png が あれば それを使う
-  const chestMat = new THREE.MeshBasicMaterial();
-  const chestInside = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
-  chestMat.map = stairTex("chest");
-  loader.load("img/chest.png", t => { chestMat.map = setupTex(t, "chest"); chestMat.needsUpdate = true; }, undefined, () => {});
+  // 宝箱：ドット絵（js/chestart.js の 閉じた 絵・開いた 絵）を いつも こちらを 向く 板（スプライト）で 出す
+  const chestTex = {};
+  for (const kind of ["closed", "open"]) {
+    const t = loader.load(CHEST_IMG[kind]);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;         // ドットを ぼかさない
+    chestTex[kind] = t;
+  }
 
   stairMats.down.map = stairTex("down");
   stairMats.top.map = stairMats.front.map = stairTex("up");
@@ -149,24 +153,15 @@ export function createDungeon({ onMoved }) {
     updateHud();
   }
 
-  /** 宝箱：マスの まん中に 置き、通路の ほうを 向ける。setOpen(true) で ふたが 開く */
+  /** 宝箱：マスの まん中の 床に 置く（いつも こちらを 向く 絵）。setOpen(true) で 開いた 絵に する */
   function chest(x, y) {
-    const g = new THREE.Group();
-    const w = 0.34, d = 0.22, hb = 0.17, hl = 0.07;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, hb, d), [chestMat, chestMat, chestInside, chestMat, chestMat, chestMat]);
-    body.position.y = -0.5 + hb / 2;
-    const hinge = new THREE.Group();                 // ふたは うしろの ふちを 軸に 開く
-    hinge.position.set(0, -0.5 + hb, -d / 2);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(w, hl, d), chestMat);
-    lid.position.set(0, hl / 2, d / 2);
-    hinge.add(lid);
-    g.add(body, hinge);
-    let face = 2;                                    // 通路の ある 向きに ふたの 正面を 向ける
-    for (const d2 of [2, 1, 3, 0]) if (edge(x, y, d2) !== WALL) { face = d2; break; }
-    g.rotation.y = turn((face + 2) % 4);
-    g.position.set(x, 0, y);
-    g.userData.setOpen = open => { hinge.rotation.x = open ? -1.9 : 0; };
-    return g;
+    const mat = new THREE.SpriteMaterial({ map: chestTex.closed, transparent: true, alphaTest: 0.1 });
+    const s = new THREE.Sprite(mat);
+    const size = 0.46;
+    s.scale.set(size, size, 1);
+    s.position.set(x, -0.5 + size / 2 - 0.03, y);
+    s.userData.setOpen = open => { mat.map = open ? chestTex.open : chestTex.closed; mat.needsUpdate = true; };
+    return s;
   }
 
   const cellAt = (x, y) => L[2*y+1][2*x+1];
@@ -554,20 +549,6 @@ const STAIR_GEN = {
     dark.addColorStop(0, "rgba(0,0,0,1)"); dark.addColorStop(1, "rgba(0,0,0,.6)");
     g.fillStyle = dark; g.fillRect(left, top, right - left, y + 4 - top);
     grainRect(g, r, 16, 0, 0, 128, 128);
-  }),
-  // 宝箱：木の 板に 金の 帯と 金具
-  chest: () => makeCanvas(g => {
-    const r = rng(61);
-    g.fillStyle = "#7a4a22"; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#5c3416";
-    for (let y = 0; y < 64; y += 11) g.fillRect(0, y, 64, 1);         // 板の さかい目
-    g.fillStyle = "#d8a93a";
-    g.fillRect(0, 0, 64, 5); g.fillRect(0, 59, 64, 5);                 // 上下の 金の 帯
-    g.fillRect(0, 0, 5, 64); g.fillRect(59, 0, 5, 64);                 // 左右の 金の 帯
-    g.fillStyle = "#f3d47a"; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64);
-    g.fillStyle = "#d8a93a"; g.fillRect(27, 22, 10, 14);               // 金具
-    g.fillStyle = "#3a2408"; g.fillRect(31, 27, 2, 5);
-    grain(g, r, 18);
   }),
   up: () => makeCanvas(g => {
     const r = rng(53);

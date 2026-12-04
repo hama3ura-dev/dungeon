@@ -38,7 +38,7 @@ export const hasRanged = c => c.items.some(i => i.eq && ITEMS[i.id].ranged);
 export function recalc(c) {
   c.items ??= [];
   const w = c.items.find(i => i.eq && ITEMS[i.id].type === "weapon");
-  c.weapon = w ? { name: itemName(w), min: ITEMS[w.id].min, max: ITEMS[w.id].max } : { ...FISTS };
+  c.weapon = w ? { name: itemName(w), min: ITEMS[w.id].min, max: ITEMS[w.id].max, element: ITEMS[w.id].element ?? null } : { ...FISTS };
   c.def = c.items.filter(i => i.eq && ITEMS[i.id].def).reduce((s, i) => s + ITEMS[i.id].def, 0);
 }
 

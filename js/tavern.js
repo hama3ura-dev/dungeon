@@ -421,6 +421,7 @@ export function createCharacter(info, profile, seed) {
   const job = JOBS[seed.job];
   const s = { ...seed.stats };
   s[job.main] = Math.min(18, s[job.main] + 2);                 // 職業の得意な能力 +2
+  for (const [k, v] of Object.entries(job.bonus ?? {})) s[k] = Math.min(18, s[k] + v);   // 職業ごとの ボーナス（js/jobs.js）
   const hp = job.baseHp + Math.max(0, mod(s.vit)) * 2;
   const castStat = job.school === "mage" ? s.int : s.pie;
   const mp = job.school ? job.baseMp + Math.max(0, mod(castStat)) : 0;

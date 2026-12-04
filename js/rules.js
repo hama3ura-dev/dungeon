@@ -8,14 +8,14 @@ export const RULES = {
   /** 物理攻撃の命中率（%） */
   hitChance(att, tgt) {
     return clamp(
-      60 + att.level * 3 + mod(att.str) * 3 + (att.hitBonus ?? 0)
+      60 + att.level * 3 + mod(battleStr(att)) * 3 + (att.hitBonus ?? 0)
         - (tgt.agi - 10) * 2 - tgt.level,
       5, 95);
   },
 
   /** 物理ダメージ：武器 + 力の補正 − 防御力（最低1） */
   damage(att, tgt) {
-    const raw = rand(att.weapon.min, att.weapon.max) + mod(att.str);
+    const raw = rand(att.weapon.min, att.weapon.max) + mod(battleStr(att));
     return Math.max(1, raw - totalDef(tgt));
   },
 
@@ -55,6 +55,21 @@ export const RULES = {
     return null;
   },
 
+  /** 毒の 呪文が 敵に かかる 確率（%）。毒が 効かない 敵は poisonResist 100 */
+  poisonChance(caster, tgt) {
+    return clamp(75 + mod(caster.int) * 5 - tgt.level * 3 - (tgt.poisonResist ?? 0), 0, 95);
+  },
+
+  /** 毒の ダメージ（ターンの 終わり）：味方は 最大HPの 1/10、敵は 1/8（最低 1）。敵は 毒で 倒れる こともある */
+  poisonDamage(c) {
+    return Math.max(1, Math.floor(c.maxHp / (c.isEnemy ? 8 : 10)));
+  },
+
+  /** よみがえり（僧侶 Lv8）が 成功する 確率（%）：50 ＋ 信仰心 × 2（最大 90） */
+  reviveChance(caster) {
+    return clamp(50 + caster.pie * 2, 0, 90);
+  },
+
   /** 毎ターン終わりに眠りから覚める確率（%） */
   wakeChance: 35,
 
@@ -75,6 +90,10 @@ export const RULES = {
       ? clamp(55 + c.level * 5 + (c.agi - 10) * 3 - floor * 5, 5, 95)
       : clamp(10 + c.level * 2 - floor * 3, 2, 40);
   },
+  /** わなを はずすのに 失敗しても、運よく わなが 作動しない 確率（%）：はずそうとした 人の 運 × 1.5（最大 30） */
+  trapLuckChance(c) {
+    return clamp(Math.floor(c.luk * 1.5), 0, 30);
+  },
 
   /** 盗賊が 未鑑定品を 鑑定できる確率（%）。値段の 高い品ほど むずかしい */
   appraiseChance(c, price) {
@@ -82,13 +101,55 @@ export const RULES = {
   },
 };
 
+/** 戦闘中の 力。c.strRate（%）は 力を 上げる 呪文で 付く（ちからのまじない 150・だいちからのまじない 180）
+    切り捨て。上限 18 は 超えて よい。戦闘が 終わると 消える */
+export function battleStr(c) {
+  return c.strRate ? Math.floor(c.str * c.strRate / 100) : c.str;
+}
+
+/* ================= 属性 =================
+   攻撃呪文（spells/*.js の element）と 武器（items/index.js の element）に 付く。
+   モンスターの weak（弱点）なら ダメージ × weakRate%、resist（効きにくい）なら × resistRate%（最低 1） */
+export const ELEMENTS = { fire: "火", ice: "氷", thunder: "雷", holy: "聖" };
+export const ELEMENT_RATE = { weak: 150, resist: 50 };
+
+/** その 属性の 攻撃が tgt に どれだけ 効くか（%）。属性なしや ふつうは 100 */
+export function elementRate(tgt, element) {
+  if (!element) return 100;
+  if (tgt.weak?.includes(element)) return ELEMENT_RATE.weak;
+  if (tgt.resist?.includes(element)) return ELEMENT_RATE.resist;
+  return 100;
+}
+
 /** 防御力（ぼうぎょの呪文などの上乗せ込み） */
 export function totalDef(c) {
   return (c.def ?? 0) + (c.defBonus ?? 0);
 }
 
-/** 次のレベルに必要な累計経験値 */
-export const expNeeded = level => 50 * level * (level + 1);
+/* 次の レベルまでに 必要な 経験値（レベル1→2 から 順に）。1つの 階で 3レベル 上がる つもりで 段階的に 増やす
+     1階（Lv1→4）  ：100 150 200 …… 50ずつ 増える
+     2階（Lv4→7）  ：300 400 500 …… 100ずつ
+     3階（Lv7→10） ：700 900 1100 …… 200ずつ
+     4階（Lv10→13）：1400 1700 2000 …… 300ずつ
+     5階（Lv13→16）：2400 2800 3200 …… 400ずつ
+     Lv16→17 から 先：3700 4200 4700 …… 500ずつ（表には 書かず、下の 計算で 増やし続ける）
+   これは 戦士の 値。職業ごとに js/jobs.js の expRate（%）を 掛けて、1の位を 切り捨てる
+     盗賊 80%（100→80）・戦士 100%・僧侶 110%（150→160）・魔法使い 120%（100→120） */
+export const EXP_STEPS = [100, 150, 200, 300, 400, 500, 700, 900, 1100, 1400, 1700, 2000, 2400, 2800, 3200];
+
+/** その職業で レベル level から 次の レベルに 上がるのに 必要な 累計経験値（戦士の レベル1なら 100、2なら 250 …） */
+export function expTotal(level, job) {
+  const rate = JOBS[job]?.expRate ?? 100;
+  let total = 0, step = 0;
+  for (let i = 0; i < level; i++) {
+    step = EXP_STEPS[i] ?? step + 500;
+    total += Math.floor(step * rate / 1000) * 10;     // 倍率を 掛けて 1の位を 切り捨て（整数で 計算して 誤差を 出さない）
+  }
+  return total;
+}
+
+/** キャラクター c が 次の レベルに 上がるのに 必要な 累計経験値 */
+export const expNeeded = c => expTotal(c.level, c.job);
 
 /** レベルアップ処理。上がった値を返す */
 export function levelUp(c) {

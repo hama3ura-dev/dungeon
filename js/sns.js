@@ -7,7 +7,7 @@
 // ・能力値と職業は「ユーザー名@サーバー」を SHA-256 でハッシュして決める
 //   → 同じ人は、いつ・どの端末で召喚しても同じ能力値・職業になる
 
-import { JOB_ORDER } from "./jobs.js";
+import { JOBS, JOB_ORDER } from "./jobs.js";
 
 // ゲームごとの「味付け」。変えると全員の能力値と職業が変わる
 const HASH_SALT = "mygame-dungeon:";
@@ -128,11 +128,20 @@ export async function characterSeed(acct) {
   const d6 = i => (b[i] % 6) + 1;                      // 1バイトを サイコロ1個（1〜6）に
   const roll = i => d6(i) + d6(i + 1) + d6(i + 2);     // サイコロ3個 = 3〜18
 
-  return {
-    stats: {
-      str: roll(0), int: roll(3), pie: roll(6),
-      vit: roll(9), agi: roll(12), luk: roll(15),
-    },
-    job: JOB_ORDER[b[18] % JOB_ORDER.length],          // 19バイト目で職業を決める
+  const stats = {
+    str: roll(0), int: roll(3), pie: roll(6),
+    vit: roll(9), agi: roll(12), luk: roll(15),
   };
+  return { stats, job: jobFromStats(stats, b[18]) };
+}
+
+/**
+ * 職業は 一番 高い 能力で 決まる：力→戦士・素早さ→盗賊・信仰心→僧侶・知恵→魔法使い（js/jobs.js の main）
+ * 体力と 運は 比べない。一番 高い 値が 並んだら、ハッシュの 19バイト目 ÷ 並んだ 数の あまりで 選ぶ
+ * （並びの 順は JOB_ORDER。同じ 人は いつも 同じ 職業）
+ */
+export function jobFromStats(stats, tieByte) {
+  const top = Math.max(...JOB_ORDER.map(j => stats[JOBS[j].main]));
+  const tied = JOB_ORDER.filter(j => stats[JOBS[j].main] === top);
+  return tied[tieByte % tied.length];
 }

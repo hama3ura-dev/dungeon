@@ -153,6 +153,22 @@ export const SONGS = {
     ],
   },
 
+  /* ================= 全滅：しずかで 悲しい 鎮魂の 曲（ニ短調。打楽器なし） ================= */
+  requiem: {
+    bpm: 66, cutoff: 4500, echo: { time: 0.42, feedback: 0.38, mix: 0.24 },
+    tracks: [
+      { inst: "triangle", vol: 0.16, env: { a: 0.04, d: 0.6, s: 0.6 }, vibrato: 6, notes: `
+        D5 - - - C5 - A4 - | Bb4 - - - A4 - G4 - | F4 - - - G4 - A4 - | A4 - - - - - . . |
+        D5 - - - F5 - E5 - | D5 - - - C#5 - - - | D5 - A4 - F4 - E4 - | D4 - - - - - . .` },
+      { inst: "triangle", vol: 0.18, gate: 0.95, notes: `
+        D3 - - - - - - - | G2 - - - - - - - | Bb2 - - - - - - - | A2 - - - - - - - |
+        D3 - - - - - - - | A2 - - - - - - - | Bb2 - - - A2 - - - | D3 - - - - - - .` },
+      { inst: "square", vol: 0.018, gate: 0.7, env: { a: 0.02, d: 0.3, s: 0.4 }, notes: arp(
+        ["D4 F4 A4", "G3 Bb3 D4", "Bb3 D4 F4", "A3 C#4 E4", "D4 F4 A4", "A3 C#4 E4", "G3 Bb3 D4", "D4 F4 A4"],
+        "0 . 1 . 2 . 1 .") },
+    ],
+  },
+
   /* ================= ボス戦：重く、激しく（ホ・フリジア） ================= */
   boss: {
     bpm: 160, cutoff: 7000, echo: { time: 0.19, feedback: 0.2, mix: 0.1 },
