@@ -10,6 +10,7 @@ import { ITEMS } from "./items/index.js";
 import { itemName, isTool, isEquipment, removeItem, giveItem, hasRanged } from "./inventory.js";
 import { rand, chance, pick, pickWeighted } from "./util.js";
 import { choose, BACK, renderParty, waitOrSkip } from "./ui.js";
+import { setMonsterArt } from "./monsterart.js";
 
 const layer = document.getElementById("battle-layer");
 let ui = {};
@@ -125,10 +126,10 @@ function refresh(activeIdx = -1) {
     const fig = document.createElement("figure");
     fig.dataset.gid = groups.indexOf(g);
     const sleeping = living.filter(m => m.status.sleep).length;
-    fig.innerHTML = `<img src="${g.def.img}" alt="">
+    fig.innerHTML = `<img alt="">
       <figcaption>${g.def.name} ×${living.length}${sleeping ? `<small>（${sleeping}匹ねむり）</small>` : ""}</figcaption>`;
     const img = fig.querySelector("img");
-    if (g.def.tint) img.style.filter = g.def.tint;                    // 色違い
+    setMonsterArt(img, g.def);                                       // img/monster/{id}.webp が あれば それ
     if (g.def.size) img.style.setProperty("--size", g.def.size);   // ボスなどを大きく
     ui.enemies.append(fig);
   }

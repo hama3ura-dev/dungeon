@@ -39,7 +39,7 @@ export const monsters = [
 
 // 元は6階のモンスター。5階（最上階）に合わせて少し弱くした（この階では一番強い）
 monsters.push({
-  id: "reddragon", name: "レッドドラゴン", img: "img/monster/dragon.svg", size: 1.3,
+  id: "reddragon", name: "レッドドラゴン", img: "img/monster/dragon.svg", size: 1.2,
   level: 14, hp: [110, 130], def: 6, agi: 12, atk: [10, 18], sleepResist: 60,
   spell: { name: "ほのおのいき", chance: 30, target: "all", dmg: [12, 20] },
   exp: 700, gold: [150, 300],

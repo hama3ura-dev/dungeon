@@ -10,7 +10,7 @@ export const monsters = [
   },
   {
     id: "troll", name: "トロル", img: "img/monster/goblin.svg",
-    tint: "hue-rotate(60deg) saturate(.6) brightness(.9)", size: 1.15,
+    tint: "hue-rotate(60deg) saturate(.6) brightness(.9)", size: 1.1,
     level: 8, hp: [45, 55], def: 3, agi: 7, atk: [7, 13],
     exp: 200, gold: [25, 50],
   },
@@ -22,7 +22,7 @@ export const monsters = [
   },
   {
     id: "queenspider", name: "じょおうグモ", img: "img/monster/spider.svg",
-    tint: "hue-rotate(200deg) saturate(1.5)", size: 1.15,
+    tint: "hue-rotate(200deg) saturate(1.5)", size: 1.1,
     level: 9, hp: [40, 50], def: 4, agi: 13, atk: [6, 11], poison: 50,
     exp: 250, gold: [35, 70],
   },
@@ -38,7 +38,7 @@ export const monsters = [
 // 元は6階のモンスター。4階に合わせて弱くした（この階では一番強い）
 monsters.push({
   id: "bonedragon", name: "ボーンドラゴン", img: "img/monster/dragon.svg",
-  tint: "grayscale(1) brightness(1.4)", size: 1.15,
+  tint: "grayscale(1) brightness(1.4)", size: 1.1,
   level: 11, hp: [60, 72], def: 5, agi: 9, atk: [8, 14], sleepResist: 100,
   spell: { name: "しのいき", chance: 30, target: "all", dmg: [8, 14] },
   exp: 360, gold: [50, 100],

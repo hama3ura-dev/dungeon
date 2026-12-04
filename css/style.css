@@ -119,21 +119,37 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
   animation: battle-in .35s ease-out;
 }
 @keyframes battle-in { from { background-color: rgba(255, 255, 255, .5); } to { background-color: transparent; } }
-/* モンスターの絵は、残っている高さ（コンテナの高さ）に合わせて大きさを決める */
+/* モンスターの絵の 大きさ（正方形の 絵の 1辺。WebP は 512×512 で 作って ここまで 縮める）
+     --mon-px   2グループの ときの ふつうの モンスター（200px）
+     --mon-px1  1グループだけの とき（240px）
+     size       ボスなど（js/monsters/boss.js の size）は --mon-px の size 倍。size 1.25 なら 250px
+                1グループだけでも --mon-px1 より 小さくは しない
+   2グループの 絵の 幅の 合計が 戦闘画面の 幅を こえた ぶんだけ、まん中で 重なる
+     スマホ 375px 幅（モンスター欄 359px）：ふつう 200＋200 → 約45px、ボス 250＋200 → 約95px 重なる
+   画面が 小さいときは、名前の 行（figcaption）を 残した 高さ（100cqh - 3.4em）と
+   幅の 80%（80cqw）まで 縮む。
+   大きさの 確認は tools/monster/view.html（画面サイズごとに 並べて 見られる） */
 .b-enemies {
+  --mon-px: 200px; --mon-px1: 240px;
   flex: 1; min-height: 0; container-type: size;
-  display: flex; justify-content: center; align-items: flex-end; gap: 12px; padding-top: 6px;
+  display: flex; justify-content: center; align-items: flex-end; gap: 4px; padding-top: 6px;
 }
-/* 影は figure に付ける（img の filter は色違いの tint に使う） */
+/* 影は figure に付ける（img の filter は色違いの tint に使う）
+   入りきらないときは figure が 縮み、絵は 外側の 端に そろえて 内側（まん中）へ はみ出す
+   → となりと 重なるのは まん中だけで、画面の 左右の 端からは はみ出さない。名前は 重ならない */
 .b-enemies figure {
-  margin: 0; min-width: 0; text-align: center;
+  margin: 0; min-width: 0; flex: 0 1 auto; text-align: center;
+  display: flex; flex-direction: column; align-items: center;
   filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .8));
 }
+.b-enemies figure:first-child:not(:only-child) { align-items: flex-start; position: relative; z-index: 1; }  /* 左（ボスは ここ）が 手前 */
+.b-enemies figure:last-child:not(:only-child) { align-items: flex-end; }
 .b-enemies img {
-  display: block; margin: 0 auto 4px; width: auto; max-width: 100%;
-  height: calc(min(150px, 100cqh - 2.6em) * var(--size, 1) / 1.35);
+  display: block; flex: none; margin: 0 0 4px; width: auto; max-width: 90cqw; object-fit: contain;
+  height: min(100cqh - 3.4em, 80cqw, var(--mon-px) * var(--size, 1));
 }
-.b-enemies figcaption { font-size: 13px; line-height: 1.3; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.b-enemies figure:only-child img { height: min(100cqh - 3.4em, 80cqw, max(var(--mon-px1), var(--mon-px) * var(--size, 1))); }
+.b-enemies figcaption { align-self: stretch; font-size: 13px; line-height: 1.3; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
 .b-enemies figcaption small { display: block; color: #9fc7ff; font-size: 12px; }
 .b-enemies figure.hit img { animation: hit .3s; }
 /* 敵を 選ぶとき（battle.js の chooseGroup）：絵を タップしても 選べる */

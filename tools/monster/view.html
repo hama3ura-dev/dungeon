@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>モンスターの絵の 確認</title>
+<!--
+  戦闘画面の モンスターの 絵の 大きさ・重なり方を 確かめる ページ。
+  ゲーム本体と 同じ css/style.css（.b-enemies）と js/monsterart.js で 表示する。
+
+  開き方（PowerShell）:
+    python -m http.server 8137 --directory "C:\web_system\MyGame\dungeon"
+    → http://localhost:8137/tools/monster/view.html
+
+  img/monster/{id}.webp を 置いて「絵を 読み直す」を 押すと、差し替えた 絵で 表示される。
+  枠の 大きさは、ゲームを その 画面サイズで 開いたときの 戦闘画面の モンスター欄を 測った 値。
+-->
+<base href="../../">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { height: auto; }
+  body { padding: 12px; font-size: 14px; }
+  h1 { font-size: 18px; margin: 0 0 8px; color: var(--torch); }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: var(--torch); }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
+  .ctl label { display: inline-flex; gap: 4px; align-items: center; }
+  select, input[type=number], button {
+    font: inherit; color: var(--bone); background: var(--stone-2);
+    border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px;
+  }
+  input[type=number] { width: 4em; }
+  button { cursor: pointer; }
+  .screens { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .screen h3 { font-size: 13px; font-weight: normal; color: var(--ash); margin: 0 0 4px; }
+  /* 戦闘画面の モンスター欄（.b-enemies）と 同じ 大きさの 枠 */
+  .box {
+    display: flex; flex-direction: column; outline: 1px dashed #5d554a;
+    background:
+      linear-gradient(rgba(0, 0, 0, .15), rgba(0, 0, 0, .55)),
+      linear-gradient(#2a2622, #15120f 60%, #0b0a09);
+  }
+  .box .b-enemies { flex: 1; }
+  .size { font-size: 12px; color: var(--ash); margin-top: 4px; min-height: 1.4em; }
+  table { border-collapse: collapse; font-size: 13px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 3px 8px; text-align: left; }
+  td img { width: 40px; height: 40px; object-fit: contain; vertical-align: middle; }
+  .ok { color: var(--leaf); }
+  .tmp { color: var(--ash); }
+  code { color: #9fc7ff; }
+</style>
+</head>
+<body>
+<h1>モンスターの絵の 確認（戦闘画面）</h1>
+
+<div class="ctl">
+  <label>グループ1 <select id="g1"></select></label>
+  <label>×<input id="n1" type="number" min="1" max="9" value="1"></label>
+  <label>グループ2 <select id="g2"></select></label>
+  <label>×<input id="n2" type="number" min="1" max="9" value="2"></label>
+  <label><input id="pick" type="checkbox"> 選ぶときの 光</label>
+  <button id="reload">絵を 読み直す</button>
+</div>
+<div class="ctl">
+  <label>2グループの ときの 大きさ <code>--mon-px</code> <input id="w" type="number" min="100" max="300" step="10" value="200">px</label>
+  <label>1グループだけの とき <code>--mon-px1</code> <input id="w1" type="number" min="100" max="320" step="10" value="240">px</label>
+  <span class="tmp">（ためし用。決めた 値は css/style.css の .b-enemies に 書く）</span>
+</div>
+
+<div class="screens" id="screens"></div>
+
+<h2>モンスターの 一覧（WebP が あるか）</h2>
+<p class="tmp">置く 場所：<code>img/monster/{id}.webp</code>（512×512 の 正方形、背景は 透明、キャラクターは 下寄せ）</p>
+<table id="list"><thead><tr><th>絵</th><th>階</th><th>名前</th><th>id（ファイル名）</th><th>大きさ</th><th>今の 絵</th></tr></thead><tbody></tbody></table>
+
+<script type="module">
+import * as f1 from "./js/monsters/monster1.js";
+import * as f2 from "./js/monsters/monster2.js";
+import * as f3 from "./js/monsters/monster3.js";
+import * as f4 from "./js/monsters/monster4.js";
+import * as f5 from "./js/monsters/monster5.js";
+import * as boss from "./js/monsters/boss.js";
+import { setMonsterArt, forgetMonsterArt, ART_DIR, ART_EXT } from "./js/monsterart.js";
+
+// ゲームを その 画面サイズで 開いて 測った、戦闘画面の モンスター欄の 大きさ
+const SCREENS = [
+  { name: "スマホ 375×812（iPhone 13 mini など）", w: 359, h: 307 },
+  { name: "スマホ 430×932（iPhone Pro Max など）", w: 414, h: 427 },
+  { name: "小さい スマホ 375×667（iPhone SE）", w: 359, h: 162 },
+];
+
+const FLOORS = [["1階", f1], ["2階", f2], ["3階", f3], ["4階", f4], ["5階", f5], ["ボス", boss]];
+const ALL = FLOORS.flatMap(([floor, f]) => f.monsters.map(m => ({ ...m, floor })));
+const byId = Object.fromEntries(ALL.map(m => [m.id, m]));
+
+const $ = id => document.getElementById(id);
+const options = (none) => (none ? `<option value="">（なし）</option>` : "") +
+  FLOORS.map(([floor, f]) => `<optgroup label="${floor}">${f.monsters.map(m => `<option value="${m.id}">${m.name}</option>`).join("")}</optgroup>`).join("");
+$("g1").innerHTML = options(false);
+$("g2").innerHTML = options(true);
+$("g1").value = "giantnyanpuppu";
+$("g2").value = "slime";
+
+function figure(def, count) {
+  const fig = document.createElement("figure");
+  fig.innerHTML = `<img alt=""><figcaption>${def.name} ×${count}</figcaption>`;
+  const img = fig.querySelector("img");
+  img.addEventListener("load", measure);   // 絵が 出てから 測る（WebP が なければ SVG に 切りかわって から）
+  setMonsterArt(img, def);
+  if (def.size) img.style.setProperty("--size", def.size);
+  if ($("pick").checked) fig.classList.add("pickable");
+  return fig;
+}
+
+function render() {
+  const groups = [[$("g1").value, $("n1").value], [$("g2").value, $("n2").value]].filter(([id]) => id);
+  $("screens").innerHTML = "";
+  for (const s of SCREENS) {
+    const el = document.createElement("div");
+    el.className = "screen";
+    el.innerHTML = `<h3>${s.name}　枠 ${s.w}×${s.h}</h3>
+      <div class="box" style="width:${s.w}px;height:${s.h}px"><div class="b-enemies"></div></div>
+      <div class="size"></div>`;
+    const area = el.querySelector(".b-enemies");
+    area.style.setProperty("--mon-px", `${$("w").value}px`);
+    area.style.setProperty("--mon-px1", `${$("w1").value}px`);
+    for (const [id, n] of groups) area.append(figure(byId[id], n));
+    $("screens").append(el);
+  }
+  measure();
+}
+
+// 絵の 大きさ（px）と、となりとの 重なりを 書く
+function measure() {
+  for (const el of document.querySelectorAll(".screen")) {
+    const imgs = [...el.querySelectorAll(".b-enemies img")].map(i => i.getBoundingClientRect());
+    const sizes = imgs.map(r => `${Math.round(r.width)}×${Math.round(r.height)}`).join(" ／ ");
+    const overlap = imgs.length === 2 ? Math.round(imgs[0].right - imgs[1].left) : null;
+    el.querySelector(".size").textContent = `絵：${sizes}` +
+      (overlap === null ? "" : overlap > 0 ? `　重なり ${overlap}px` : `　すき間 ${-overlap}px`);
+  }
+}
+
+function renderList() {
+  const tbody = $("list").querySelector("tbody");
+  tbody.innerHTML = "";
+  for (const m of ALL) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><img alt=""></td><td>${m.floor}</td><td>${m.name}</td>
+      <td><code>${m.id}${ART_EXT}</code></td><td>${m.size ? `×${m.size}` : ""}</td><td class="st"></td>`;
+    const img = tr.querySelector("img");
+    setMonsterArt(img, m);
+    const st = tr.querySelector(".st");
+    const show = () => {
+      const webp = img.getAttribute("src").endsWith(ART_EXT);
+      st.innerHTML = webp ? `<span class="ok">WebP</span>` : `<span class="tmp">仮の絵 ${m.img.replace(ART_DIR, "")}${m.tint ? "（色違い）" : ""}</span>`;
+    };
+    img.addEventListener("load", show);
+    tbody.append(tr);
+  }
+}
+
+for (const id of ["g1", "g2", "n1", "n2", "pick", "w", "w1"]) $(id).addEventListener("input", render);
+$("reload").addEventListener("click", () => { forgetMonsterArt(); render(); renderList(); });
+window.addEventListener("resize", measure);
+render();
+renderList();
+</script>
+</body>
+</html>

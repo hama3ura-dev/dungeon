@@ -37,7 +37,7 @@ export const monsters = [
 // 元は6階のモンスター。3階に合わせて弱くした（この階では一番強い）
 monsters.push({
   id: "crystalgolem", name: "クリスタルゴーレム", img: "img/monster/golem.svg",
-  tint: "hue-rotate(150deg) saturate(2) brightness(1.3)", size: 1.15,
+  tint: "hue-rotate(150deg) saturate(2) brightness(1.3)", size: 1.1,
   level: 8, hp: [50, 60], def: 4, agi: 5, atk: [6, 11], sleepResist: 100,
   exp: 190, gold: [25, 55],
 });
