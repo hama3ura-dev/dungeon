@@ -1,0 +1,12 @@
+# 改行コードは CRLF に統一する（リポジトリの中も CRLF のまま）
+#   Git に 改行コードを 変換させない（-text）。ファイルに 書いてある 改行コードの まま 入る。
+#   新しく 作った ファイルや、LF で 書く ツールで 直した ファイルは、コミットの 前に CRLF に そろえる。
+#   確かめ方：git ls-files --eol（w/crlf なら CRLF）
+* -text
+
+# 画像は バイナリ（差分を 出さない）
+*.png  binary
+*.webp binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary

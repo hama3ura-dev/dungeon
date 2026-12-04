@@ -146,3 +146,6 @@
 - 起動（PowerShell）：`python -m http.server 8137 --directory "このフォルダのパス"` → http://localhost:8137/
 - 変更後は Ctrl + F5 で再読み込み（古いJS・CSSが残ることがある）
 - セーブデータの名前（localStorage）：`mygame-dungeon-save-v2`
+- **改行コードは CRLF に 統一**（2026-12-04。リポジトリの 中も CRLF。`.gitattributes` の `* -text` で Git は 変換しない）
+  - 新しく 作った ファイルや、LF で 書く ツール（Claude Code など）で 直した ファイルは、コミットの 前に CRLF に そろえる
+  - 確かめ方：`git ls-files --eol` で テキストの ファイルが すべて `i/crlf w/crlf` に なっていること
