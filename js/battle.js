@@ -109,7 +109,10 @@ function makeMonster(def) {
     weapon: { min: def.atk[0], max: def.atk[1] },
     attacks: def.attacks ?? 1, hitBonus: def.hitBonus ?? 0,
     poison: def.poison ?? 0, sleepResist: def.sleepResist ?? 0, poisonResist: def.poisonResist ?? 0,
+    silenceResist: def.silenceResist ?? 0,
     spell: def.spell ?? null,
+    spells: def.spells ?? null, castChance: def.castChance ?? 50,   // 呪文（いくつも 持てる。MPを 使う）
+    mp: def.mp ?? 0, maxMp: def.mp ?? 0,
     exp: def.exp, gold: rand(def.gold[0], def.gold[1]),
     status: {},
   };
@@ -140,7 +143,8 @@ function refresh(activeIdx = -1) {
     fig.dataset.gid = groups.indexOf(g);
     const sleeping = living.filter(m => m.status.sleep).length;
     const poisoned = living.filter(m => m.status.poison).length;
-    const marks = [sleeping ? `${sleeping}匹ねむり` : "", poisoned ? `${poisoned}匹どく` : ""].filter(Boolean).join("・");
+    const silenced = living.filter(m => m.status.silence).length;
+    const marks = [sleeping ? `${sleeping}匹ねむり` : "", poisoned ? `${poisoned}匹どく` : "", silenced ? `${silenced}匹ちんもく` : ""].filter(Boolean).join("・");
     fig.innerHTML = `<img alt="">
       <figcaption>${g.def.name} ×${living.length}${marks ? `<small>（${marks}）</small>` : ""}</figcaption>`;
     const img = fig.querySelector("img");
@@ -295,6 +299,11 @@ async function run(a) {
 
   if (a.type === "fight") {
     if (c.isEnemy) {
+      // 呪文 → 特技 → 打撃 の 順に ためす
+      if (c.spells && !c.status.silence && chance(c.castChance)) {   // ちんもく中は 呪文を 唱えない
+        const s = chooseEnemyCast(c);
+        if (s) { await enemyCast(c, s); return; }
+      }
       if (c.spell && chance(c.spell.chance)) { await enemySpell(c); return; }
       const targets = frontRow(state.party);       // 敵の打撃は前列にしか届かない
       if (targets.length) await attack(c, pick(targets));
@@ -371,7 +380,11 @@ async function enemySpell(c) {
   const s = c.spell;
   await log(`${c.name}は ${s.name}を はなった！`, 500);
   const living = state.party.filter(alive);
-  const targets = s.target === "all" ? living : [pick(living)];
+  await hitParty(s, s.target === "all" ? living : [pick(living)]);
+}
+
+/** 特技・呪文の 効き目を 味方に（ダメージ・眠り・毒） */
+async function hitParty(s, targets) {
   for (const t of targets) {
     if (!alive(t)) continue;
     if (s.dmg) {
@@ -385,6 +398,43 @@ async function enemySpell(c) {
       refresh();
       await log(s.status === "sleep" ? `${t.name}は ねむってしまった！` : `${t.name}は どくに おかされた！`);
     }
+  }
+}
+
+/* ---------- モンスターの 呪文（spells） ----------
+   モンスターの データに spells: [{ name, mp, target, dmg | status | heal | buffDef, weight }] と mp・castChance を 書く。
+   castChance% の ターンに、MPが 足りて 役に 立つ 呪文から 1つ 選んで 唱える（どれも ダメなら 特技か 打撃）
+     target："one" 味方1人 / "all" 味方全員 / "ally" 一番 弱った 仲間の モンスター / "allyAll" モンスター全員 / "self" 自分
+   ダメージは 防御力を 無視（「ぼうぎょ」中は 半分）。眠りは 味方の レベル×3% で たえる */
+const enemyAllies = () => allEnemies().filter(alive);
+function castUseful(c, s) {
+  const party = state.party.filter(alive);
+  if (s.heal) {
+    const pool = s.target === "self" ? [c] : enemyAllies();
+    return pool.some(m => m.hp < m.maxHp * 0.6);                 // 弱った 仲間が いるときだけ 回復
+  }
+  if (s.buffDef) return enemyAllies().some(m => !m.defBonus);     // 重ねがけ しない
+  if (s.status && !s.dmg) return party.some(t => !t.status[s.status]);
+  return party.length > 0;
+}
+function chooseEnemyCast(c) {
+  const ok = c.spells.filter(s => (s.mp ?? 0) <= c.mp && castUseful(c, s));
+  return ok.length ? pickWeighted(ok) : null;
+}
+async function enemyCast(c, s) {
+  c.mp -= s.mp ?? 0;
+  await log(`${c.name}は ${s.name}を となえた！`, 500);
+  if (s.target === "one" || s.target === "all") {
+    const living = state.party.filter(alive);
+    return hitParty(s, s.target === "all" ? living : [pick(living)]);
+  }
+  const allies = enemyAllies();
+  const targets = s.target === "self" ? [c]
+    : s.target === "ally" ? [allies.reduce((a, m) => (m.hp / m.maxHp < a.hp / a.maxHp ? m : a))]
+    : allies;
+  for (const t of targets) {
+    if (s.heal) await battleCtx.heal(t, rand(s.heal[0], s.heal[1]));
+    if (s.buffDef) await battleCtx.buffDef(t, s.buffDef);
   }
 }
 
@@ -442,7 +492,7 @@ const battleCtx = {
     if (chance(pct)) {
       t.status[status] = true;
       refresh();
-      await log(status === "sleep" ? `${t.name}は ねむってしまった！` : `${t.name}は どくに おかされた！`);
+      await log(STATUS_MSG[status] ? STATUS_MSG[status](t) : `${t.name}は どくに おかされた！`);
     } else {
       await log(`${t.name}には きかなかった。`);
     }
@@ -465,6 +515,12 @@ const battleCtx = {
     t.strRate = rate;
     await log(`${t.name}の ちからが ${t.str} から ${battleStr(t)} に あがった！`, 380);
   },
+};
+
+const STATUS_MSG = {
+  sleep: t => `${t.name}は ねむってしまった！`,
+  poison: t => `${t.name}は どくに おかされた！`,
+  silence: t => `${t.name}は じゅもんを ふうじられた！`,
 };
 
 /* ================= ターンの終わり ================= */

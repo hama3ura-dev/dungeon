@@ -26,11 +26,18 @@
 //   poison   （任意）攻撃が当たったとき毒にする確率（%）
 //   sleepResist （任意）眠りへの耐性（100 なら眠らない）
 //   poisonResist（任意）毒への 耐性（100 なら 毒に ならない。ゴーレム・アンデッドなど）
+//   silenceResist（任意）ちんもく（呪文を 封じる）への 耐性（100 なら 封じられない）
 //   weak     （任意）弱点の 属性 ["fire", "holy"] など。その 属性の 呪文・武器で ダメージ 1.5倍
 //   resist   （任意）効きにくい 属性。ダメージ 0.5倍（属性は "fire" 火 / "ice" 氷 / "thunder" 雷 / "holy" 聖）
 //   spell    （任意）特技。chance% の確率で、攻撃の代わりに使う
 //            { name, chance, target: "one" | "all", dmg: [最小, 最大], status: "sleep" | "poison", statusChance }
 //            dmg は防御力を無視する（「ぼうぎょ」中なら半分）
+//   spells   （任意）呪文。いくつも 持てて、MPを 使う。castChance% の ターンに 役に 立つ ものから 1つ 唱える
+//            [{ name, mp, target, dmg: [最小, 最大] | status: "sleep" | "poison", statusChance | heal: [最小, 最大] | buffDef: 数, weight }]
+//            target："one" 味方1人 / "all" 味方全員 / "ally" 一番 弱った モンスター / "allyAll" モンスター全員 / "self" 自分
+//            回復は 弱った（HP 6割 未満）仲間が いるときだけ、防御アップは 重ねない。MPが なくなると 唱えない
+//   mp       （任意）呪文に 使う MP
+//   castChance（任意）呪文を 唱えようと する 確率（%。省略で 50）
 //   exp      倒したときの経験値（生きている 仲間で 山分け。4人で 1つの 階 約20戦＝3レベル に なるように 合わせてある。js/rules.js の EXP_STEPS）
 //   gold     [最小, 最大] 落とすゴールド
 

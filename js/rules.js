@@ -46,6 +46,11 @@ export const RULES = {
     return clamp(70 + mod(caster.int) * 5 - tgt.level * 6 - (tgt.sleepResist ?? 0), 0, 95);
   },
 
+  /** ちんもく（僧侶 Lv6）が 敵に かかる 確率（%）。信仰心が 高いほど、敵の レベルが 低いほど かかりやすい */
+  silenceChance(caster, tgt) {
+    return clamp(70 + mod(caster.pie) * 5 - tgt.level * 3 - (tgt.silenceResist ?? 0), 0, 95);
+  },
+
   /** 戦闘開始時の不意打ち："party"=味方の先制 / "enemy"=敵の不意打ち / null */
   surprise(party, enemies) {
     const r = Math.random() * 100;

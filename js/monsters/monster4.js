@@ -35,7 +35,12 @@ export const monsters = [
     id: "necromancer", name: "ネクロマンサー", img: "img/monster/wizard.svg",
     tint: "hue-rotate(180deg)",
     level: 10, hp: [40, 48], def: 3, agi: 11, atk: [4, 8], sleepResist: 40,
-    spell: { name: "やみのほのお", chance: 40, target: "all", dmg: [6, 12] },
+    mp: 20, castChance: 55,
+    spells: [
+      { name: "やみのほのお", mp: 5, target: "all", dmg: [6, 12] },
+      { name: "どくのきり", mp: 4, target: "all", status: "poison", statusChance: 40 },
+      { name: "いやし", mp: 4, target: "ally", heal: [15, 25] },
+    ],
     weak: ["holy"],
     poisonResist: 50,
     exp: 675, gold: [50, 90],

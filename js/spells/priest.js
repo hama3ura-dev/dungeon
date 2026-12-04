@@ -1,4 +1,4 @@
-// 僧侶の呪文（回復・補助・聖の 攻撃・よみがえり）
+// 僧侶の呪文（回復・補助・聖の 攻撃・ちんもく・よみがえり）
 import { rand, mod } from "../util.js";
 import { RULES } from "../rules.js";
 
@@ -71,6 +71,16 @@ export default [
     desc: "味方1人の HPを 大きく 回復",
     async effect(ctx, caster, targets) {
       for (const t of targets) await ctx.heal(t, rand(20, 30) + Math.max(0, mod(caster.pie)));
+    },
+  },
+  {
+    id: "silence",
+    name: "ちんもく",
+    school: "priest", level: 6, mp: 4,
+    target: "enemyGroup",
+    desc: "敵1グループの 呪文を 封じる（戦闘が 終わるまで。ブレスなどの 特技は 封じられない）",
+    async effect(ctx, caster, targets) {
+      for (const t of targets) await ctx.inflict(t, "silence", RULES.silenceChance(caster, t));
     },
   },
   {
