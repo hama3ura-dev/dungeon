@@ -39,7 +39,7 @@ export async function organizeMenu(p) {
     const haveItems = party.some(c => c.items.length);
     const cmd = await choose(p.cmd, "もちものを 整理する", [
       { label: "ならべかえる", value: "sort", disabled: !haveItems,
-        note: "装備中 → 装備していない → 道具 の 順（武器・鎧・盾・兜・靴）" },
+        note: "装備中 → 装備していない → 道具 の 順（武器・鎧・盾・装飾品・兜・靴）" },
       { label: "わたす", value: "give", disabled: !haveItems || party.length < 2, note: "パーティーの 仲間に わたす" },
       { label: "倉庫に あずける", value: "put", disabled: !haveItems || state.storage.length >= STORAGE_MAX,
         note: state.storage.length >= STORAGE_MAX ? "倉庫が いっぱい" : `倉庫 ${state.storage.length}/${STORAGE_MAX}` },

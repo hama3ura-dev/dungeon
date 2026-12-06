@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戦闘の デバッグ</title>
+<!--
+  戦闘を 試す ための ページ（ゲーム本体と 同じ js/battle.js で 戦う）。
+    ・セーブを 読み込んで、今の キャラクターで 戦える
+    ・階を えらんで ランダムエンカウント（その階の 出現テーブル）や ボス戦が できる
+    ・キャラクターを えらんで レベルアップ・全回復が できる
+    ・セーブできる（ゲーム本体で「とちゅうから」を えらぶと その 状態で 遊べる）
+
+  開き方（PowerShell）:
+    python E:\Claud_Code\GitHub\dungeon\tools\serve.py
+    → http://localhost:8770/tools/battle/debug.html
+
+  注意：セーブは ブラウザの localStorage に 入る。同じ サーバー（http://localhost:8770）で 開いた ゲームとだけ 共有される。
+        セーブする 前の 状態は 自動で バックアップする（「バックアップに もどす」で もどせる）。
+-->
+<base href="../../">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { height: auto; min-height: 100%; }
+  body { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-start; padding: 10px; box-sizing: border-box; }
+  .dbg { flex: 1 1 340px; max-width: 460px; display: grid; gap: 10px; font-size: 14px; }
+  .dbg h1 { font-size: 18px; margin: 0; color: var(--torch); }
+  .dbg section { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: var(--stone); }
+  .dbg h2 { font-size: 15px; margin: 0 0 6px; color: var(--torch); }
+  .dbg .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .dbg button, .dbg select, .dbg input[type=number] {
+    font: inherit; color: var(--bone); background: var(--stone-2);
+    border: 1px solid var(--line); border-radius: 4px; padding: 5px 9px;
+  }
+  .dbg button:disabled { opacity: .45; }
+  .dbg button.warn { border-color: var(--blood); }
+  .dbg .note { color: var(--ash); font-size: 12px; margin: 4px 0 0; }
+  .dbg table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dbg td, .dbg th { border-bottom: 1px solid var(--line); padding: 4px 3px; text-align: left; vertical-align: middle; }
+  .dbg th { color: var(--ash); font-weight: normal; }
+  .dbg td.num { text-align: right; white-space: nowrap; }
+  .dbg .log { max-height: 180px; overflow: auto; white-space: pre-wrap; font-size: 12px; color: var(--ash); margin: 0; }
+  .dbg .log b { color: var(--torch); font-weight: normal; }
+  /* 右側：ゲーム本体と 同じ 戦闘画面（#game の 中の 部品だけ 使う） */
+  #game { flex: 0 0 400px; max-width: 400px; height: 760px; margin: 0; }
+  #stage { flex: 1; }
+  .idle { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ash); text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+
+<div class="dbg">
+  <h1>戦闘の デバッグ</h1>
+
+  <section>
+    <h2>セーブ</h2>
+    <div class="row">
+      <button id="load" type="button">セーブを 読み込む</button>
+      <button id="save" type="button" class="warn">セーブする</button>
+      <button id="restore" type="button">バックアップに もどす</button>
+    </div>
+    <p class="note" id="save-note"></p>
+  </section>
+
+  <section>
+    <h2>キャラクター（✓ が パーティー。最大 4人・上から 前列）</h2>
+    <table id="roster"></table>
+    <div class="row" style="margin-top:6px">
+      <button id="heal-all" type="button">パーティー 全回復</button>
+      <label>所持金 <input id="gold" type="number" min="0" step="100" style="width:7em"> G</label>
+    </div>
+    <p class="note">Lv+1：経験値を つぎの レベルまで 足して、宿屋と 同じ ように レベルを 上げる（HP・MP・能力値・呪文）。</p>
+  </section>
+
+  <section>
+    <h2>戦闘</h2>
+    <div class="row">
+      <select id="floor"></select>
+      <button id="fight" type="button">ランダムエンカウント</button>
+      <button id="boss" type="button">この階の ボス</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label><input id="chest" type="checkbox" checked> 勝ったら 宝箱（その階の 中身）</label>
+    </div>
+    <p class="note" id="encounter-note"></p>
+  </section>
+
+  <section>
+    <h2>記録</h2>
+    <pre class="log" id="log"></pre>
+  </section>
+</div>
+
+<!-- ゲーム本体と 同じ 部品（js/battle.js・js/ui.js が 使う） -->
+<div id="game">
+  <div id="main">
+    <div id="stage">
+      <div class="idle" id="idle">左で セーブを 読み込んで、<br>階を えらんで 戦闘を はじめる</div>
+      <div id="msg" role="status"></div>
+    </div>
+    <div id="battle-layer" hidden></div>
+    <div id="menu-layer" hidden></div>
+    <div id="status-layer" hidden></div>
+  </div>
+  <div id="party"></div>
+</div>
+
+<script type="module">
+  import { state, load, save, hasSave, alive, MAX_PARTY } from "./js/state.js";
+  import { FLOORS } from "./js/maps/index.js";
+  import { MONSTERS } from "./js/monsters/index.js";
+  import { JOBS } from "./js/jobs.js";
+  import { SPELLS } from "./js/spells/index.js";
+  import { startBattle } from "./js/battle.js";
+  import { expNeeded, levelUp, STAT_NAME } from "./js/rules.js";
+  import { renderParty } from "./js/ui.js";
+  import { rand, pickWeighted } from "./js/util.js";
+  import { playBgm } from "./js/bgm.js";
+
+  const SAVE_KEY = "mygame-dungeon-save-v2";            // js/state.js と 同じ
+  const BACKUP_KEY = SAVE_KEY + "-debug-backup";       // セーブする 前の 状態
+  const $ = id => document.getElementById(id);
+  let busy = false;
+
+  /* ---------- 記録 ---------- */
+  function note(text, strong = false) {
+    const t = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    $("log").insertAdjacentHTML("afterbegin", `${t} ${strong ? `<b>${esc(text)}</b>` : esc(text)}\n`);
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  /* ---------- キャラクターの 表 ---------- */
+  function draw() {
+    const rows = state.roster.map((c, i) => {
+      const inParty = state.partyIds.includes(c.id);
+      const full = !inParty && state.partyIds.length >= MAX_PARTY;
+      return `<tr>
+        <td><input type="checkbox" data-pick="${i}" ${inParty ? "checked" : ""} ${full || busy ? "disabled" : ""}></td>
+        <td>${esc(c.name)}<br><span class="note">${JOBS[c.job].name}${inParty ? `　${state.partyIds.indexOf(c.id) + 1}番目` : ""}</span></td>
+        <td class="num">Lv${c.level}<br><span class="note">EXP ${c.exp}/${expNeeded(c)}</span></td>
+        <td class="num">HP ${c.hp}/${c.maxHp}<br>${c.maxMp ? `MP ${c.mp}/${c.maxMp}` : ""}</td>
+        <td><button type="button" data-up="${i}" ${busy ? "disabled" : ""}>Lv+1</button></td>
+      </tr>`;
+    }).join("");
+    $("roster").innerHTML = rows || `<tr><td class="note">キャラクターが いない。「セーブを 読み込む」を 押す（セーブが なければ ゲームで 仲間を 召喚して セーブする）</td></tr>`;
+    $("gold").value = state.gold;
+    renderParty();
+    for (const id of ["load", "save", "restore", "heal-all", "fight", "boss", "floor"]) $(id).disabled = busy;
+    $("save").disabled = busy || !state.roster.length;
+    $("restore").disabled = busy || !localStorage.getItem(BACKUP_KEY);
+    $("fight").disabled = $("boss").disabled = busy || !state.party.some(alive);
+    $("save-note").textContent = hasSave() ? "セーブデータ あり" : "セーブデータ なし";
+    const m = FLOORS[$("floor").value];
+    $("encounter-note").textContent = m ? `${m.name}：出現 ${m.encounters.length}パターン・ボス ${m.boss.name}` : "";
+  }
+
+  $("roster").addEventListener("change", e => {
+    const i = e.target.dataset.pick;
+    if (i == null) return;
+    const c = state.roster[i];
+    if (e.target.checked) { if (state.partyIds.length < MAX_PARTY) state.partyIds.push(c.id); }
+    else state.partyIds = state.partyIds.filter(id => id !== c.id);
+    draw();
+  });
+
+  $("roster").addEventListener("click", e => {
+    const i = e.target.dataset.up;
+    if (i == null) return;
+    const c = state.roster[i];
+    c.exp = Math.max(c.exp, expNeeded(c));             // 宿屋と 同じ：経験値が たまったら 上がる
+    const up = levelUp(c);
+    const learned = SPELLS.filter(s => s.school === JOBS[c.job].school && s.level === c.level).map(s => s.name);
+    note(`${c.name}は レベル${c.level}に あがった！ 最大HP+${up.hp}${up.mp ? `　最大MP+${up.mp}` : ""}${up.stat ? `　${STAT_NAME[up.stat]}+1` : ""}${learned.length ? `　${learned.join("・")}を おぼえた` : ""}`);
+    draw();
+  });
+
+  $("heal-all").addEventListener("click", () => {
+    for (const c of state.party) { c.hp = c.maxHp; c.mp = c.maxMp; c.status = {}; }
+    note("パーティーを 全回復した（HP・MP・状態）");
+    draw();
+  });
+  $("gold").addEventListener("change", () => { state.gold = Math.max(0, Number($("gold").value) || 0); draw(); });
+
+  /* ---------- セーブ ---------- */
+  $("load").addEventListener("click", () => {
+    if (!hasSave()) { note("セーブデータが ない。ゲームで 仲間を 召喚して 酒場で セーブしてから 読み込む"); return; }
+    load();
+    note(`セーブを 読み込んだ（${state.roster.length}人・パーティー ${state.party.length}人・${state.gold}G）`, true);
+    draw();
+  });
+  $("save").addEventListener("click", () => {
+    if (!confirm("今の 状態で セーブを 上書きする？（前の セーブは バックアップに のこす）")) return;
+    const prev = localStorage.getItem(SAVE_KEY);
+    if (prev) localStorage.setItem(BACKUP_KEY, prev);
+    note(save() ? "セーブした（ゲームで「とちゅうから」を えらぶと この 状態で 遊べる）" : "セーブできなかった", true);
+    draw();
+  });
+  $("restore").addEventListener("click", () => {
+    const b = localStorage.getItem(BACKUP_KEY);
+    if (!b || !confirm("セーブを バックアップ（デバッグで 上書きする 前の 状態）に もどす？")) return;
+    localStorage.setItem(SAVE_KEY, b);
+    load();
+    note("セーブを バックアップに もどして 読み込んだ", true);
+    draw();
+  });
+
+  /* ---------- 戦闘 ---------- */
+  $("floor").innerHTML = FLOORS.map((m, i) => `<option value="${i}">${m.name}</option>`).join("");
+  $("floor").addEventListener("change", draw);
+
+  async function fight(enemies, opts, label) {
+    busy = true; draw();
+    $("idle").hidden = true;
+    document.body.dataset.mode = "battle";
+    note(`${label}：${enemies.map(e => `${MONSTERS[e.id].name}×${e.count}`).join("、")}`);
+    playBgm(opts.song ?? "battle");                 // ゲームと 同じ 曲
+    const result = await startBattle(enemies, opts);
+    playBgm(null);
+    document.body.dataset.mode = "debug";
+    $("idle").hidden = false;
+    busy = false;
+    note(`結果：${{ win: "勝ち", fled: "にげた", lost: "ぜんめつ" }[result] ?? result}　所持金 ${state.gold}G`, true);
+    draw();
+  }
+
+  $("fight").addEventListener("click", () => {
+    const i = Number($("floor").value), map = FLOORS[i];
+    const pattern = pickWeighted(map.encounters);          // main.js の encounter と 同じ 選び方
+    const enemies = pattern.enemies.map(e => ({ id: e.id, count: rand(e.count[0], e.count[1]) })).filter(e => e.count > 0);
+    const treasure = $("chest").checked ? { rate: map.treasureRate, table: map.treasure, floor: i + 1 } : null;
+    fight(enemies, { treasure }, `${map.name} ランダムエンカウント`);
+  });
+  $("boss").addEventListener("click", () => {
+    const i = Number($("floor").value), map = FLOORS[i];
+    const last = i === FLOORS.length - 1;               // ゲームと 同じ：最上階（藍）だけ にげられない
+    fight(map.boss.enemies, { song: last ? "boss" : "battle2", noFlee: last, intro: map.boss.intro }, `${map.name} ボス（${map.boss.name}${last ? "・にげられない" : ""}）`);
+  });
+
+  document.body.dataset.mode = "debug";
+  if (hasSave()) { load(); note(`セーブを 読み込んだ（${state.roster.length}人）`); }
+  draw();
+</script>
+</body>
+</html>

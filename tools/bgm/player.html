@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BGM・効果音の 試聴</title>
+<!--
+  js/songs.js に ある 曲を ぜんぶ 選んで 聞ける ページ。
+  ゲーム本体と 同じ js/bgm.js で 鳴らすので、聞こえ方も ゲームと 同じ。
+  songs.js を 書きかえたら「曲を 読み直す」を 押す（ページを 再読み込み する）。
+
+  開き方（PowerShell）:
+    python -m http.server 8770 --directory "E:\Claud_Code\GitHub\dungeon"
+    → http://localhost:8770/tools/bgm/player.html
+
+  注意：BGM の オン・オフは ゲームと 同じ 場所（localStorage）に 覚えるので、
+  ゲームで BGM を オフに していても、ここで 再生すると オンに もどる。
+-->
+<base href="../../">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { height: auto; }
+  body { padding: 12px; font-size: 15px; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: var(--torch); }
+  p.note { margin: 0 0 12px; color: var(--ash); font-size: 13px; }
+  button {
+    font: inherit; color: var(--bone); background: var(--stone-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer;
+  }
+  .ctlbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 -12px 12px; padding: 8px 12px;
+    position: sticky; top: 0; z-index: 1; background: var(--ink); border-bottom: 1px solid var(--line);
+  }
+  #stop { font-size: 17px; padding: 8px 18px; border-color: var(--torch); color: var(--torch); }
+  .now { flex: 1 1 100%; min-height: 1.4em; color: var(--torch); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  li button {
+    width: 100%; text-align: left; display: grid; grid-template-columns: 1.6em 1fr auto; gap: 8px; align-items: center;
+  }
+  li button.on { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch) inset; }
+  .mark { color: var(--torch); }
+  .name small { display: block; color: var(--ash); font-size: 12px; }
+  .meta { color: var(--ash); font-size: 12px; text-align: right; white-space: nowrap; }
+  h2 { font-size: 16px; margin: 22px 0 4px; color: var(--torch); }
+  .se { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; padding-bottom: 24px; }
+  .se button { text-align: left; }
+  .se button small { display: block; color: var(--ash); font-size: 12px; }
+  .se button.hit { border-color: var(--torch); }
+</style>
+</head>
+<body>
+<h1>BGM・効果音の 試聴</h1>
+<p class="note">曲を 押すと 鳴ります（もう一度 押すと 止まる）。曲は js/songs.js、鳴らす しくみは js/bgm.js。</p>
+
+<div class="ctlbar">
+  <button id="stop" type="button">■ 止める</button>
+  <button id="reload" type="button">↻ 曲を 読み直す</button>
+  <div class="now" id="now">（止まっています）</div>
+</div>
+
+<ul id="list"></ul>
+
+<h2>効果音</h2>
+<p class="note">押すたびに 鳴ります。BGM を 鳴らしたまま 押すと 重ねて 聞けます（キーボードの 数字でも 鳴る）。設計図は js/sounds.js。</p>
+<div class="se" id="se"></div>
+
+<script type="module">
+  import { SONGS } from "./js/songs.js";
+  import { SOUNDS } from "./js/sounds.js";
+  import { playBgm, playSe, setBgm, bgmEnabled } from "./js/bgm.js";
+
+  // 曲の 説明（songs.js に 曲を 足したら ここにも 書くと わかりやすい。書かなくても 一覧には 出る）
+  const LABEL = {
+    title:   ["タイトル", "物悲しく 勇ましい オーケストラ風。全体を くり返す（ホ短調）"],
+    tavern:  ["酒場", "アーケード風、主旋律が 前に 出る にぎやかな 曲（ニ長調）"],
+    ending:  ["エンディング", "ファンファーレ → テーマ。全体を くり返す（変ロ長調）"],
+    town:    ["街", "厳かで 少し 物悲しい"],
+    floor1:  ["1階", "冒険の はじまり"],
+    floor2:  ["2階", "かげりが 深くなる"],
+    floor3:  ["3階", "重く、ゆっくり"],
+    floor4:  ["4階", "息苦しい"],
+    floor5:  ["5階", "藍の 部屋の 近く"],
+    battle:  ["戦闘（ふつうの 戦闘）", "速く、せきたてる"],
+    battle2: ["戦闘2（1〜4階の ボス）", "勇ましく、走る（ハ短調）"],
+    boss:    ["ボス戦（最上階の 藍）", "重く、激しく"],
+    requiem: ["全滅", "鎮魂の 曲"],
+  };
+
+  /** 1回り（くり返すまで）の 秒数。いちばん 長い トラックで 決まる。前奏（loopFrom）が あれば 前奏の 秒数も */
+  function loopSec(song) {
+    const tick16 = 60 / song.bpm / 4;
+    const intro = (song.loopFrom ?? 0) * 16 * tick16;
+    const total = Math.max(...song.tracks.map(t => {
+      const steps = t.notes.trim().split(/\s+/).filter(x => x !== "|").length;
+      return steps * (4 / (t.div ?? 2)) * tick16;
+    }));
+    return { intro, loop: total - intro };
+  }
+
+  const list = document.getElementById("list");
+  const now = document.getElementById("now");
+  let playing = null;
+
+  for (const [id, song] of Object.entries(SONGS)) {
+    const [title, desc] = LABEL[id] ?? [id, ""];
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.id = id;
+    const { intro, loop } = loopSec(song);
+    b.innerHTML = `<span class="mark"></span>
+      <span class="name">${title}（${id}）<small>${desc}</small></span>
+      <span class="meta">BPM ${song.bpm}<br>${intro ? `前奏 ${intro.toFixed(1)}秒 ＋ ` : ""}1回り ${loop.toFixed(1)}秒</span>`;
+    b.addEventListener("click", () => play(playing === id ? null : id));
+    li.append(b);
+    list.append(li);
+  }
+
+  function play(id) {
+    if (id && !bgmEnabled()) setBgm(true);
+    playing = id;
+    playBgm(id);
+    for (const b of list.querySelectorAll("button")) {
+      const on = b.dataset.id === id;
+      b.classList.toggle("on", on);
+      b.querySelector(".mark").textContent = on ? "♪" : "";
+    }
+    now.textContent = id ? `♪ 再生中：${(LABEL[id] ?? [id])[0]}（${id}）` : "（止まっています）";
+  }
+
+  document.getElementById("stop").addEventListener("click", () => play(null));
+  addEventListener("keydown", e => { if (e.key === "Escape" || e.key === " ") { e.preventDefault(); play(null); } });   // Esc・スペースで 止める
+
+  /* ---------- 効果音 ---------- */
+  const SE_LABEL = {
+    attack:  ["攻撃", "剣を 振って 当てる"],
+    damage:  ["ダメージ", "味方が 攻撃を 受ける"],
+    spell:   ["呪文", "ぴろぴろと ふるえて 上がる"],
+    heal:    ["回復", "HP が 回復する"],
+    victory: ["戦闘勝利", "勝ったときの 短い ファンファーレ"],
+    flee:    ["逃げた", "ザッ ザッ ザッ と 走り去る 足音"],
+    door:    ["扉", "け破る バ・タン！"],
+    stairs:  ["階段・塔に 入る", "石の 段を ザッ ザッ と 踏む 低い 足音"],
+  };
+  const seBox = document.getElementById("se");
+  const seIds = Object.keys(SOUNDS);
+  function se(id, b) {
+    if (!bgmEnabled()) setBgm(true);
+    playSe(id);
+    b.classList.add("hit");
+    setTimeout(() => b.classList.remove("hit"), 200);
+  }
+  seIds.forEach((id, i) => {
+    const [title, desc] = SE_LABEL[id] ?? [id, ""];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `${i + 1}. ${title}<small>${id}・${desc}</small>`;
+    b.addEventListener("click", () => se(id, b));
+    seBox.append(b);
+  });
+  addEventListener("keydown", e => {
+    const i = Number(e.key) - 1;
+    if (seIds[i]) se(seIds[i], seBox.children[i]);
+  });
+  addEventListener("pagehide", () => play(null));       // ページを 閉じたら 止める
+  document.getElementById("reload").addEventListener("click", () => location.reload());
+</script>
+</body>
+</html>

@@ -92,26 +92,37 @@ export async function giveMenu(p, from, members, redraw) {
   }
 }
 
-/** 道具を使う（キャンプ用） */
-export async function toolMenu(p, c, targets, redraw) {
+/**
+ * 道具を使う（キャンプ・ステータス画面用）。
+ * opts.inDungeon：塔の 中の キャンプなら true（きかんのまきもの など campOnly の 道具が 使える）。
+ * きかんのまきもので 入り口へ もどるときは "entrance" を 返す
+ */
+export async function toolMenu(p, c, targets, redraw, opts = {}) {
   const tools = c.items.filter(isTool);
   const it = await choose(p.cmd, `${c.name}の どうぐ`, [
-    ...tools.map(it => ({ label: itemName(it), value: it, note: ITEMS[it.id].desc })),
+    ...tools.map(it => {
+      const off = ITEMS[it.id].campOnly && !opts.inDungeon;
+      return { label: itemName(it), value: it, disabled: off, note: off ? "塔の 中の キャンプで 使う" : ITEMS[it.id].desc };
+    }),
     { label: "もどる", value: BACK },
   ]);
   if (it === BACK) return;
-  const t = await choose(p.cmd, "だれに つかう？", [
-    ...targets.filter(alive).map(t => ({
-      label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
-    { label: "もどる", value: BACK },
-  ]);
-  if (t === BACK) return;
+  let t = null;
+  if (!ITEMS[it.id].noTarget) {
+    t = await choose(p.cmd, "だれに つかう？", [
+      ...targets.filter(alive).map(t => ({
+        label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (t === BACK) return;
+  }
   const name = itemName(it);
   removeItem(c, it);
   const lines = [];
   await ITEMS[it.id].use(campCtx(lines), c, t);
   p.log.textContent = `${c.name}は ${name}を つかった。 ${lines.join(" ")}`;
   redraw();
+  if (lines.warp) return "entrance";
 }
 
 /**
@@ -178,5 +189,7 @@ export function campCtx(lines) {
     },
     // 街へ もどる（かえりみち）。キャンプを 閉じて main.js が 街へ 行く
     async returnTown() { lines.town = true; },
+    // 塔の 1階の 入り口へ もどる（きかんのまきもの）。キャンプを 閉じて main.js が 1階へ 行く
+    async warpEntrance() { lines.warp = true; lines.push("まばゆい 光に つつまれた……"); },
   };
 }

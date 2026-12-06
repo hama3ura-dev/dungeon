@@ -32,8 +32,12 @@ export function detailTable(chars, { mark, tap } = {}) {
     </div>`).join("")}</div>`;
 }
 
-/** キャンプを開く（かえりみちの じゅもんで 街へ もどるときは "town" を 返す）（閉じるまで待つ）。酒場からも「パーティー」の画面として開く */
-export async function openCamp(title = "キャンプ") {
+/**
+ * キャンプを開く（閉じるまで待つ）。酒場からも「パーティー」の画面として開く。
+ * かえりみちの じゅもんで 街へ もどるときは "town"、きかんのまきもの・きかんの じゅもんで 1階の 入り口へ もどるときは "entrance" を 返す
+ * opts.inDungeon：塔の 中の キャンプなら true（きかんのまきものが 使える）
+ */
+export async function openCamp(title = "キャンプ", opts = {}) {
   const p = openPanel(layer, title);
   const draw = () => {
     // 仲間の 情報は 画面下の カード（タップで ステータス画面）に あるので、ここは 所持金だけ
@@ -76,7 +80,10 @@ export async function openCamp(title = "キャンプ") {
       if (c !== BACK) await openStatus(c, state.party);
     }
 
-    if (cmd === "spell" && (await campSpell(p, casters)) === "town") { p.close(); return "town"; }   // かえりみち
+    if (cmd === "spell") {
+      const r = await campSpell(p, casters);
+      if (r === "town" || r === "entrance") { p.close(); return r; }   // かえりみち・きかん
+    }
 
     if (cmd === "appraise") await appraiseMenu(p, thieves, unknowns);
 
@@ -100,7 +107,10 @@ export async function openCamp(title = "キャンプ") {
       ]);
       if (c === BACK) continue;
       const redraw = () => { p.body.innerHTML = charHeaderHtml(c) + itemsHtml(c); fixAvatars(p.body); renderParty(); };
-      if (cmd === "item") { redraw(); await toolMenu(p, c, state.party, redraw); }
+      if (cmd === "item") {
+        redraw();
+        if ((await toolMenu(p, c, state.party, redraw, { inDungeon: opts.inDungeon })) === "entrance") { p.close(); return "entrance"; }
+      }
       else await equipMenu(p, c, redraw);
     }
   }
@@ -149,6 +159,7 @@ async function campSpell(p, casters) {
   p.log.textContent = `${c.name}は ${s.name}を となえた。 ${lines.join(" ")}`;
   renderParty();
   if (lines.town) return "town";
+  if (lines.warp) return "entrance";       // きかん：塔の 1階の 入り口へ
 }
 
 /** 文章と選択肢だけの小さな窓。選ばれた value を返す */

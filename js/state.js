@@ -18,8 +18,9 @@ export const MAX_PARTY = 4;
 
 /* 地図の 版。js/maps/ の layout を 作り直したら 1つ 上げる
    → 前の 版の セーブを 読んだとき、オートマップ（歩いたマス）を 消す（古い 地図の 記録が 合わないため）
-   2：全階を 20×20 に（2026-12-04） */
-const MAP_VERSION = 2;
+   2：全階を 20×20 に（2026-12-04）
+   3：全階を 16×16 に（2026-12-06） */
+const MAP_VERSION = 3;
 
 function freshState() {
   return {

@@ -7,11 +7,12 @@ import { RULES, expNeeded, battleStr, elementRate, ELEMENTS } from "./rules.js";
 import { MONSTERS } from "./monsters/index.js";
 import { spellsFor } from "./spells/index.js";
 import { ITEMS } from "./items/index.js";
-import { itemName, isTool, isEquipment, removeItem, giveItem, hasRanged } from "./inventory.js";
+import { itemName, isTool, isBattleUsable, isEquipment, removeItem, giveItem, hasRanged } from "./inventory.js";
 import { rand, chance, pick, pickWeighted } from "./util.js";
 import { choose, BACK, renderParty, waitOrSkip } from "./ui.js";
 import { setMonsterArt } from "./monsterart.js";
 import { CHEST_IMG } from "./chestart.js";
+import { playSe, playBgm } from "./bgm.js";
 
 const layer = document.getElementById("battle-layer");
 let ui = {};
@@ -54,10 +55,13 @@ export async function startBattle(encounter, opts = {}) {
   const names = groups.map(g => `${g.def.name}×${g.members.length}`).join("、");
   await log(`${names} が あらわれた！`, 800);
 
-  const surprise = opts.intro ? null : RULES.surprise(state.party.filter(alive), allEnemies());
+  let surprise = opts.intro ? null : RULES.surprise(state.party.filter(alive), allEnemies());
+  const lookout = surprise === "enemy" && state.party.find(c => alive(c) && c.noAmbush);   // けいかいのおまもり
+  if (lookout) { surprise = null; await log(`${lookout.name}の おまもりが けはいを つげた！`, 700); }
   if (surprise === "party") await log("モンスターは まだ こちらに きづいていない！", 700);
   if (surprise === "enemy") await log("ふいを つかれた！", 700);
 
+  let fleeFails = 0;                     // この 戦闘で 逃げるのに 失敗した 回数（失敗する たびに 逃げやすく なる）
   for (let round = 1; ; round++) {
     /* --- 1. 味方のコマンド入力 --- */
     let plan = (round === 1 && surprise === "enemy") ? [] : await commandPhase(opts);
@@ -66,10 +70,15 @@ export async function startBattle(encounter, opts = {}) {
     /* --- 2. 逃走 --- */
     if (plan[0]?.type === "flee") {
       await log(`${plan[0].actor.name}たちは にげだした…`, 500);
-      if (chance(RULES.fleeChance(state.party.filter(alive), allEnemies().filter(alive)))) {
+      const party = state.party.filter(alive);
+      const thief = party.find(c => c.job === "thief" && !c.status.sleep);
+      if (thief) await log(`${thief.name}が にげみちを さがしている。`, 450);
+      if (chance(RULES.fleeChance(party, allEnemies().filter(alive), fleeFails))) {
+        playSe("flee");
         await log("うまく にげきった！", 700);
         return finish("fled", opts);
       }
+      fleeFails++;
       await log("しかし まわりこまれてしまった！", 600);
       plan = [];
     }
@@ -189,7 +198,7 @@ async function commandPhase(opts) {
     const isFront = frontRow(state.party).includes(c);
     const canFight = isFront || hasRanged(c);          // 飛び道具なら 後列からも 届く
     const spells = spellsFor(c).filter(s => s.mp <= c.mp);
-    const tools = c.items.filter(isTool);
+    const tools = c.items.filter(it => isBattleUsable(it) && !ITEMS[it.id].campOnly);   // 道具 ＋ 装備中の いかずちのつえ など（きかんのまきものは のぞく）
 
     const options = [
       { label: "たたかう", value: "fight", disabled: !canFight,
@@ -231,11 +240,14 @@ async function commandPhase(opts) {
 
     if (cmd === "item") {
       const item = await choose(ui.cmd, `${c.name}の どうぐ`, [
-        ...tools.map(it => ({ label: itemName(it), value: it, note: ITEMS[it.id].desc })),
+        ...tools.map(it => {
+          const bu = !isTool(it) && ITEMS[it.id].battleUse;
+          return { label: itemName(it), value: it, note: bu ? `${bu.name}：${bu.desc}` : ITEMS[it.id].desc };
+        }),
         { label: "もどる", value: BACK },
       ]);
       if (item === BACK) continue;
-      const target = await chooseAlly();
+      const target = isTool(item) ? await chooseAlly() : null;    // 装備の 力は 敵全体など（選ばない）
       if (target === BACK) continue;
       plan.push({ type: "item", actor: c, item, target });
       i++;
@@ -319,6 +331,7 @@ async function run(a) {
     if (c.mp < s.mp) { await log(`${c.name}は MPが たりない！`); return; }
     c.mp -= s.mp;
     refresh();
+    playSe("spell");
     await log(`${c.name}は ${s.name}を となえた！`);
     const targets = spellTargets(s, a.target);
     if (!targets.length) { await log("しかし あいてが いなかった。"); return; }
@@ -329,6 +342,14 @@ async function run(a) {
   if (a.type === "item") {
     if (!c.items.includes(a.item)) { await log(`${c.name}は もう それを もっていない。`); return; }
     const name = itemName(a.item);
+    const bu = !isTool(a.item) && ITEMS[a.item.id].battleUse;
+    if (bu) {                                           // 装備の 力：MPを 使わず、なくならない
+      if (!a.item.eq) { await log(`${c.name}は もう それを そうびしていない。`); return; }
+      playSe("spell");
+      await log(`${c.name}は ${name}を ふりかざした！ ${bu.name}！`);
+      await bu.use(battleCtx, c);
+      return;
+    }
     removeItem(c, a.item);
     await log(`${c.name}は ${name}を つかった！`);
     await ITEMS[a.item.id].use(battleCtx, c, a.target);
@@ -368,6 +389,7 @@ async function attack(att, tgt) {
     if (tgt.defending) dmg = Math.max(1, Math.floor(dmg / 2));
     await hurt(tgt, dmg, att.isEnemy ? null : att.weapon.element);   // 属性の ある 武器（ほのおのつるぎ など）
     if (att.poison && alive(tgt) && chance(att.poison)) {
+      if (guarded(tgt, "poison")) { await guardLog(tgt); continue; }
       tgt.status.poison = true;
       refresh();
       await log(`${tgt.name}は どくに おかされた！`);
@@ -378,6 +400,7 @@ async function attack(att, tgt) {
 /** モンスターの特技（ブレスや呪文）。防御力は無視、「ぼうぎょ」中は半分。前列・後列どちらにも届く */
 async function enemySpell(c) {
   const s = c.spell;
+  playSe("spell");
   await log(`${c.name}は ${s.name}を はなった！`, 500);
   const living = state.party.filter(alive);
   await hitParty(s, s.target === "all" ? living : [pick(living)]);
@@ -393,6 +416,7 @@ async function hitParty(s, targets) {
       await hurt(t, dmg);
     }
     if (s.status && alive(t) && chance(s.statusChance ?? 100)) {
+      if (guarded(t, s.status)) { await guardLog(t); continue; }
       if (s.status === "sleep" && chance(t.level * 3)) { await log(`${t.name}は たえた！`, 380); continue; }
       t.status[s.status] = true;
       refresh();
@@ -423,6 +447,7 @@ function chooseEnemyCast(c) {
 }
 async function enemyCast(c, s) {
   c.mp -= s.mp ?? 0;
+  playSe("spell");
   await log(`${c.name}は ${s.name}を となえた！`, 500);
   if (s.target === "one" || s.target === "all") {
     const living = state.party.filter(alive);
@@ -462,6 +487,7 @@ async function hurt(tgt, n, element = null) {
     await log(rate > 100 ? "よく きいた！" : "あまり きかない…", 300);
   }
   tgt.hp = Math.max(0, tgt.hp - n);
+  playSe(tgt.isEnemy ? "attack" : "damage");          // 敵に 当てた「ガッ」／ 味方が 受けた「ドスッ」
   flash(tgt);
   refresh();
   await log(`${tgt.name}に ${n} のダメージ！`);
@@ -480,15 +506,18 @@ async function hurt(tgt, n, element = null) {
 /* 呪文・道具から使う道具（spells/*.js と items/index.js の effect / use に渡される） */
 const battleCtx = {
   log: text => log(text),
+  enemies: () => allEnemies().filter(alive),           // 生きている 敵 全員（いかずちのつえ など）
   damage: (t, n, element) => hurt(t, Math.max(1, n), element),   // element："fire" "ice" "thunder" "holy"（なしなら 属性なし）
   async heal(t, n) {
     if (!alive(t)) { await log(`${t.name}には ききめがない…`); return; }
     const before = t.hp;
     t.hp = Math.min(t.maxHp, t.hp + n);
+    if (t.hp > before) playSe("heal");
     refresh();
     await log(`${t.name}の HPが ${t.hp - before} かいふくした。`);
   },
   async inflict(t, status, pct) {
+    if (guarded(t, status)) { await guardLog(t); return; }
     if (chance(pct)) {
       t.status[status] = true;
       refresh();
@@ -516,6 +545,10 @@ const battleCtx = {
     await log(`${t.name}の ちからが ${t.str} から ${battleStr(t)} に あがった！`, 380);
   },
 };
+
+/** 装飾品で ふせぐ 状態か（どくよけのおまもり・めざめのすず など。味方だけ） */
+const guarded = (t, status) => !t.isEnemy && (t.guard ?? []).includes(status);
+const guardLog = t => log(`${t.name}は そうしょくひんの ちからで ふせいだ！`, 450);
 
 const STATUS_MSG = {
   sleep: t => `${t.name}は ねむってしまった！`,
@@ -558,7 +591,9 @@ async function finish(result, opts) {
     const winners = state.party.filter(alive);
     const share = Math.floor(exp / winners.length);
     state.gold += gold;
-    await log(`モンスターを やっつけた！`, 500);
+    playBgm(null);                                   // 戦闘の 曲を 止めて 勝利の ファンファーレ（曲は 戦闘の あと main.js が 階の 曲に もどす）
+    playSe("victory");
+    await log(`モンスターを やっつけた！`, 900);
     await log(`それぞれ ${share} の経験値と、${gold} ゴールドを てにいれた。`, 700);
     // レベルアップは宿屋で休んだときに行う。ここでは知らせるだけ
     for (const c of winners) {
@@ -610,11 +645,13 @@ async function springTrap(trap, who, floor) {
   if (trap.id === "needle") {
     const t = alive(who) ? who : pick(living);
     await hurt(t, rand(1, 3) * floor);
-    if (alive(t)) { t.status.poison = true; refresh(); await log(`${t.name}は どくに おかされた！`); }
+    if (alive(t) && guarded(t, "poison")) await guardLog(t);
+    else if (alive(t)) { t.status.poison = true; refresh(); await log(`${t.name}は どくに おかされた！`); }
   } else if (trap.id === "bomb") {
     for (const t of living) await hurt(t, rand(2, 4) * floor);
   } else if (trap.id === "gas") {
     for (const t of living) {
+      if (guarded(t, "poison")) { await guardLog(t); continue; }
       if (chance(25)) { await log(`${t.name}は いきを とめて ふせいだ。`, 380); continue; }
       t.status.poison = true;
       refresh();
@@ -626,11 +663,11 @@ async function springTrap(trap, who, floor) {
   }
 }
 
-/** 宝箱：わなを しらべる・はずす・あける・立ち去る。武器・鎧・盾は未鑑定で手に入る */
+/** 宝箱：わなを しらべる・はずす・あける・立ち去る。武器・鎧・盾・装飾品は未鑑定で手に入る */
 async function treasure(t, winners) {
   if (!t || !chance(t.rate * 100)) return;
   const { id } = pickWeighted(t.table);
-  const known = !["weapon", "armor", "shield"].includes(ITEMS[id].type);
+  const known = !["weapon", "armor", "shield", "accessory"].includes(ITEMS[id].type);
   const floor = t.floor ?? 1;
   const trap = chance(RULES.trapChance(floor))
     ? pickWeighted(TRAPS.filter(x => x.minFloor <= floor)) : null;

@@ -4,12 +4,16 @@
 import { ITEMS } from "./items/index.js";
 
 export const MAX_ITEMS = 8;
+/** 武器屋の 買値の 倍率（武器・鎧・盾・装飾品だけ）。売るときの 値段は 変わらない（もとの 値段の 半分） */
+export const SHOP_MARKUP = 2;
 const FISTS = { name: "素手", min: 1, max: 2 };
-const EQUIP_TYPES = ["weapon", "armor", "shield"];
+const EQUIP_TYPES = ["weapon", "armor", "shield", "accessory"];
 
 export const itemDef = it => ITEMS[it.id];
 export const isEquipment = it => EQUIP_TYPES.includes(ITEMS[it.id].type);
 export const isTool = it => ITEMS[it.id].type === "tool";
+/** 戦闘の「どうぐ」で 使える 物（道具 ＋ 装備中で battleUse の ある 物。いかずちのつえ など） */
+export const isBattleUsable = it => isTool(it) || (it.eq && it.known !== false && !!ITEMS[it.id].battleUse);
 
 /** 表示用の名前（未鑑定なら「？ぶき」など） */
 export function itemName(it) {
@@ -21,8 +25,9 @@ export function itemName(it) {
 export function itemDesc(it) {
   const d = ITEMS[it.id];
   if (it.known === false) return "効果は 鑑定するまで わからない";
-  if (d.type === "weapon") return `攻撃 ${d.min}-${d.max}${d.ranged ? "　飛び道具（後列から攻撃できる）" : ""}`;
-  if (d.type === "armor" || d.type === "shield") return `防御 +${d.def}`;
+  if (d.type === "weapon") return [`攻撃 ${d.min}-${d.max}`, d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
+  if (d.type === "armor" || d.type === "shield") return [`防御 +${d.def}`, ...extraDesc(d)].filter(Boolean).join("　");
+  if (d.type === "accessory") return [d.def ? `防御 +${d.def}` : "", ...extraDesc(d)].filter(Boolean).join("　");
   return d.desc ?? "";
 }
 
@@ -34,12 +39,41 @@ export function canEquip(c, it) {
 /** 飛び道具を 装備しているか（後列からも 攻撃できる） */
 export const hasRanged = c => c.items.some(i => i.eq && ITEMS[i.id].ranged);
 
-/** 装備から攻撃力・防御力を計算し直す（rules.js は c.weapon と c.def を使う） */
+const GUARD_NAME = { poison: "毒", sleep: "眠り" };
+const ELEMENT_NAME = { fire: "火", ice: "氷", thunder: "雷", holy: "聖" };
+/** 装備の 特別な 効き目の 説明（「命中 +10%」「毒を ふせぐ」「歩くと HP回復」など） */
+function extraDesc(d) {
+  return [
+    d.element ? `${ELEMENT_NAME[d.element]}属性` : "",
+    d.hit ? `命中 +${d.hit}%` : "",
+    d.crit ? `会心 +${d.crit}%` : "",
+    d.flee ? `にげる +${d.flee}%` : "",
+    ...(d.guard ?? []).map(g => `${GUARD_NAME[g]}を ふせぐ`),
+    d.regen ? `1歩ごとに HP +${d.regen}` : "",
+    d.noAmbush ? "不意を つかれない" : "",
+    d.sight ? "3Dの 景色が 先まで 見える" : "",
+    d.battleUse ? `戦闘で 使うと ${d.battleUse.name}（${d.battleUse.desc}）` : "",
+  ];
+}
+
+/**
+ * 装備から 戦闘の 数字を 計算し直す（rules.js・battle.js・main.js が 使う）
+ *   c.weapon 武器 / c.def 防御力 / c.hitBonus 命中+ / c.critBonus 会心+ / c.fleeBonus にげる+ / c.guard ふせぐ 状態
+ *   c.regen 1歩ごとの 回復 / c.noAmbush 不意を つかれない / c.sight 景色が 先まで 見える（マス）
+ */
 export function recalc(c) {
   c.items ??= [];
+  const eq = c.items.filter(i => i.eq).map(i => ITEMS[i.id]);
   const w = c.items.find(i => i.eq && ITEMS[i.id].type === "weapon");
   c.weapon = w ? { name: itemName(w), min: ITEMS[w.id].min, max: ITEMS[w.id].max, element: ITEMS[w.id].element ?? null } : { ...FISTS };
-  c.def = c.items.filter(i => i.eq && ITEMS[i.id].def).reduce((s, i) => s + ITEMS[i.id].def, 0);
+  c.def = eq.reduce((s, d) => s + (d.def ?? 0), 0);
+  c.hitBonus = eq.reduce((s, d) => s + (d.hit ?? 0), 0);
+  c.critBonus = eq.reduce((s, d) => s + (d.crit ?? 0), 0);
+  c.fleeBonus = eq.reduce((s, d) => s + (d.flee ?? 0), 0);
+  c.guard = [...new Set(eq.flatMap(d => d.guard ?? []))];
+  c.regen = eq.reduce((s, d) => s + (d.regen ?? 0), 0);
+  c.noAmbush = eq.some(d => d.noAmbush);
+  c.sight = Math.max(0, ...eq.map(d => d.sight ?? 0));
 }
 
 /** 装備する／はずす。装備できなければ false */
@@ -71,7 +105,13 @@ export function removeItem(c, it) {
   return true;
 }
 
-/** 武器屋の買い取り価格（未鑑定品は 1G） */
+/** 武器屋で 買うときの 値段。装備品は もとの 値段の SHOP_MARKUP 倍（終盤に お金の 使いみちを 残すため）。道具は そのまま */
+export function buyPrice(id) {
+  const d = ITEMS[id];
+  return EQUIP_TYPES.includes(d.type) ? d.price * SHOP_MARKUP : d.price;
+}
+
+/** 武器屋の買い取り価格（未鑑定品は 1G）。もとの 値段の 半分 */
 export function sellPrice(it) {
   const d = ITEMS[it.id];
   if (!d.price) return 0;
@@ -82,9 +122,9 @@ export function sellPrice(it) {
 export const identifyFee = it => Math.max(10, Math.floor(ITEMS[it.id].price / 4));
 
 /* ---------- 持ち物の ならべかえ ---------- */
-// 装備中 → 装備していない の 順。その中は 武器 → 鎧 → 盾 → 兜 → 靴 → 道具 → 大事なもの
+// 装備中 → 装備していない の 順。その中は 武器 → 鎧 → 盾 → 装飾品 → 兜 → 靴 → 道具 → 換金品 → 大事なもの
 // （兜 helmet・靴 boots は まだ ない。作ったときに この 順に ならぶ）
-const SORT_TYPES = ["weapon", "armor", "shield", "helmet", "boots", "tool", "key"];
+const SORT_TYPES = ["weapon", "armor", "shield", "accessory", "helmet", "boots", "tool", "loot", "key"];
 const sortRank = it => {
   const t = SORT_TYPES.indexOf(ITEMS[it.id].type);
   return (it.eq ? 0 : 100) + (t < 0 ? 50 : t);

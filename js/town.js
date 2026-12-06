@@ -9,7 +9,7 @@ import { tavern } from "./tavern.js";
 import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
-import { bgmEnabled, setBgm } from "./bgm.js";
+import { bgmEnabled, setBgm, playBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
 import { availableReports, postText, nextReward, homeServer, shareUrl } from "./share.js";
 
@@ -25,7 +25,7 @@ export async function runTown(message = "", opts = {}) {
   let note = message;
 
   if (opts.tavern) {
-    await tavern(p, { login: opts.tavern, note: message });
+    await inTavern(p, { login: opts.tavern, note: message });
     note = "";
   }
   if (opts.castle) {
@@ -58,12 +58,22 @@ export async function runTown(message = "", opts = {}) {
 
     if (where === "bgm") setBgm(!bgmEnabled());
 
-    if (where === "tavern") await tavern(p);
+    if (where === "tavern") await inTavern(p);
     if (where === "inn")    await inn(p);
     if (where === "shop")   await shop(p);
     if (where === "temple") await temple(p);
     if (where === "castle") await castle(p);
     if (where === "dungeon") { p.close(); return; }
+  }
+}
+
+/** 酒場に いる 間だけ 酒場の 曲に する（出たら 街の 曲に もどす） */
+async function inTavern(p, opts) {
+  playBgm("tavern");
+  try {
+    await tavern(p, opts);
+  } finally {
+    playBgm("town");
   }
 }
 

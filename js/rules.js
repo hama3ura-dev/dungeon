@@ -4,6 +4,9 @@
 import { rand, mod, clamp, chance } from "./util.js";
 import { JOBS } from "./state.js";
 
+const FLEE_THIEF = 20;   // 盗賊が いると 逃げやすく なる（%）
+const FLEE_RETRY = 15;   // 逃げるのに 失敗する たびに 次が 逃げやすく なる（%）
+
 export const RULES = {
   /** 物理攻撃の命中率（%） */
   hitChance(att, tgt) {
@@ -19,9 +22,9 @@ export const RULES = {
     return Math.max(1, raw - totalDef(tgt));
   },
 
-  /** 会心の一撃の確率（%）：運が高いほど、盗賊は特に出やすい */
+  /** 会心の一撃の確率（%）：運が高いほど、盗賊は特に出やすい。装飾品の 会心+ も 足す */
   critChance(att) {
-    return clamp(2 + Math.floor(att.luk / 4) + (att.job === "thief" ? 5 : 0), 1, 30);
+    return clamp(2 + Math.floor(att.luk / 4) + (att.job === "thief" ? 5 : 0) + (att.critBonus ?? 0), 1, 40);
   },
 
   /** 1ターンの攻撃回数：戦士はレベル4ごとに1回増える */
@@ -35,10 +38,20 @@ export const RULES = {
     return c.agi + rand(0, 9);
   },
 
-  /** 逃走成功率（%）：味方と敵の平均素早さの差で決まる */
-  fleeChance(party, enemies) {
+  /**
+   * 逃走成功率（%）
+   *   もと：味方と 敵の 平均素早さの 差で 決まる（10〜90%）
+   *   ＋ 盗賊が いる（生きていて 眠っていない）：+FLEE_THIEF
+   *   ＋ この 戦闘で 失敗した 回数 × FLEE_RETRY
+   *   ＋ 装飾品の にげる+（眠っていない 仲間で 一番 大きい 値。かぜのペンダント など）
+   *   さいごに 最大 95%
+   */
+  fleeChance(party, enemies, fails = 0) {
     const avg = list => list.reduce((s, c) => s + c.agi, 0) / Math.max(1, list.length);
-    return clamp(50 + Math.round((avg(party) - avg(enemies)) * 4), 10, 90);
+    const base = clamp(50 + Math.round((avg(party) - avg(enemies)) * 4), 10, 90);
+    const thief = party.some(c => c.job === "thief" && !c.status?.sleep) ? FLEE_THIEF : 0;
+    const gear = Math.max(0, ...party.filter(c => !c.status?.sleep).map(c => c.fleeBonus ?? 0));
+    return clamp(base + thief + fails * FLEE_RETRY + gear, 10, 95);
   },
 
   /** 眠りの呪文がかかる確率（%） */

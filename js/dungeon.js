@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { say } from "./ui.js";
 import { CHEST_IMG } from "./chestart.js";
+import { playSe } from "./bgm.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3;
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];          // 北 東 南 西
@@ -289,10 +290,17 @@ export function createDungeon({ onMoved }) {
     }
 
     setTint(m.wallTint ?? 0xffffff);
-    scene.fog.far = m.fogFar ?? 4.2;
+    baseFar = m.fogFar ?? 4.2;
+    applyFog();
     document.getElementById("floor").textContent = m.name;
     setPos(pos, visitedList);
   }
+
+  /* ================= 見える 遠さ（霧） =================
+     ふだんは 約4マス先で 真っ暗に なる。ほしあかりのランタン などで sight マス だけ 先まで 見える */
+  let baseFar = 4.2, sightBonus = 0;
+  function applyFog() { scene.fog.far = baseFar + sightBonus; }
+  function setSight(n) { sightBonus = Math.max(0, n || 0); applyFog(); }
 
   /* ================= プレイヤーと移動 ================= */
   let px = 0, py = 0, dir = 0, yaw = 0;
@@ -327,8 +335,20 @@ export function createDungeon({ onMoved }) {
     onMoved?.({ map: map.id, x: px, y: py, dir, moved, visited: [...seen] });
   }
 
+  /**
+   * 前の マスへ 下がる（向きは そのまま。玄室から 逃げたとき 扉の 前に もどる）。
+   * 下がった 先の マスの できごと（戦闘・階段・宝箱）は 起こさない
+   */
+  function retreat(x, y) {
+    if (!map) return;
+    queued = null;
+    anim = { type: "move", fx: px, fy: py, tx: x, ty: y, t0: performance.now(), dur: MOVE_MS, quiet: true };
+    px = x; py = y; visit(px, py);
+    updateHud();
+  }
+
   function act(a) {
-    if (paused || !map) return;
+    if (paused || !map || bigOpen) return;             // 大きな 地図を 見ている 間は 動かない
     if (anim) { queued = a; return; }
     doAction(a);
   }
@@ -349,6 +369,7 @@ export function createDungeon({ onMoved }) {
         say(e === LOCKED ? "扉に 鍵が かかっている。この階の どこかに 鍵が あるはずだ。" : "壁にぶつかった。", e === LOCKED ? 2600 : undefined);
       } else {
         anim = { type: "move", fx: px, fy: py, tx: nx, ty: ny, t0: now, dur: MOVE_MS };
+        if (e === DOOR || e === LOCKED) playSe("door");   // 扉を け破る「バタン」
         if (e === DOOR) say("扉をくぐった。");
         if (e === LOCKED) say("鍵の あいた 扉を くぐった。");
         px = nx; py = ny; visit(px, py);
@@ -376,7 +397,7 @@ export function createDungeon({ onMoved }) {
         const done = anim;
         anim = null;
         // 動き終わってから main.js に知らせる（ここで戦闘や階段が始まると paused になる）
-        if (done.type !== "bump") notify(done.type === "move");
+        if (done.type !== "bump") notify(done.type === "move" && !done.quiet);   // quiet（retreat）は 場所だけ 知らせる
         if (queued && !paused) { const q = queued; queued = null; doAction(q); }
         else queued = null;
       }
@@ -390,20 +411,38 @@ export function createDungeon({ onMoved }) {
   const mm = document.getElementById("minimap");
   const mg = mm.getContext("2d");
 
-  function drawMinimap() {
-    const S = mm.width, cs = Math.floor((S - 8) / Math.max(W, H));
+  /**
+   * 地図を 描く（右上の 小さな 地図と、地図ボタンの 大きな 地図で 共通）。
+   * g：描く canvas の context、S：canvas の 一辺（ピクセル）、big：大きな 地図なら true（まだ 行っていない 所も うすく 見せる）
+   */
+  function drawMap(g, S, big = false) {
+    const pad = big ? Math.round(S * 0.03) : 4;
+    const cs = Math.floor((S - pad * 2) / Math.max(W, H));
     const ox = Math.floor((S - cs * W) / 2), oy = Math.floor((S - cs * H) / 2);
-    mg.clearRect(0, 0, S, S);
+    const wallW = Math.max(2, cs / 12), doorW = Math.max(3, cs / 8);
+    g.clearRect(0, 0, S, S);
+    if (big) {                                         // 階の 広さが わかるように、行っていない マスも うすい 格子で
+      g.fillStyle = "#1c1814";
+      g.fillRect(ox, oy, cs * W, cs * H);
+      g.strokeStyle = "#2a2520"; g.lineWidth = 1;
+      for (let i = 0; i <= W; i++) { g.beginPath(); g.moveTo(ox + i * cs, oy); g.lineTo(ox + i * cs, oy + cs * H); g.stroke(); }
+      for (let i = 0; i <= H; i++) { g.beginPath(); g.moveTo(ox, oy + i * cs); g.lineTo(ox + cs * W, oy + i * cs); g.stroke(); }
+    }
     for (const key of seen) {
       const [x, y] = key.split(",").map(Number);
       const X = ox + x * cs, Y = oy + y * cs;
       const ch = cellAt(x, y);
-      mg.fillStyle = ch === "S" ? "#2f4a6a" : ch === ">" ? "#2f5a38" : ch === "G" ? "#6b5520" : "#3b342b";
-      mg.fillRect(X, Y, cs, cs);
+      g.fillStyle = ch === "S" ? "#2f4a6a" : ch === ">" ? "#2f5a38" : ch === "G" ? "#6b5520" : "#3b342b";
+      g.fillRect(X, Y, cs, cs);
       if (isChest(ch)) {                               // 宝箱：金色の 四角（開けたら 灰色）
         const s = Math.max(3, Math.round(cs * 0.44));
-        mg.fillStyle = openedChests.has(ch) ? "#6b645a" : "#f2c14e";
-        mg.fillRect(X + (cs - s) / 2, Y + (cs - s) / 2, s, s);
+        g.fillStyle = openedChests.has(ch) ? "#6b645a" : "#f2c14e";
+        g.fillRect(X + (cs - s) / 2, Y + (cs - s) / 2, s, s);
+      }
+      if (big && (ch === "S" || ch === ">" || ch === "G")) {   // 階段などに 文字
+        g.fillStyle = "#e9e0cf"; g.font = `${Math.round(cs * 0.5)}px sans-serif`;
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(ch === "S" ? "下" : ch === ">" ? "上" : "藍", X + cs / 2, Y + cs / 2 + 1);
       }
       const segs = [[X, Y, X + cs, Y], [X + cs, Y, X + cs, Y + cs], [X, Y + cs, X + cs, Y + cs], [X, Y, X, Y + cs]];
       for (let d = 0; d < 4; d++) {
@@ -411,20 +450,42 @@ export function createDungeon({ onMoved }) {
         if (!e) continue;
         const [x1, y1, x2, y2] = segs[d];
         const lockedDoor = e === LOCKED && locked;      // 鍵の かかった 扉は 赤
-        mg.strokeStyle = lockedDoor ? "#ff5a4a" : e === WALL ? "#e9e0cf" : "#e7a650";
-        mg.lineWidth = e === WALL ? 2 : 3;
-        mg.beginPath(); mg.moveTo(x1, y1); mg.lineTo(x2, y2); mg.stroke();
+        g.strokeStyle = lockedDoor ? "#ff5a4a" : e === WALL ? "#e9e0cf" : "#e7a650";
+        g.lineWidth = e === WALL ? wallW : doorW;
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
       }
     }
     const cx = ox + (px + 0.5) * cs, cy = oy + (py + 0.5) * cs, r = Math.max(3, cs * 0.34);
     const a = dir * Math.PI / 2;
-    mg.fillStyle = "#ff6b4a";
-    mg.beginPath();
-    mg.moveTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r);
-    mg.lineTo(cx + Math.sin(a + 2.5) * r, cy - Math.cos(a + 2.5) * r);
-    mg.lineTo(cx + Math.sin(a - 2.5) * r, cy - Math.cos(a - 2.5) * r);
-    mg.closePath(); mg.fill();
+    g.fillStyle = "#ff6b4a";
+    g.beginPath();
+    g.moveTo(cx + Math.sin(a) * r, cy - Math.cos(a) * r);
+    g.lineTo(cx + Math.sin(a + 2.5) * r, cy - Math.cos(a + 2.5) * r);
+    g.lineTo(cx + Math.sin(a - 2.5) * r, cy - Math.cos(a - 2.5) * r);
+    g.closePath(); g.fill();
   }
+  const drawMinimap = () => drawMap(mg, mm.width);
+
+  /* ---------- 大きな 地図（地図ボタン・M キー）。画面いっぱいに 広げて 見る ---------- */
+  const big = document.getElementById("bigmap");
+  const bc = big.querySelector("canvas"), bg = bc.getContext("2d");
+  let bigOpen = false;
+  function openBigMap() {
+    if (!map) return;
+    big.hidden = false;
+    bigOpen = true;
+    queued = null;
+    big.querySelector(".bm-title").textContent = map.name;
+    // 入る 大きさ（凡例と 説明の ぶんを 引く）。くっきり 見えるよう 画面の 解像度で 描く
+    const room = Math.max(120, Math.min(big.clientWidth - 20, big.clientHeight - 110));
+    const dpr = Math.min(devicePixelRatio || 1, 3);
+    bc.style.width = bc.style.height = `${room}px`;
+    bc.width = bc.height = Math.round(room * dpr);
+    drawMap(bg, bc.width, true);
+  }
+  function closeBigMap() { big.hidden = true; bigOpen = false; }
+  big.addEventListener("click", closeBigMap);
+
   function updateHud() {
     posEl.innerHTML = `X:${px} Y:${py}　<span class="facing">${DIR_NAME[dir]}向き</span>`;
     drawMinimap();
@@ -450,11 +511,15 @@ export function createDungeon({ onMoved }) {
   return {
     loadMap,
     act,
+    retreat,            // 前の マスへ 下がる（できごとは 起こさない）
+    setSight,           // 景色が 何マス 先まで 余分に 見えるか（ほしあかりのランタン）
     cellAt: (x, y) => cellAt(x, y),
     setPaused(v) { paused = v; queued = null; },
     setRendering(on) { renderer.setAnimationLoop(on ? tick : null); },
     setGoalVisible(v) { if (goalMesh) goalMesh.visible = v; },
-    toggleMap() { mm.hidden = !mm.hidden; },
+    toggleMap() { bigOpen ? closeBigMap() : openBigMap(); },   // 大きな 地図を 開く・とじる
+    closeMap: closeBigMap,
+    mapOpen: () => bigOpen,
     setFloorState,      // 階に 入ったとき：鍵と 開けた 宝箱の 状態を 合わせる
     setLocked,          // 鍵を 手に入れたら false
     setChestOpened,     // 宝箱を 開けたら その文字

@@ -1,4 +1,4 @@
-// 僧侶の呪文（回復・補助・聖の 攻撃・ちんもく・よみがえり）
+// 僧侶の呪文（回復・補助・聖の 攻撃・ちんもく・よみがえり・きかん）
 import { rand, mod } from "../util.js";
 import { RULES } from "../rules.js";
 
@@ -133,6 +133,16 @@ export default [
       const poisoned = targets.filter(t => t.status.poison);
       if (!poisoned.length) { await ctx.log("だれも どくに かかっていない。"); return; }
       for (const t of poisoned) await ctx.cure(t, "poison");
+    },
+  },
+  {
+    id: "warp",
+    name: "きかん",
+    school: "priest", level: 11, mp: 8,
+    target: "allyAll", camp: true, battle: false,
+    desc: "塔の 1階の 入り口へ 一瞬で もどる（きかんのまきものと 同じ。キャンプで 使う）",
+    async effect(ctx) {
+      await ctx.warpEntrance();
     },
   },
   {

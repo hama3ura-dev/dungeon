@@ -4,7 +4,7 @@ import { state } from "./state.js";
 import { JOBS } from "./jobs.js";
 import { ITEMS, SHOP_STOCK } from "./items/index.js";
 import {
-  giveItem, removeItem, recalc, sellPrice, identifyFee, itemName, itemDesc,
+  giveItem, removeItem, recalc, sellPrice, buyPrice, identifyFee, itemName, itemDesc,
   canEquip, toggleEquip, isEquipment, MAX_ITEMS,
 } from "./inventory.js";
 import { choose, BACK, yesNo, fixAvatars, renderParty } from "./ui.js";
@@ -55,13 +55,13 @@ async function charShop(p, c) {
           const d = ITEMS[id];
           const it = { id };
           const usable = !isEquipment(it) || canEquip(c, it);
-          return { label: d.name, value: id, disabled: state.gold < d.price,
-                   note: `${d.price}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
+          return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
+                   note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
         }),
         { label: "もどる", value: BACK },
       ]);
       if (id === BACK) continue;
-      state.gold -= ITEMS[id].price;
+      state.gold -= buyPrice(id);
       giveItem(c, id);
       const it = c.items[c.items.length - 1];
       p.log.textContent = `店主「まいどあり！ ${ITEMS[id].name}だ」`;

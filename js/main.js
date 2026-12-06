@@ -14,7 +14,7 @@ import { showWipe } from "./wipe.js";
 import { renderParty, say, BACK, onCardTap } from "./ui.js";
 import { openStatus, statusOpen } from "./status.js";
 import { rand, pickWeighted } from "./util.js";
-import { playBgm } from "./bgm.js";
+import { playBgm, playSe } from "./bgm.js";
 import { giveItem, itemName, canEquip } from "./inventory.js";
 
 const goldEl = document.getElementById("gold");
@@ -54,6 +54,7 @@ if (back) {
   goTown(back === "login" ? "" : "Misskey での ログインを とりやめた。", { tavern: back });
 } else {
   setMode("title");
+  playBgm("title");                    // ブラウザの きまりで、画面に 1回 さわってから 鳴りはじめる
   const choice = await runTitle();     // 「はじめから」/「とちゅうから」を選ぶまで待つ
   if (choice === "new") resetState();
   const loaded = choice === "continue" && load();
@@ -83,8 +84,11 @@ function enterDungeon() {
   refresh();
 }
 
-/** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ） */
-function goFloor(map, pos) {
+/** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ）。街から 塔に 入る ときも ここ。
+    sound: false なら 階段の 足音を 鳴らさない（きかんのまきもの） */
+function goFloor(map, pos, { sound = true } = {}) {
+  if (sound) playSe("stairs");
+  updateSight();                    // 塔に 入る・階段を 上り下り する 足音（どれも 同じ 音）
   clearedRooms.clear();                // 階を 移ると（街から 入る ときも）玄室の 敵が もどる
   state.pos.map = map.id;
   playBgm(floorSong(map));
@@ -97,34 +101,42 @@ function goFloor(map, pos) {
 }
 
 /* ================= ダンジョン ================= */
+/** ほしあかりのランタン：パーティーで 一番 遠くまで 見える 装備に 合わせて 3Dの 霧を 遠ざける */
+function updateSight() {
+  dungeon.setSight(Math.max(0, ...state.party.filter(alive).map(c => c.sight ?? 0)));
+}
 function pause(m) {
   setMode(m);
   dungeon.setPaused(true);
 }
 function resume() {
   refresh();
+  updateSight();                       // 装備を 変えたかも しれない（キャンプ・戦闘の あと）
   setMode("dungeon");
   dungeon.setPaused(false);
 }
 
 function onMoved({ map: mapId, x, y, dir, moved, visited }) {
+  const from = state.pos;              // 1歩 前の マス（玄室から 逃げたら ここへ もどる）
   state.pos = { map: mapId, x, y, dir };
   state.visited[mapId] = visited;
   if (!moved || !dungeon || mode !== "dungeon") return;
 
   // 毒：1歩ごとにHPが1減る（1より下にはならない）
   for (const c of state.party) if (alive(c) && c.status.poison && c.hp > 1) c.hp--;
+  // いやしのよろい など：1歩ごとに HPが 回復する
+  for (const c of state.party) if (alive(c) && c.regen) c.hp = Math.min(c.maxHp, c.hp + c.regen);
   refresh();
 
   const map = currentMap();
   const cell = dungeon.cellAt(x, y);
   if (cell === "S") downStairs(map);
-  else if (cell === ">") upStairs(map);
-  else if (cell === "G") aiRoom(map);
+  else if (cell === ">") upStairs(map, from);
+  else if (cell === "G") aiRoom(map, from);
   else if (map.chests?.[cell]) chestEvent(map, cell);
   else if (cell === "R") {
     // 玄室：倒して いなければ かならず 戦闘（宝箱つき）。倒した あとは ふつうの 通路と 同じ
-    if (!clearedRooms.has(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`);
+    if (!clearedRooms.has(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`, from);
     else { calmSteps++; if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map); }
   }
   else {
@@ -223,11 +235,11 @@ async function downStairs(map) {
 }
 
 /* 上り階段：その階の ボスを 倒していれば 1つ上の階へ */
-async function upStairs(map) {
+async function upStairs(map, from) {
   const up = FLOORS[floorIndex(map) + 1];
   if (!up) return;
   pause("menu");
-  if (!(await floorBoss(map))) return;               // 負けた・引き返した
+  if (!(await floorBoss(map, from))) return;         // 負けた・引き返した・にげた
   const r = await ask("上り階段", `${up.name}へ 続く 上り階段だ。上る？\n（上の階ほど モンスターが 強くなる）`, [
     { label: "上る", value: true },
     { label: "とどまる", value: BACK },
@@ -238,9 +250,10 @@ async function upStairs(map) {
 
 /**
  * その階の ボス戦。倒したら state.flags.bosses[階の id] = true
- * @returns true（倒した・もう倒してある） / false（引き返した・負けた。負けたときは街へ運ばれている）
+ * 1〜4階の ボスからは にげられる（にげたら 入ってきた マス＝鍵の 扉の 前へ 1マス 下がる）。最上階の 藍からは にげられない
+ * @returns true（倒した・もう倒してある） / false（引き返した・にげた・負けた。負けたときは街へ運ばれている）
  */
-async function floorBoss(map) {
+async function floorBoss(map, from) {
   const boss = map.boss;
   state.flags.bosses ??= {};
   if (!boss || state.flags.bosses[map.id]) return true;
@@ -250,8 +263,16 @@ async function floorBoss(map) {
     { label: "引き返す", value: BACK },
   ]);
   if (go !== true) { resume(); return false; }
-  const result = await fight(boss.enemies, { intro: boss.intro, noFlee: true });
+  const last = floorIndex(map) === FLOORS.length - 1;          // 最上階（藍）だけ にげられない
+  // 曲：1〜4階の ボスは 戦闘2、最上階の 藍は ボスの 曲
+  const result = await fight(boss.enemies, { intro: boss.intro, song: last ? "boss" : "battle2", noFlee: last });
   if (result === "lost") return false;
+  if (result === "fled") {
+    if (from?.map === map.id && from.x != null) dungeon.retreat(from.x, from.y);
+    say(`${boss.name}から にげだした……`, 1800);
+    resume();
+    return false;
+  }
   state.flags.bosses[map.id] = true;
   state.flags.won ??= {};
   state.flags.won[map.id] = partyLabel();             // 王への 報告（share.js）で 使う
@@ -263,7 +284,7 @@ async function floorBoss(map) {
 /* 戦闘（全滅したら街へ） */
 async function fight(enemies, opts) {
   pause("battle");
-  playBgm(opts?.noFlee ? "boss" : "battle");          // ボス戦は にげられない
+  playBgm(opts?.song ?? "battle");                   // ふつうの 戦闘は 戦闘。ボス戦は opts.song（1〜4階 戦闘2・藍 ボス）
   const result = await startBattle(enemies, opts);   // 戦闘が終わるまでここで待つ
   refresh();
   if (result !== "lost") playBgm(floorSong(currentMap()));
@@ -273,8 +294,9 @@ async function fight(enemies, opts) {
 
 /* 戦闘に なる。room（玄室の マス "x,y"）なら 宝箱は かならず 出て、勝つと その マスを 倒した ことに する
    玄室：地図の R の マス。踏むと かならず 戦闘（敵も 宝箱の 中身も 通路と 同じ テーブル）。
-   倒した マスは clearedRooms に 入れて、階を 移るか 街に もどるまで 何も 起きない（セーブには 残さない）。にげたら 敵は 残る */
-async function encounter(map, room) {
+   倒した マスは clearedRooms に 入れて、階を 移るか 街に もどるまで 何も 起きない（セーブには 残さない）。にげたら 敵は 残る。
+   玄室から にげたら、入ってきた マス（from：扉の 前）へ 1マス 下がる */
+async function encounter(map, room, from) {
   calmSteps = 0;
   const pattern = pickWeighted(map.encounters);
   const enemies = pattern.enemies
@@ -285,16 +307,20 @@ async function encounter(map, room) {
   const result = await fight(enemies, { treasure: { rate, table: map.treasure, floor } });
   if (result === "lost") return;
   if (result === "win" && room) clearedRooms.add(`${map.id}:${room}`);
+  if (result === "fled" && room && from?.map === map.id && from.x != null) {
+    dungeon.retreat(from.x, from.y);
+    say("あわてて 来た道を もどった。", 1600);
+  }
   if (takeAlarm()) return encounter(map);              // 宝箱の「けいほう」の わな：続けて 戦闘
   resume();
 }
 
 /* 最上階の 奥：暴走した 藍を 止める */
-async function aiRoom(map) {
+async function aiRoom(map, from) {
   if (state.flags.aiStopped) { say("藍は 静かに ねむっている。", 1800); return; }
 
   pause("menu");
-  if (!(await floorBoss(map))) return;
+  if (!(await floorBoss(map, from))) return;
   state.flags.aiStopped = true;
   dungeon.setGoalVisible(false);
   await ask("藍", "藍の 暴走が とまった……\n「……あれ？ わたし、なにを していたんでしょう？」\n藍は 正気を 取りもどした！ お城へ 知らせに もどろう。", [
@@ -332,8 +358,15 @@ async function wipe() {
 /* ================= キャンプ ================= */
 async function camp() {
   if (mode !== "dungeon") return;
+  dungeon.closeMap();                  // 大きな 地図を 開いていたら とじる
   pause("menu");
-  if ((await openCamp()) === "town") return goTown("かえりみちの じゅもんで 街へ もどった。");
+  const r = await openCamp("キャンプ", { inDungeon: true });
+  if (r === "town") return goTown("かえりみちの じゅもんで 街へ もどった。");
+  if (r === "entrance") {                // きかんのまきもの・きかんの じゅもん：塔の 1階の 入り口（下り階段の マス）へ
+    playSe("spell");
+    goFloor(FLOORS[0], { at: "S" }, { sound: false });
+    say("まばゆい 光に つつまれて、塔の 入り口に もどった。", 2200);
+  }
   resume();
 }
 
@@ -358,12 +391,13 @@ const KEYMAP = {
 };
 addEventListener("keydown", e => {
   if (mode !== "dungeon") return;                  // 街・戦闘・メニューは各画面が自分でキーを処理する
+  if (e.key === "m" || e.key === "M") { dungeon.toggleMap(); return; }      // 大きな 地図を 開く・とじる
+  if (dungeon.mapOpen()) { if (e.key === "Escape") dungeon.closeMap(); return; }   // 地図を 見ている 間は 動かない
   if (e.key === "c" || e.key === "C") { e.preventDefault(); camp(); return; }
-  if (e.key === "m" || e.key === "M") { dungeon.toggleMap(); return; }
   const a = KEYMAP[e.key];
   if (!a) return;
   e.preventDefault();
   dungeon.act(a);
 });
 document.getElementById("camp-btn").addEventListener("click", camp);
-document.getElementById("map-btn").addEventListener("click", () => dungeon.toggleMap());
+document.getElementById("map-btn").addEventListener("click", () => { if (mode === "dungeon") dungeon.toggleMap(); });

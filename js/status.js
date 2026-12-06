@@ -25,7 +25,7 @@ const JOB_BG = {
   priest:  "linear-gradient(135deg, #3a5a86, #151c2c)",
   mage:    "linear-gradient(135deg, #5a3f86, #1c1430)",
 };
-const SLOTS = [["weapon", "武器"], ["armor", "鎧"], ["shield", "盾"]];
+const SLOTS = [["weapon", "武器"], ["armor", "鎧"], ["shield", "盾"], ["accessory", "装飾品"]];
 
 let current = null;   // 開いている あいだ：{ show(c) } … ほかの カードを タップしたら その人に 切りかえる
 const tried = new Set();   // この タブで バナーを 取りに いった 人（失敗しても 何度も 取りに いかない）
