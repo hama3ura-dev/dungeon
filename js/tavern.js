@@ -1,7 +1,8 @@
-// 酒場：仲間（いちらん・召喚）・ならびかえ・もちものの 整理・セーブ／ロード
+// 酒場：仲間（いちらん・召喚）・ならびかえ・もちものの 整理
+// セーブは オートセーブ（酒場を 出た とき・召喚の あと）。酒場の「セーブする」「ロードする」は なくした
 //   パーティーに 入れる・はずす・キャラクターを 消す は、ステータス画面（js/status.js）で 1人ずつ 行う
 
-import { state, save, load, hasSave, MAX_ROSTER, MAX_PARTY } from "./state.js";
+import { state, save, MAX_ROSTER, MAX_PARTY } from "./state.js";
 import { JOBS, JOB_ORDER } from "./jobs.js";
 import { STARTER } from "./items/index.js";
 import { giveItem, toggleEquip, recalc, itemName } from "./inventory.js";
@@ -11,7 +12,7 @@ import { normalizeHost, startLogin, completeLogin, currentAuth, logout, fetchFol
 import { STAT_NAME } from "./rules.js";
 import { detailTable } from "./menu.js";
 import { reorderParty } from "./party.js";
-import { choose, BACK, yesNo, avatar, fixAvatars, renderParty, place } from "./ui.js";
+import { choose, BACK, avatar, fixAvatars, renderParty, place } from "./ui.js";
 import { openStatus } from "./status.js";
 import { esc, mod } from "./util.js";
 
@@ -38,27 +39,13 @@ async function tavernMenu(p, opts) {
       { label: "なかま", value: "members", note: "いちらん・召喚（パーティーへの 出し入れは ステータス画面で）" },
       { label: "ならびかえ",     value: "order",  disabled: party.length < 2, note: "前列・後列を 入れかえる" },
       { label: "もちものを 整理する", value: "organize", disabled: !party.length, note: "ならべかえ・わたす・倉庫・未鑑定を 集める" },
-      { label: "セーブする",     value: "save" },
-      { label: "ロードする",     value: "load",   disabled: !hasSave() },
-      { label: "酒場を出る",     value: BACK },
+      { label: "酒場を出る",     value: BACK, note: "出ると オートセーブ" },
     ]);
     if (cmd === BACK) return;
 
     if (cmd === "members") await membersMenu(p);
     if (cmd === "order") await reorderParty(p, () => draw(p));
     if (cmd === "organize") await organizeMenu(p);
-
-    if (cmd === "save") {
-      p.log.textContent = save()
-        ? "マスター「冒険の記録は たしかに あずかった」（ブラウザに セーブしました）"
-        : "セーブできませんでした。ブラウザの保存領域が 使えない設定に なっています。";
-    }
-
-    if (cmd === "load") {
-      if (await yesNo(p.cmd, "セーブした ところから やりなおす？ 今の 状態は 失われる。")) {
-        p.log.textContent = load() ? "セーブデータを 読み込んだ。" : "セーブデータを 読み込めなかった。";
-      }
-    }
   }
 }
 
@@ -214,6 +201,7 @@ async function addHero(auth) {
     else msg += "パーティーが いっぱいなので、酒場で 待っている。";
   }
   renderParty();
+  save();                              // 主人公の 登録も オートセーブ
   return msg;
 }
 
@@ -328,6 +316,7 @@ async function pickFollowers(p, auth) {
         p.log.textContent = names.length
           ? `${names.join("、")}が 仲間に なった！ ${state.roster.length > state.party.length ? "（パーティーに 入りきらない人は 酒場で 待っている）" : ""}`
           : "だれも 召喚しなかった。";
+        if (names.length) save();          // 召喚の あとは オートセーブ（酒場で 待つ 人も）
         finish();
       }
     }
@@ -379,6 +368,7 @@ async function summon(p) {
   const joined = state.partyIds.length < MAX_PARTY;
   if (joined) state.partyIds.push(c.id);
   p.log.textContent = `${c.name}が 仲間に なった！${joined ? "（パーティーに 加わった）" : "（酒場で 待っている）"}`;
+  save();                              // 召喚の あとは オートセーブ
 }
 
 /** URL の入力欄を出して、入力された文字列（やめたら null）を返す */

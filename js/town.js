@@ -1,7 +1,7 @@
 // 街：酒場・武器屋・寺院・お城・塔の入り口
 // #town-layer を画面いっぱいに表示する。「塔へ」を選ぶと runTown が終わり、main.js がダンジョンを始める。
 
-import { state, alive, MAX_PARTY } from "./state.js";
+import { state, alive, MAX_PARTY, save } from "./state.js";
 import { JOBS } from "./jobs.js";
 import { expNeeded, levelUp, STAT_NAME } from "./rules.js";
 import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from "./ui.js";
@@ -15,6 +15,11 @@ import { availableReports, postText, nextReward, homeServer, shareUrl } from "./
 
 const layer = document.getElementById("town-layer");
 
+/** 街の オートセーブ（酒場・宿屋・武器屋・寺院・お城を 出た とき）。できなければ 知らせる 文を 返す */
+function autoSave() {
+  return save() ? "" : "オートセーブできなかった。ブラウザの 保存領域が 使えない 設定に なっている。";
+}
+
 /**
  * 街の画面。塔に入ると決めたら終わる
  * @param opts.tavern "login" / "cancel"：Misskey ログインから もどってきた → 酒場の 続きから始める
@@ -26,12 +31,12 @@ export async function runTown(message = "", opts = {}) {
 
   if (opts.tavern) {
     await inTavern(p, { login: opts.tavern, note: message });
-    note = "";
+    note = autoSave();
   }
   if (opts.castle) {
     renderParty();
     await castle(p, opts.castle);
-    note = "";
+    note = autoSave();
   }
 
   while (true) {
@@ -45,7 +50,7 @@ export async function runTown(message = "", opts = {}) {
 
     const ready = state.party.some(alive);
     const where = await choose(p.cmd, "どこへ 行く？", [
-      { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成・セーブ" },
+      { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成" },
       { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ" },
       { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備" },
       { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "戦闘不能の仲間を いきかえらせる" },
@@ -63,6 +68,8 @@ export async function runTown(message = "", opts = {}) {
     if (where === "shop")   await shop(p);
     if (where === "temple") await temple(p);
     if (where === "castle") await castle(p);
+    // 施設を 出たら オートセーブ（宿屋の レベルアップが 気に入らなければ、出る 前に リセットすると 入る 前から）
+    if (["tavern", "inn", "shop", "temple", "castle"].includes(where)) note = autoSave();
     if (where === "dungeon") { p.close(); return; }
   }
 }
@@ -198,7 +205,7 @@ async function castle(p, note = "") {
         <p>王「おお……塔の てっぺんの 藍が 正気に もどったか！<br>
         タイムラインにも 平和が もどった。褒美として 1000 G を 取らせよう」</p>
         <p class="muted">${leader ? esc(leader.name) + "たちの" : "そなたらの"} 名は、タイムラインで 長く 語り継がれることだろう。<br>
-        このあとも 塔での 冒険を 続けられます。酒場で セーブしておきましょう。</p>
+        このあとも 塔での 冒険を 続けられます（お城を 出ると オートセーブ）。</p>
       </div>`;
     await choose(p.cmd, "", [{ label: "王の前を 下がる", value: BACK }]);
     return;

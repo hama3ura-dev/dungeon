@@ -1,7 +1,8 @@
 // 持ち物・装備の画面部品（武器屋・キャンプ・ステータス画面で 使う）
 
 import { JOBS } from "./jobs.js";
-import { alive } from "./state.js";
+import { state, alive } from "./state.js";
+import { spellsFor } from "./spells/index.js";
 import { ITEMS } from "./items/index.js";
 import { itemName, itemDesc, canEquip, toggleEquip, isEquipment, isTool, removeItem, recalc, MAX_ITEMS } from "./inventory.js";
 import { RULES } from "./rules.js";
@@ -97,12 +98,20 @@ export async function giveMenu(p, from, members, redraw) {
  * opts.inDungeon：塔の 中の キャンプなら true（きかんのまきもの など campOnly の 道具が 使える）。
  * きかんのまきもので 入り口へ もどるときは "entrance" を 返す
  */
+/* キャンプ（と ステータス画面）で 使える 物・呪文が あるか。ない ときは メニューの「どうぐ」「じゅもん」を グレーに する
+   inDungeon：塔の 中で、かえりみち・きかん・きかんのまきもの（campOnly）を 使える ところ */
+export const usableTools = (c, inDungeon) => alive(c) ? c.items.filter(it => isTool(it) && (inDungeon || !ITEMS[it.id].campOnly)) : [];
+export const usableSpells = (c, inDungeon) => alive(c)
+  ? spellsFor(c, { camp: true }).filter(s => s.mp <= c.mp && (inDungeon || !s.campOnly)) : [];
+/** campOnly の 物・呪文が 使えない ときの 説明（街では「塔の 中で」、塔の 中で ステータス画面を キャンプの 上に 重ねた ときは「キャンプから」） */
+const offNote = opts => opts.offNote ?? "塔の 中の キャンプで 使う";
+
 export async function toolMenu(p, c, targets, redraw, opts = {}) {
   const tools = c.items.filter(isTool);
   const it = await choose(p.cmd, `${c.name}の どうぐ`, [
     ...tools.map(it => {
       const off = ITEMS[it.id].campOnly && !opts.inDungeon;
-      return { label: itemName(it), value: it, disabled: off, note: off ? "塔の 中の キャンプで 使う" : ITEMS[it.id].desc };
+      return { label: itemName(it), value: it, disabled: off, note: off ? offNote(opts) : ITEMS[it.id].desc };
     }),
     { label: "もどる", value: BACK },
   ]);
@@ -159,6 +168,56 @@ export async function appraiseMenu(p, thieves, unknowns) {
     it.fail = { ...it.fail, [key]: c.level };
     p.log.textContent = `${c.name}は じっくり しらべた。……しかし 正体は わからなかった。（武器屋なら 確実に 鑑定できる）`;
   }
+}
+
+/**
+ * キャンプの じゅもん：c が となえる 呪文を 選んで 使う（キャンプの「じゅもん」と ステータス画面の「じゅもん」）
+ * opts.inDungeon：かえりみち・きかん を 使える。opts.offNote：使えない ときの 説明
+ * @returns "town"（かえりみち）/ "entrance"（きかん）/ undefined
+ */
+export async function spellMenu(p, c, redraw, opts = {}) {
+  const s = await choose(p.cmd, `${c.name}の じゅもん（MP ${c.mp}/${c.maxMp}）`, [
+    ...spellsFor(c, { camp: true }).map(s => {
+      const off = s.campOnly && !opts.inDungeon;
+      return { label: s.name, value: s, disabled: off || s.mp > c.mp,
+               note: `MP${s.mp}　${off ? offNote(opts) : s.desc}` };
+    }),
+    { label: "もどる", value: BACK },
+  ]);
+  if (s === BACK) return;
+
+  let targets;
+  if (s.targetDead) {
+    // よみがえり：戦闘不能の 仲間を 選ぶ
+    const dead = state.party.filter(t => !alive(t));
+    if (!dead.length) { p.log.textContent = "戦闘不能の 仲間は いない。"; return; }
+    const t = await choose(p.cmd, "だれに となえる？", [
+      ...dead.map(t => ({ label: t.name, value: t, char: t, note: "たおれている" })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (t === BACK) return;
+    targets = [t];
+  } else if (s.target === "ally") {
+    // パーティーに いない 人（酒場で 待つ 人）は 自分に だけ
+    const allies = state.party.includes(c) ? state.party : [c];
+    const t = await choose(p.cmd, "だれに となえる？", [
+      ...allies.filter(alive).map(t => ({
+        label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (t === BACK) return;
+    targets = [t];
+  } else {
+    targets = (state.party.includes(c) ? state.party : [c]).filter(alive);
+  }
+
+  c.mp -= s.mp;
+  const lines = [];
+  await s.effect(campCtx(lines), c, targets);
+  p.log.textContent = `${c.name}は ${s.name}を となえた。 ${lines.join(" ")}`;
+  redraw?.();
+  if (lines.town) return "town";
+  if (lines.warp) return "entrance";       // きかん：塔の 1階の 入り口へ
 }
 
 /** キャンプで呪文や道具を使うときの道具（戦闘用 battleCtx と同じ名前の関数をそろえる） */

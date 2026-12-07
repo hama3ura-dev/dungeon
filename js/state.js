@@ -7,6 +7,8 @@
 //   state.gold      所持金（パーティー共通）
 //   state.storage   酒場の 倉庫に あずけた アイテム（{ id, known } の 配列）
 //   state.visited   オートマップで歩いたマス（階ごと）
+//   state.where     今 いる 所："town"（街）/ "dungeon"（塔の 中。場所は state.pos の 階・x・y・向き）
+//                   キャンプを とじた とき・中断した ときの オートセーブで 塔の 中に いれば、とちゅうから で 塔から 再開
 //   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア
 //                   reported: 王に 報告した こと / won: ボスを 倒した ときの 仲間）
 
@@ -19,8 +21,9 @@ export const MAX_PARTY = 4;
 /* 地図の 版。js/maps/ の layout を 作り直したら 1つ 上げる
    → 前の 版の セーブを 読んだとき、オートマップ（歩いたマス）を 消す（古い 地図の 記録が 合わないため）
    2：全階を 20×20 に（2026-12-04）
-   3：全階を 16×16 に（2026-12-06） */
-const MAP_VERSION = 3;
+   3：全階を 16×16 に（2026-12-06）
+   4：全階を 上下 反転（y は 下が 0）、壁の 部品（スイッチ・メッセージ・ワープ・岩）を 追加（2026-12-07） */
+const MAP_VERSION = 4;
 
 function freshState() {
   return {
@@ -28,7 +31,8 @@ function freshState() {
     partyIds: [],
     storage: [],          // 酒場の 倉庫に あずけた アイテム（パーティー共通。js/storage.js）
     gold: 0,              // はじめは 0G。お城で 王に 報告すると ほうびが もらえる
-    pos: { map: "b1f", x: null, y: null, dir: 0 },
+    where: "town",        // 今 いる 所（"town" / "dungeon"）。とちゅうから 再開する 場所
+    pos: { map: "b1f", x: null, y: null, dir: 0 },   // 塔の 中の 場所（階・x・y・向き 0北 1東 2南 3西。y は 下が 0）
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
     mapVersion: MAP_VERSION,  // 地図の 版（地図を 作り直したら MAP_VERSION を 上げる）
     flags: {},            // bosses { b1f: true, ... } / aiStopped / cleared / deepest（到達した一番高い階）
@@ -80,8 +84,15 @@ export function restore(data) {
   // 古いセーブ（地図が1階分だけの配列）を階ごとの形に直す
   if (Array.isArray(state.visited)) state.visited = { b1f: state.visited };
   state.visited ??= {};
-  if (data.mapVersion !== MAP_VERSION) { state.visited = {}; state.mapVersion = MAP_VERSION; }
   state.flags ??= {};
+  state.where ??= "town";               // 前の 版の セーブは 街から
+  // 地図を 作り直した ときは、地図に むすびついた 記録（歩いた マス・通った 辺・開いた 格子戸・おろした スイッチ）を 消す
+  if (data.mapVersion !== MAP_VERSION) {
+    state.visited = {};
+    for (const k of ["passed", "gates", "switches"]) delete state.flags[k];
+    state.where = "town";                 // 地図が かわったので、塔の 中の 場所も 使えない
+    state.mapVersion = MAP_VERSION;
+  }
   state.roster.forEach(recalc);
   return true;
 }

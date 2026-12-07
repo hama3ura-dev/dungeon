@@ -77,7 +77,7 @@ export default [
     id: "return",
     name: "かえりみち",
     school: "mage", level: 8, mp: 10,
-    target: "allyAll", camp: true, battle: false,
+    target: "allyAll", camp: true, battle: false, campOnly: true,
     desc: "迷宮から 街へ 一瞬で もどる（キャンプで 使う）",
     async effect(ctx, caster, targets) {
       await ctx.returnTown();

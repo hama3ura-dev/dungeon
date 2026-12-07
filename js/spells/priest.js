@@ -139,7 +139,7 @@ export default [
     id: "warp",
     name: "きかん",
     school: "priest", level: 11, mp: 8,
-    target: "allyAll", camp: true, battle: false,
+    target: "allyAll", camp: true, battle: false, campOnly: true,
     desc: "塔の 1階の 入り口へ 一瞬で もどる（きかんのまきものと 同じ。キャンプで 使う）",
     async effect(ctx) {
       await ctx.warpEntrance();
