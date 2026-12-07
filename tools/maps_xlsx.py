@@ -9,7 +9,7 @@
 
 シートの 形（1つの 階 = 1つの シート）
   ・地図は 33行 × 33列（16マス ＋ 壁）。幅の 広い 列・高い 行が マス、細い 列・低い 行が 壁
-  ・マス（広い ところ）に 文字：S > G E P Z R M W a〜z（空白は 通路）。マスを 塗りつぶす（か X）＝ 岩
+  ・マス（広い ところ）に 文字：S > @ G E P Z R M W a〜z（空白は 通路）。マスを 塗りつぶす（か X）＝ 岩
   ・壁（細い ところ）：塗りつぶし ＝ 壁、何も ない ＝ 通れる。文字：D L H # $ m と 一方通行の ^ > v <
   ・座標は 左下の マスが (0,0)。右へ x、上へ y が 増える（ゲームの 画面の X・Y と 同じ）。地図の 上が 北
   ・まわりの 青い 帯の 数字が 座標。いちばん 外の 壁は 何も 書かなくても 壁に なる
@@ -32,7 +32,7 @@ SHEET = {f: f"B{n}" for n, f in enumerate(FLOORS, 1)}
 N = 16                      # 1辺の マスの 数
 SIZE = 2 * N + 1            # 地図の 文字の 行・列の 数（壁を ふくむ）
 TOP, LEFT = 3, 2            # 地図の 左上の セル B3（3行目・2列目）。1行目 題名、2行目 と 36行目 x の 数字、A列 と AI列 y の 数字
-CELL_OK = set(" SGEPZRMWX>") | set("abcdefghijklmnopqrstuvwxyz")
+CELL_OK = set(" SGEPZRMWX>@") | set("abcdefghijklmnopqrstuvwxyz")
 EDGE_OK = set(" -|DLH#$m^>v<")
 FONT = "Meiryo UI"
 
@@ -44,7 +44,7 @@ GRID = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 # 文字の 色分け（条件付き書式。セルに 文字を 打つと 色が 付く）。(文字, マス か 壁 か, 背景, 文字色, 意味)
 LEGEND = [
     ("S", "マス", "9DC3E6", "000000", "下り階段（1階は 街へ）。上の 階から 来たときも ここに 着く"),
-    (">", "マス", "A9D08E", "000000", "上り階段（手前に その階の ボス）"),
+    (">", "マス", "A9D08E", "000000", "上り階段（@ の ない 階は 手前に その階の ボス）"),
     ("G", "マス", "FFD966", "000000", "藍の 部屋（5階だけ）"),
     ("E", "マス", "8EA9DB", "000000", "エレベーター（各階 1つ）"),
     ("P", "マス", "F4B084", "000000", "ダメージ床（強さは damageFloor）"),
@@ -62,8 +62,9 @@ LEGEND = [
     ("$", "壁", "FFD966", "7F6000", "壁の スイッチ（つながりは switches）"),
     ("m", "壁", "E7E6E6", "000000", "メッセージの 壁（文と 読める 側は messages）"),
     ("^ > v <", "壁", "FFE699", "000000", "一方通行の 扉（矢印の 向きへ だけ 通れる。^ 北・> 東・v 南・< 西）"),
+    ("@", "マス", "C00000", "FFFFFF", "ボス（踏むと その階の ボス戦。倒さなくても > は 上れる。各階 1つまで）"),
 ]
-CELL_COLORS = {"S": 0, ">": 1, "G": 2, "E": 3, "P": 4, "Z": 5, "R": 6, "M": 7, "W": 8, "X": 10}
+CELL_COLORS = {"S": 0, ">": 1, "G": 2, "E": 3, "P": 4, "Z": 5, "R": 6, "M": 7, "W": 8, "X": 10, "@": 19}
 EDGE_COLORS = {"D": 12, "L": 13, "H": 14, "#": 15, "$": 16, "m": 17, "^": 18, ">": 18, "v": 18, "<": 18}
 ROCK = 10                   # LEGEND の 岩
 
@@ -182,7 +183,8 @@ def write_attrs(ws, m):
     lines = [("アトリビュートエリア（js から 書き出した 写し。直すのは js の ほう）", True)]
     dirs = {"N": "北", "E": "東", "S": "南", "W": "西"}
     if m["boss"]:
-        lines.append((f"ボス：{m['boss']}（上り階段 > の 手前）", False))
+        where = "@ の マス" if any("@" in line for line in m["layout"]) else "上り階段 > の 手前"
+        lines.append((f"ボス：{m['boss']}（{where}）", False))
     if m["damageFloor"]:
         lines.append((f"ダメージ床 P：1歩 {m['damageFloor'].get('dmg', 1)}", False))
     for k, v in m["chests"].items():
@@ -353,6 +355,8 @@ def check_layout(L, name):
         bad.append("1階の S（塔の 入口）が 左下 (0,0) に ない")
     if flat.count("E") > 1:
         bad.append("E（エレベーター）が 2こ 以上")
+    if flat.count("@") > 1:
+        bad.append("@（ボス）が 2こ 以上（1こ まで）")
     return [f"{name}：{b}" for b in bad]
 
 

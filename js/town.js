@@ -2,9 +2,10 @@
 // #town-layer を画面いっぱいに表示する。「塔へ」を選ぶと runTown が終わり、main.js がダンジョンを始める。
 
 import { state, alive, MAX_PARTY, save } from "./state.js";
-import { JOBS } from "./jobs.js";
+import { JOBS, JOB_ORDER, jobBonus, jobMaxMp } from "./jobs.js";
 import { expNeeded, levelUp, STAT_NAME } from "./rules.js";
 import { openPanel, choose, BACK, yesNo, renderParty, avatar, fixAvatars } from "./ui.js";
+import { recalc } from "./inventory.js";
 import { tavern } from "./tavern.js";
 import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
@@ -53,7 +54,7 @@ export async function runTown(message = "", opts = {}) {
       { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成" },
       { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ" },
       { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備" },
-      { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "戦闘不能の仲間を いきかえらせる" },
+      { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "蘇生・転職" },
       { label: "お城",   value: "castle", icon: townIcon("castle"), note: "王に 会う" },
       { label: "塔へ",   value: "dungeon", icon: townIcon("tower"), disabled: !ready,
         note: ready ? "パーティーで 塔に 入る" : "生きている 仲間が パーティーに 必要" },
@@ -159,11 +160,26 @@ function levelInfoHtml(chars) {
 
 /* ================= 寺院 ================= */
 const reviveCost = c => c.level * 100;
+const jobChangeCost = c => c.level * 200;
 
 async function temple(p) {
   p.setTitle("寺院《白き灯》");
-  p.greet("神官「迷える 魂を 呼び戻しに 来たのか」");
+  while (true) {
+    p.greet("神官「迷える 魂を 呼び戻しに 来たのか。それとも 新たな 道を 歩むか」");
+    p.body.innerHTML = `<p>蘇生：戦闘不能の 仲間を いきかえらせる（レベル × 100 G）<br>
+      転職：職業を 変える（レベル × 200 G）</p><p class="gold">所持金 ${state.gold} G</p>`;
+    const what = await choose(p.cmd, "何を する？", [
+      { label: "いきかえらせる", value: "revive", note: "戦闘不能の 仲間" },
+      { label: "転職する", value: "job", note: "レベル × 200 G。装備は すべて はずれる" },
+      { label: "寺院を出る", value: BACK },
+    ]);
+    if (what === BACK) return;
+    if (what === "revive") await revive(p);
+    if (what === "job") await jobChange(p);
+  }
+}
 
+async function revive(p) {
   while (true) {
     const dead = state.roster.filter(c => !alive(c));
     p.body.innerHTML = dead.length
@@ -172,7 +188,7 @@ async function temple(p) {
 
     const c = await choose(p.cmd, dead.length ? "だれを いきかえらせる？" : "", [
       ...dead.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < reviveCost(c), note: `お布施 ${reviveCost(c)} G` })),
-      { label: "寺院を出る", value: BACK },
+      { label: "もどる", value: BACK },
     ]);
     if (c === BACK) return;
 
@@ -185,6 +201,62 @@ async function temple(p) {
     renderParty();
     p.log.textContent = `神官「……おお、${c.name}の 魂が もどってきた！」`;
   }
+}
+
+/* 転職：レベル × 200 G。レベル・経験値・HP は そのまま。
+   前の 職業の ボーナスを 引いて 新しい 職業の ボーナスを 足す（上限 18）。装備は すべて はずれる。
+   MP は 新しい 職業で 今の レベルまで 上げてきた 目安に する（js/jobs.js の jobMaxMp）。呪文は レベルが 届いて いる ものを すぐ 使える */
+async function jobChange(p) {
+  while (true) {
+    const people = state.roster.filter(alive);           // パーティーの 仲間も 酒場で 待つ 人も
+    p.body.innerHTML = `<p>職業を 変える。レベル・経験値・HPは そのまま、職業の ボーナスは 新しい 職業の ものに なる。
+      装備は すべて はずれる。お布施は レベル × 200 G。</p><p class="gold">所持金 ${state.gold} G</p>`;
+    const c = await choose(p.cmd, people.length ? "だれが 転職する？" : "転職できる 仲間が いない", [
+      ...people.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < jobChangeCost(c),
+                            note: `${JOBS[c.job].name} Lv${c.level}　${jobChangeCost(c)} G` })),
+      { label: "もどる", value: BACK },
+    ]);
+    if (c === BACK) return;
+
+    const to = await choose(p.cmd, `${c.name}（${JOBS[c.job].name}）は 何に なる？`, [
+      ...JOB_ORDER.map(j => {
+        const after = afterJobChange(c, j);
+        const stats = Object.keys(STAT_NAME).filter(k => after[k] !== c[k])
+          .map(k => `${STAT_NAME[k]}${after[k] > c[k] ? "+" : ""}${after[k] - c[k]}`).join(" ");
+        return { label: JOBS[j].name, value: j, disabled: j === c.job,
+                 note: j === c.job ? "いまの 職業" : `${stats || "能力 そのまま"}　MP ${after.maxMp}` };
+      }),
+      { label: "もどる", value: BACK },
+    ]);
+    if (to === BACK) continue;
+
+    const cost = jobChangeCost(c);
+    if (!(await yesNo(p.cmd, `${cost} G で ${c.name}を ${JOBS[to].name}に 転職させる？ 装備は すべて はずれる。`))) continue;
+    state.gold -= cost;
+    const from = JOBS[c.job].name;
+    Object.assign(c, afterJobChange(c, to));
+    c.job = to;
+    c.mp = c.maxMp;
+    for (const it of c.items) it.eq = false;
+    recalc(c);
+    renderParty();
+    p.log.textContent = `神官「${c.name}よ、${from}の 道を はなれ、${JOBS[to].name}として 歩むが よい」（装備は すべて はずれた）`;
+  }
+}
+
+/** 転職した あとの 能力値・ボーナス・最大MP（c は 変えない）。
+    前の ボーナスは、召喚の ときに 本当に 足した ぶん（c.jobBonus）。古い セーブで ない ときは 職業の ボーナス どおり */
+function afterJobChange(c, to) {
+  const s = {};
+  for (const k of Object.keys(STAT_NAME)) s[k] = c[k];
+  for (const [k, v] of Object.entries(c.jobBonus ?? jobBonus(c.job))) s[k] = Math.max(3, s[k] - v);
+  const got = {};
+  for (const [k, v] of Object.entries(jobBonus(to))) {
+    const nv = Math.min(18, s[k] + v);
+    if (nv !== s[k]) got[k] = nv - s[k];
+    s[k] = nv;
+  }
+  return { ...s, jobBonus: got, maxMp: jobMaxMp({ ...s, level: c.level }, to) };
 }
 
 /* ================= お城 ================= */

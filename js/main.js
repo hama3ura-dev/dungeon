@@ -167,6 +167,7 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   if (cell === "S") downStairs(map);
   else if (cell === "E") elevator(map);
   else if (cell === ">") upStairs(map, from);
+  else if (cell === "@" && !state.flags.bosses?.[map.id]) bossCell(map, from);   // ボス：倒した あとは ふつうの 通路
   else if (cell === "G") aiRoom(map, from);
   else if (map.chests?.[cell]) chestEvent(map, cell);
   else if (cell === "M") showMessage(dungeon.floorMessage(x, y) ?? "");   // メッセージの 床：文を 出す（ここでは 敵と 出会わない）
@@ -387,12 +388,21 @@ async function downStairs(map) {
   resume();
 }
 
-/* 上り階段：その階の ボスを 倒していれば 1つ上の階へ */
+/* 地図に ボスの マス（@）が あるか。ない 階は 上り階段の 手前で ボス */
+const hasBossCell = map => map.layout.some(line => line.includes("@"));
+
+/* ボスの マス（@）：踏むと ボス戦。引き返す・にげると 1マス 下がる */
+async function bossCell(map, from) {
+  pause("menu");
+  if (await floorBoss(map, from)) resume();
+}
+
+/* 上り階段：1つ上の階へ。@ の ない 階は その階の ボスを 倒してから */
 async function upStairs(map, from) {
   const up = FLOORS[floorIndex(map) + 1];
   if (!up) return;
   pause("menu");
-  if (!(await floorBoss(map, from))) return;         // 負けた・引き返した・にげた
+  if (!hasBossCell(map) && !(await floorBoss(map, from))) return;   // 負けた・引き返した・にげた（@ の ある 階は ボスと 関係なく 上れる）
   const r = await ask("上り階段", `${up.name}へ 続く 上り階段だ。上る？\n（上の階ほど モンスターが 強くなる）`, [
     { label: "上る", value: true },
     { label: "とどまる", value: BACK },
@@ -415,7 +425,11 @@ async function floorBoss(map, from) {
     { label: "たたかう", value: true },
     { label: "引き返す", value: BACK },
   ]);
-  if (go !== true) { resume(); return false; }
+  if (go !== true) {
+    // @ の マスで 引き返したら 1マス 下がる（ボスの 前に 立ったままに しない）
+    if (dungeon.cellAt(state.pos.x, state.pos.y) === "@" && from?.map === map.id && from.x != null) dungeon.retreat(from.x, from.y);
+    resume(); return false;
+  }
   const last = floorIndex(map) === FLOORS.length - 1;          // 最上階（藍）だけ にげられない
   // 曲：1〜4階の ボスは 戦闘2、最上階の 藍は ボスの 曲
   const result = await fight(boss.enemies, { intro: boss.intro, song: last ? "boss" : "battle2", noFlee: last });
