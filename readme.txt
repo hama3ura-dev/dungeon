@@ -486,6 +486,8 @@ dungeon/
 【モンスターを追加・変更する】
   その階の js/monsters/monsterN.js の monsters 配列を書き換え、
   同じファイルの encounters に出現パターンを書きます。
+  ・一覧は tools/monsters.xlsx（モンスター一覧・出現テーブル）。js を 変えたら
+    python tools/monsters_xlsx.py で 作り直す（エクセルは 見るための もの。値は js の ほうを 直す）
   ・絵は img/monster/{id}.webp に置けば、コードを変えずに差し替わる（くわしくは mod.txt）
     ほかの形式なら img/monster/ に置き、img に場所を書く（PNG でも可）
   ・tint を書くと、同じ絵の色違いモンスターが作れる
