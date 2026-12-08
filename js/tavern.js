@@ -9,6 +9,7 @@ import { giveItem, toggleEquip, recalc, itemName } from "./inventory.js";
 import { parseMisskeyUrl, fetchMisskeyProfile, characterSeed, cleanName, referrerHint, fromMisskeyUser } from "./sns.js";
 import { organizeMenu } from "./storage.js";
 import { normalizeHost, startLogin, completeLogin, currentAuth, logout, fetchFollowers } from "./miauth.js";
+import { MISSKEY_SERVERS } from "./misskey-servers.js";
 import { STAT_NAME } from "./rules.js";
 import { detailTable } from "./menu.js";
 import { reorderParty } from "./party.js";
@@ -127,13 +128,21 @@ async function misskeyMenu(p) {
 /** サーバーを確かめて、Misskey の 許可画面へ 移る */
 function loginForm(p) {
   const server = referrerHint()?.host ?? "misskey.io";
+  // サーバーは 一覧（js/misskey-servers.js。ユーザーの 多い 順）から 選ぶ。一覧に ない ときは「そのほか」で 入力する
+  const OTHER = "";
+  const listed = MISSKEY_SERVERS.some(s => s.host === server);
+  const label = s => s.name.toLowerCase() === s.host ? s.host : `${s.name}（${s.host}）`;
   return new Promise(resolve => {
     p.cmd.innerHTML = `
       <form class="summon">
-        <label for="mk-host" class="cmd-title">あなたの Misskey サーバー</label>
+        <label for="mk-sel" class="cmd-title">あなたの Misskey サーバー</label>
         <div class="summon-row">
+          <select id="mk-sel">
+            ${MISSKEY_SERVERS.map(s => `<option value="${esc(s.host)}"${s.host === server ? " selected" : ""}>${esc(label(s))}</option>`).join("")}
+            <option value="${OTHER}"${listed ? "" : " selected"}>そのほか（サーバー名を 入力する）</option>
+          </select>
           <input id="mk-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
-                 value="${esc(server)}" placeholder="misskey.io" required>
+                 value="${listed ? "" : esc(server)}" placeholder="例：misskey.example.com" aria-label="サーバー名"${listed ? " hidden" : ""}>
           <button type="submit" class="primary">ログイン</button>
           <button type="button" class="ghost">もどる</button>
         </div>
@@ -141,7 +150,13 @@ function loginForm(p) {
           ゲームが 使うのは 読み取りだけ（あなたの 名前・アイコン・フォロワーの 一覧）。投稿などは しません。</p>
       </form>`;
     const form = p.cmd.querySelector("form");
+    const sel = form.querySelector("select");
     const input = form.querySelector("input");
+    // 「そのほか」を 選んだ ときだけ 入力欄を 出す
+    sel.addEventListener("change", () => {
+      input.hidden = sel.value !== OTHER;
+      if (!input.hidden) input.focus();
+    });
     const onKey = e => { if (e.key === "Escape") { e.preventDefault(); done(); } };
     function done() {
       removeEventListener("keydown", onKey);
@@ -151,7 +166,7 @@ function loginForm(p) {
     addEventListener("keydown", onKey);
     form.addEventListener("submit", e => {
       e.preventDefault();
-      const host = normalizeHost(input.value);
+      const host = normalizeHost(sel.value === OTHER ? input.value : sel.value);
       if (!host) { p.log.textContent = "サーバーの 名前を 確かめてください（例: misskey.io）"; return; }
       p.log.textContent = `${host} の ログイン画面へ 移動します……`;
       if (!startLogin(host)) {
@@ -161,7 +176,7 @@ function loginForm(p) {
       // うまくいけば このページから 離れる
     });
     form.querySelector(".ghost").addEventListener("click", done);
-    input.focus();
+    (input.hidden ? sel : input).focus();
   });
 }
 

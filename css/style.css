@@ -309,14 +309,22 @@ p.muted { font-size: 13px; }
 .ava.lg { width: 88px; height: 88px; font-size: 38px; border: 2px solid var(--bone); }
 
 /* 召喚 */
-.summon { grid-column: 1 / -1; display: grid; gap: 6px; }
+.summon { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .summon-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .summon input {
   flex: 1 1 100%; min-width: 0; padding: 10px; border-radius: 4px;
   border: 1px solid var(--line); background: var(--ink); color: var(--bone); font-size: 16px;
 }
-.summon input:focus { outline: 2px solid var(--torch); outline-offset: 1px; }
+/* 酒場の ログイン：Misskey サーバーを 選ぶ（入力欄と 同じ 見た目） */
+.summon select {
+  flex: 1 1 100%; width: 100%; min-width: 0; text-overflow: ellipsis; padding: 10px; border-radius: 4px;
+  border: 1px solid var(--line); background: var(--ink); color: var(--bone); font-size: 16px; font-family: inherit;
+}
+.summon input[hidden] { display: none; }
+.summon select:focus, .summon input:focus { outline: 2px solid var(--torch); outline-offset: 1px; }
+/* .cmd button（番号と 名前の 2列の グリッド）を 打ち消す。打ち消さないと 番号の 細い 列に 文字が 入って 縦書きに なる */
 .summon .summon-row button {
+  display: block; width: auto; text-align: center;
   flex: 1; min-height: 42px; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-size: 15px;
   border: 1px solid var(--line); background: var(--stone-2); color: var(--bone);
 }
