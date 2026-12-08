@@ -1,7 +1,7 @@
 // タイトル画面：「はじめから」「とちゅうから」を選ぶ
 // セーブデータが無い（または localStorage が使えない）ときは「とちゅうから」を選べない
 
-import { hasSave } from "./state.js";
+import { hasSave, deleteSave } from "./state.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
 import { iconLabel, isStandalone, makeIcon } from "./install.js";
 
@@ -75,6 +75,13 @@ export function runTitle() {
         <button type="button" role="menuitem" data-v="continue" ${canContinue ? "" : "disabled"}>とちゅうから</button>
       </div>
       <p class="t-note">${canContinue ? "&nbsp;" : "セーブデータが ありません"}</p>
+      <div class="t-confirm" hidden>
+        <p>既に データが ありますが、<br>はじめから プレイしますか？<br>セーブデータは 初期化されます。</p>
+        <div class="t-menu t-menu-yesno" role="menu">
+          <button type="button" role="menuitem" data-c="yes">はい</button>
+          <button type="button" role="menuitem" data-c="no">いいえ</button>
+        </div>
+      </div>
       ${isStandalone() ? "" : `<div class="t-menu t-menu-sub">
         <button type="button" role="menuitem" class="t-install">アイコン化</button>
       </div>
@@ -93,16 +100,28 @@ export function runTitle() {
   };
 
   const buttons = [...layer.querySelectorAll(".t-menu button")];
-  const enabled = () => buttons.filter(b => !b.disabled);
+  // 上下キーで 動ける ボタン（確認を 出している ときは はい・いいえ だけ）
+  const enabled = () => buttons.filter(b => !b.disabled && !b.closest("[hidden]"));
   (canContinue ? buttons[1] : buttons[0]).focus();
+
+  // セーブデータが あるときの「はじめから」：確認を 出す（それ以外の 項目は かくす）
+  const inner = layer.querySelector(".t-inner");
+  const confirmBox = layer.querySelector(".t-confirm");
+  const keep = el => el.matches(".t-hero, .t-sub, .t-confirm");
+  function showConfirm(on) {
+    for (const el of inner.children) if (!keep(el)) el.hidden = on;
+    confirmBox.hidden = !on;
+    (on ? confirmBox.querySelector('[data-c="no"]') : layer.querySelector('[data-v="new"]')).focus();
+  }
 
   return new Promise(resolve => {
     function onKey(e) {
-      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      if (e.key === "Escape" && !confirmBox.hidden) { e.preventDefault(); showConfirm(false); return; }
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown" && !(!confirmBox.hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight"))) return;
       e.preventDefault();
       const list = enabled();
       const i = list.indexOf(document.activeElement);
-      const next = e.key === "ArrowDown" ? i + 1 : i - 1;
+      const next = e.key === "ArrowDown" || e.key === "ArrowRight" ? i + 1 : i - 1;
       list[(next + list.length) % list.length].focus();
     }
     function onClick(e) {
@@ -118,8 +137,14 @@ export function runTitle() {
         makeIcon().then(text => { note.textContent = text; });
         return;
       }
-      const b = e.target.closest("button[data-v]");
+      const c = e.target.closest("button[data-c]");
+      if (c?.dataset.c === "no") { showConfirm(false); return; }
+      const yes = c?.dataset.c === "yes";
+      const b = yes ? layer.querySelector('[data-v="new"]') : e.target.closest("button[data-v]");
       if (!b || b.disabled) return;
+      if (b.dataset.v === "new" && canContinue && !yes) { showConfirm(true); return; }
+      if (yes) deleteSave();
+
       removeEventListener("keydown", onKey);
       layer.removeEventListener("click", onClick);
       layer.hidden = true;

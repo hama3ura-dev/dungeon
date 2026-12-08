@@ -12,7 +12,14 @@ import { shop } from "./shop.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm, playBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
-import { availableReports, postText, nextReward, homeServer, shareUrl } from "./share.js";
+import { FLOORS } from "./maps/index.js";
+import {
+  availableReports, postText, nextReward, homeServer, shareUrl, FIRST_REWARD,
+  bossesBeaten, dailyReport, dailyReward, dailyOpen, dailyDone, markDaily,
+} from "./share.js";
+
+/** n 回目（0から）の 報告の 褒美 */
+const nextRewardOf = n => FIRST_REWARD * 2 ** n;
 
 const layer = document.getElementById("town-layer");
 
@@ -42,25 +49,28 @@ export async function runTown(message = "", opts = {}) {
 
   while (true) {
     p.setTitle("城下町 ルーメン");
+    const goal = currentGoal();
     p.body.innerHTML = `
-      <p>石畳の 通りに、酒場の 灯りと 鍛冶屋の 槌音。北には お城、南の はずれには 5階建ての 塔が そびえている。</p>
+      <div class="objective"><span class="objective-label">目的</span><p>${esc(goal.text)}</p></div>
       <p class="gold">所持金 ${state.gold} G${state.flags.cleared ? "　<span class=\"badge\">クリア済み</span>" : ""}</p>`;
     p.log.textContent = note;
     note = "";
     renderParty();
 
+    // はじめて 来た ときは お城だけ 選べる（王の 依頼を 聞くまで）
+    const first = goal.only === "castle";
     const ready = state.party.some(alive);
     const where = await choose(p.cmd, "どこへ 行く？", [
-      { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成" },
-      { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ" },
-      { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備" },
-      { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "蘇生・転職" },
+      { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成", disabled: first },
+      { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ", disabled: first },
+      { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備", disabled: first },
+      { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "蘇生・転職", disabled: first },
       { label: "お城",   value: "castle", icon: townIcon("castle"), note: "王に 会う" },
-      { label: "塔へ",   value: "dungeon", icon: townIcon("tower"), disabled: !ready,
+      { label: "塔へ",   value: "dungeon", icon: townIcon("tower"), disabled: first || !ready,
         note: ready ? "パーティーで 塔に 入る" : "生きている 仲間が パーティーに 必要" },
       { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", icon: townIcon(bgmEnabled() ? "bgm" : "bgm_off"),
         note: "音楽を 鳴らす・止める" },
-    ]);
+    ], { focus: goal.go });                // はじめの カーソルは 次に 行く 場所
 
     if (where === "bgm") setBgm(!bgmEnabled());
 
@@ -73,6 +83,30 @@ export async function runTown(message = "", opts = {}) {
     if (["tavern", "inn", "shop", "temple", "castle"].includes(where)) note = autoSave();
     if (where === "dungeon") { p.close(); return; }
   }
+}
+
+/**
+ * 街の 画面の「目的」：今 する ことと、次に 行く 場所（はじめの カーソル）。
+ * only："castle" なら お城しか 選べない（はじめから 始めて 王に 会う まで）
+ */
+function currentGoal() {
+  const f = state.flags;
+  // 王に 会った 印（前の 版の セーブで 仲間が いる・報告した ことが あるなら 会った ことに する）
+  const met = f.metKing || state.roster.length > 0 || !!f.reported;
+  if (!met) return { text: "お城で 王様の 依頼を 聞こう", go: "castle", only: "castle" };
+  if (f.cleared) return { text: "藍を 止めた！ 塔の 探索を 続けるのも よし", go: "dungeon" };
+  const n = state.party.length;
+  if (!f.reported?.start) {
+    if (n === 0) return { text: "パーティーが いません。酒場で 仲間を 召喚しよう", go: "tavern" };
+    if (n < MAX_PARTY) return { text: `酒場で 仲間を 集めて 4人の パーティーを 組もう（今 ${n}人）`, go: "tavern" };
+    return { text: "4人 そろった！ お城で 王に 報告しよう", go: "castle" };
+  }
+  if (f.aiStopped) return { text: "藍を 止めた！ お城で 王に 知らせよう", go: "castle" };
+  // 塔の 進み具合で かわる（倒した ボスの 次の 階が 目標）
+  const beaten = bossesBeaten(), last = FLOORS.length;
+  if (beaten === 0) return { text: "Misskeyの塔へ 向かい、まずは 1階の ボスを 倒そう", go: "dungeon" };
+  if (beaten < last - 1) return { text: `Misskeyの塔へ 向かい、${beaten + 1}階の ボスを 倒そう`, go: "dungeon" };
+  return { text: `Misskeyの塔へ 向かい、${last}階で 暴走する 藍を 止めよう`, go: "dungeon" };
 }
 
 /** 酒場に いる 間だけ 酒場の 曲に する（出たら 街の 曲に もどす） */
@@ -111,7 +145,8 @@ async function inn(p) {
       ...party.map(c => ({ label: c.name, value: c, char: c, disabled: !alive(c),
                            note: alive(c) ? `${JOBS[c.job].name} Lv${c.level}${canLevelUp(c) ? "　LvUP" : ""}` : "戦闘不能（寺院へ）" })),
       { label: "宿屋を出る", value: BACK },
-    ], { hint: "1人ずつ 泊まるときは、下の 仲間の カードを タップ" });
+    ], { hint: "1人ずつ 泊まるときは、下の 仲間の カードを タップ",
+         glow: false });   // 入った ときは カードを 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (who === BACK) return;
     const guests = who === "party" ? partyAlive : [who];
 
@@ -189,7 +224,7 @@ async function revive(p) {
     const c = await choose(p.cmd, dead.length ? "だれを いきかえらせる？" : "", [
       ...dead.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < reviveCost(c), note: `お布施 ${reviveCost(c)} G` })),
       { label: "もどる", value: BACK },
-    ]);
+    ], { glow: false });   // カードは 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (c === BACK) return;
 
     const cost = reviveCost(c);
@@ -215,7 +250,7 @@ async function jobChange(p) {
       ...people.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < jobChangeCost(c),
                             note: `${JOBS[c.job].name} Lv${c.level}　${jobChangeCost(c)} G` })),
       { label: "もどる", value: BACK },
-    ]);
+    ], { glow: false });
     if (c === BACK) return;
 
     const to = await choose(p.cmd, `${c.name}（${JOBS[c.job].name}）は 何に なる？`, [
@@ -283,32 +318,35 @@ async function castle(p, note = "") {
     return;
   }
 
+  state.flags.metKing = true;                       // 王の 依頼を 聞いた（街の 目的が 次へ 進む）
+  let detail = false;                               // 「しょうさい」：灰色の 説明を 出す
   while (true) {
     const reports = availableReports();
-    p.body.innerHTML = (state.flags.cleared
-      ? `<p>王「英雄たちよ、よく来た。そなたらの おかげで 藍も タイムラインも 平和だ。塔の 探索を 続けるのも よかろう」</p>`
-      : `<p>王「よくぞ 参った、冒険者たちよ。<br>
-         南の 塔の てっぺんで、藍が 暴走して ノートを 投げつづけている。<br>
-         各階には 手ごわい 者たちが 待ちかまえているという。塔を 上り、藍を 止めてほしい」</p>
-         <ul class="goal">
-           <li>塔は 5階建て。最上階の 奥（地図で 金色の マス）に 藍が いる</li>
-           <li>各階の 上り階段（地図で 緑の マス）の 前には ボスが いる。倒すと 上の階へ 進める</li>
-           <li>階段の 部屋には 鍵が かかっている（地図で 赤い 扉）。その階の どこかの 宝箱（金色の 四角）に 鍵が 入っている</li>
+    // しょうさいを 開いた ときは 王の セリフを 出さず、説明だけ（白い 文字）
+    if (!detail) p.body.innerHTML = kingWords(reports);
+    else p.body.innerHTML = `
+         <ul class="goal goal-detail">
+           <li>塔は 5階建て。最上階の 奥に 藍が いる</li>
+           <li>各階の 上り階段の 前には ボスが いる。倒すと 上の階へ 進める</li>
+           <li>階段の 部屋には 鍵が かかっている。その階の どこかの 宝箱に 鍵が 入っている</li>
            <li>上の階ほど モンスターが 強い。レベルを 上げ、武器屋で 装備を 整えてから 挑もう</li>
+           <li>4人 そろったとき・塔で ボスを 倒したときなどに 王に 報告し、Misskey で 皆に 知らせると 褒美が もらえる（最初は ${nextRewardOf(0)} G）</li>
+           <li>1日1回、今日の 冒険を 王に 報告すると 褒美（パーティーの 平均レベル × 100 G）</li>
            <li>藍を 止めて お城に 知らせに 来れば ゲームクリア</li>
-         </ul>`)
-      + `<p>王「まずは 酒場で 4人の パーティーを 組んで 参れ。<br>
-         戦士・僧侶・盗賊・魔法使いが そろえば 心強いが、だれと 組むかは そなたらの 自由じゃ。<br>
-         4人 そろったら、そして 塔で 何か 成しとげたら、わしに 報告せよ。<br>
-         その 報告を Misskey で 皆に 知らせてくれれば、褒美を 取らせよう」</p>`;
+         </ul>`;
 
     const cmd = await choose(p.cmd, "", [
       { label: "王に 報告する", value: "report", disabled: !reports.length,
         note: reports.length ? `報告できる ことが ${reports.length}つ ある`
           : state.party.length < MAX_PARTY && !state.flags.reported?.start ? "4人 そろったら 報告できる" : "今は 報告できる ことが ない" },
+      ...(dailyOpen() ? [{ label: "今日の 冒険を 報告する", value: "daily", disabled: dailyDone(),
+        note: dailyDone() ? "今日は 報告ずみ（明日 また 報告できる）" : `1日1回　褒美 ${dailyReward()} G` }] : []),
+      { label: detail ? "しょうさいを とじる" : "しょうさい", value: "detail", note: "塔の ことと 褒美の 説明" },
       { label: "お城を出る", value: BACK },
-    ]);
+    ], { focus: reports.length ? "report" : dailyOpen() && !dailyDone() ? "daily" : BACK });
     if (cmd === BACK) return;
+    if (cmd === "detail") { detail = !detail; continue; }
+    if (cmd === "daily") { await report(p, dailyReport()); continue; }
 
     const r = reports.length === 1 ? reports[0] : await choose(p.cmd, "何を 報告する？", [
       ...reports.map(r => ({ label: r.title, value: r })),
@@ -320,16 +358,49 @@ async function castle(p, note = "") {
 }
 
 /**
+ * 王の ことば：ゲームの 進み具合で かわる。
+ *   パーティーを 集める → 4人 そろった → 1階の ボスへ → 2〜4階の ボスへ → 5階の 藍へ → クリアの あと
+ * まだ 王に 報告して いない ボスが いれば「報告せよ」と ひとこと 足す
+ */
+function kingWords(reports) {
+  const done = dailyOpen() && dailyDone()
+    ? `<p>王「今日の 報告は もう 聞いたぞ。ゆっくり 休み、明日 また 来るが よい」</p>` : "";
+  return progressWords(reports) + done;
+}
+
+function progressWords(reports) {
+  const f = state.flags, say = t => `<p>王「${t}」</p>`;
+  if (f.cleared) return say("英雄たちよ、よく来た。そなたらの おかげで 藍も タイムラインも 平和だ。塔の 探索を 続けるのも よかろう");
+  if (!f.reported?.start) {
+    if (state.party.length < MAX_PARTY) return say("よくぞ 参った。Misskeyの塔の 5階で 藍が 暴走して ノートを 投げつづけて こまっておる")
+      + say(`まずは 酒場で 4人の パーティーを 組んで 参れ。<br>
+         戦士・僧侶・盗賊・魔法使いが そろえば 心強いが、だれと 組むかは そなたらの 自由じゃ。<br>
+         4人 そろったら、わしに 報告せよ`);
+    return say("おお、4人 そろったか！ 頼もしい 顔ぶれじゃ。<br>さっそく わしに 報告し、Misskey で 皆にも 知らせるが よい");
+  }
+  const n = bossesBeaten(), last = FLOORS.length;
+  const tell = reports.some(r => r.id.startsWith("boss:")) ? say("その 手柄、わしに 報告せよ。Misskey で 皆に 知らせれば 褒美を 取らせよう") : "";
+  if (n === 0) return say("準備は よいか。Misskeyの塔へ 向かい、まずは 1階の ボスを 倒して 参れ")
+    + say("階段の 部屋には 鍵が かかっておる。鍵は その階の どこかの 宝箱に あるはずじゃ");
+  const beat = say(`よくぞ ${n}階の ${FLOORS[n - 1].boss.name}を 倒した！`);
+  if (n < last - 1) return beat + tell
+    + say(`次は ${n + 1}階の ボスじゃ。上の階ほど 魔物は 手強いぞ。宿屋で 休み、武器屋で 装備を 整えてから 参れ`);
+  return beat + tell
+    + say(`残るは 最上階の ${last}階のみ。暴走する 藍を 止めてくれ。そなたらだけが たよりじゃ`);
+}
+
+/**
  * 王に 報告する：投稿文を 見せ、Misskey の 投稿画面を 別タブで 開く。
  * 投稿画面から もどってきたら（または「報告した」を 押したら）ほうびを 渡す
  */
 async function report(p, r) {
   const text = postText(r);
   const server = homeServer();
-  const reward = nextReward();
+  const reward = r.reward ?? nextReward();
   p.log.textContent = "";
   p.body.innerHTML = `
-    <p>王「ほう、${esc(r.title)}と 申すか。では、その 話を Misskey で 皆にも 伝えてまいれ」</p>
+    <p>${r.daily ? "王「うむ、今日も 励んでおるな。日々の 働きを Misskey で 皆に 知らせれば、褒美を 取らせよう」"
+      : `王「ほう、${esc(r.title)}と 申すか。では、その 話を Misskey で 皆にも 伝えてまいれ」`}</p>
     <pre class="post-preview">${esc(text)}</pre>
     <div class="post-links">
       ${server ? `<a class="post-link" href="${esc(shareUrl(text, server))}" target="_blank" rel="noopener">${esc(server)} で 投稿する</a>` : ""}
@@ -358,9 +429,14 @@ async function report(p, r) {
   removeEventListener("focus", onBack);
   if (done !== true) { p.log.textContent = ""; return; }
 
-  state.flags.reported ??= {};
-  state.flags.reported[r.id] = true;
   state.gold += reward;
-  p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
+  if (r.daily) {
+    markDaily();
+    p.log.textContent = `王「よくぞ 知らせた。日々の 働きに 褒美 ${reward} G を 取らせよう。また 明日も 顔を 見せるが よい」`;
+  } else {
+    state.flags.reported ??= {};
+    state.flags.reported[r.id] = true;
+    p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
+  }
   renderParty();
 }

@@ -2,6 +2,7 @@
 //
 // 倉庫（state.storage）は 酒場でだけ 出し入れできる。パーティー共通で、STORAGE_MAX 個まで。
 // 塔の 中（キャンプ）からは 使えない。
+// お金も あずけられる（state.bank）。あずけた お金は 全滅しても 減らないが、買い物には 使えない（ひきだしてから）
 
 import { state } from "./state.js";
 import { ITEMS } from "./items/index.js";
@@ -26,7 +27,8 @@ function overviewHtml() {
     ? `<ul class="org-items org-store">${state.storage.map(row).join("")}</ul>`
     : `<p class="muted">倉庫は からっぽ。</p>`;
   return `<div class="org-grid">${members}</div>
-    <div class="org-box"><div class="org-head"><b>倉庫</b><span class="muted">${state.storage.length}/${STORAGE_MAX}</span></div>${store}</div>`;
+    <div class="org-box"><div class="org-head"><b>倉庫</b><span class="muted">${state.storage.length}/${STORAGE_MAX}</span></div>${store}
+      <p class="gold org-money">所持金 ${state.gold} G　あずけ金 ${state.bank ?? 0} G</p></div>`;
 }
 
 export async function organizeMenu(p) {
@@ -44,6 +46,8 @@ export async function organizeMenu(p) {
       { label: "倉庫に あずける", value: "put", disabled: !haveItems || state.storage.length >= STORAGE_MAX,
         note: state.storage.length >= STORAGE_MAX ? "倉庫が いっぱい" : `倉庫 ${state.storage.length}/${STORAGE_MAX}` },
       { label: "倉庫から ひきだす", value: "take", disabled: !state.storage.length },
+      { label: "お金を あずける", value: "deposit", disabled: state.gold <= 0, note: "全滅しても 減らない" },
+      { label: "お金を ひきだす", value: "withdraw", disabled: !(state.bank > 0), note: `あずけ金 ${state.bank ?? 0} G` },
       { label: "未鑑定を 集める", value: "gather", disabled: party.length < 2 || !party.some(c => c.items.some(isUnknown)),
         note: `1人に まとめる（武器屋で 売る・鑑定する 前に）　未鑑定 ${party.reduce((n, c) => n + c.items.filter(isUnknown).length, 0)}個` },
       { label: "もどる", value: BACK },
@@ -64,10 +68,34 @@ export async function organizeMenu(p) {
     if (cmd === "put") await putMenu(p, draw);
     if (cmd === "take") await takeMenu(p, draw);
     if (cmd === "gather") await gatherUnknown(p);
+    if (cmd === "deposit") await moneyMenu(p, draw, true);
+    if (cmd === "withdraw") await moneyMenu(p, draw, false);
   }
 }
 
 const isUnknown = it => it.known === false;
+
+/** お金を あずける（put = true）／ひきだす（false）。金額は ボタンで 選ぶ。もどる まで 何度でも */
+async function moneyMenu(p, draw, put) {
+  state.bank ??= 0;
+  while (true) {
+    draw();
+    const have = put ? state.gold : state.bank;            // 動かせる お金
+    if (have <= 0) return;
+    const amounts = [100, 500, 1000, 5000, 10000].filter(n => n < have);
+    const g = await choose(p.cmd, `いくら ${put ? "あずける" : "ひきだす"}？（所持金 ${state.gold} G　あずけ金 ${state.bank} G）`, [
+      ...amounts.map(n => ({ label: `${n} G`, value: n })),
+      { label: `全部（${have} G）`, value: have },
+      { label: "もどる", value: BACK },
+    ]);
+    if (g === BACK) return;
+    state.gold += put ? -g : g;
+    state.bank += put ? g : -g;
+    p.log.textContent = put
+      ? `マスター「${g} G、たしかに あずかったぜ。あずけ金は ${state.bank} G だ」`
+      : `マスター「${g} G だな。あずけ金の 残りは ${state.bank} G だ」`;
+  }
+}
 
 /** 未鑑定を 集める：ほかの 仲間の 未鑑定品を、選んだ 1人に 移す（持ち物の 空きの ぶんだけ） */
 async function gatherUnknown(p) {
@@ -95,7 +123,7 @@ function pickMember(p, title, ok, note = c => `持ち物 ${c.items.length}/${MAX
   return choose(p.cmd, title, [
     ...state.party.map(c => ({ label: c.name, value: c, char: c, disabled: !ok(c), note: note(c) })),
     { label: "もどる", value: BACK },
-  ]);
+  ], { glow: false });   // カードは 光らせない（カーソルを 当てた ときだけ オレンジ）
 }
 
 /** 倉庫に あずける（装備中の 物は「はずして あずける？」と 聞く）。who を 渡すと その人の 持ち物（ステータス画面） */

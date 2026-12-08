@@ -20,7 +20,7 @@ export async function reorderParty(p, redraw) {
         note: `${slotName(i)}　${JOBS[c.job].name} Lv${c.level}${alive(c) ? "" : "　戦闘不能"}`,
       })),
       { label: "おわる", value: BACK },
-    ], { hint: "動かす 仲間の カードを タップ" });
+    ], { hint: "動かす 仲間の カードを タップ", glow: false });
     if (a === BACK) return;
 
     const b = await choose(p.cmd, `${party[a].name}を どこへ 動かす？（そこに いる人と 入れかわる）`, [
@@ -29,7 +29,7 @@ export async function reorderParty(p, redraw) {
         note: i === a ? "今の 場所" : `${c.name}と 入れかわる`,
       })),
       { label: "もどる", value: BACK },
-    ], { hint: "入れかわる 相手の カードを タップ" });
+    ], { hint: "入れかわる 相手の カードを タップ", glow: false });
     if (b === BACK) continue;
 
     const ids = state.partyIds;

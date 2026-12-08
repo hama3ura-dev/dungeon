@@ -119,9 +119,18 @@ export function pushModal() { savedPicking.push(picking); picking = null; modalD
 export function popModal() { modalDepth--; picking = savedPicking.pop() ?? null; applyPicking(); }
 
 /* ---------- 画面下の カードを タップしたとき（選ぶ 場面 以外）----------
-   main.js が ステータス画面を 開く 処理を 登録する */
+   ふつうは ステータス画面を 開く（main.js が onCardTap で 登録）。
+   施設ごとに 動きを 変えたい ときは、その 施設の 中に いる あいだだけ setCardTap で 差しかえる
+   （武器屋：その人に 交代して 買い物。js/shop.js）。差しかえて いない 施設は ステータス画面のまま */
 let cardOpener = null;
 export function onCardTap(fn) { cardOpener = fn; }
+let cardTap = null;
+/** カードの タップを fn に 差しかえる。返す 関数を 呼ぶと 元に もどす */
+export function setCardTap(fn) {
+  const prev = cardTap;
+  cardTap = fn;
+  return () => { cardTap = prev; };
+}
 
 /** 今 いる 場所（ステータス画面の「倉庫」は 酒場でだけ 使える） */
 export const place = { tavern: false };
@@ -133,6 +142,7 @@ function applyPicking() {
     const ok = !!o && !o.disabled;
     card.classList.toggle("pickable", ok);
     card.classList.toggle("unpick", !!picking && !ok);
+    card.classList.toggle("calm", ok && !!picking.calm);   // 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (ok) { card.setAttribute("role", "button"); card.tabIndex = 0; card.title = o.note ?? ""; }
     else { card.removeAttribute("role"); card.removeAttribute("tabindex"); card.removeAttribute("title"); }
   });
@@ -148,8 +158,32 @@ document.getElementById("party")?.addEventListener("click", e => {
   if (!card) return;
   const i = [...card.parentElement.children].indexOf(card);
   if (card.classList.contains("pickable")) pickCard(i);
-  else if (!picking && cardOpener && partyShown[i]) cardOpener(partyShown[i]);   // ステータス画面
+  else if (!picking && partyShown[i]) {
+    // 上に 画面が 重なって いる ときは 差しかえを 使わない（ステータス画面の 中での 切りかえ など）
+    const fn = cardTap && !modalDepth ? cardTap : cardOpener;
+    fn?.(partyShown[i]);
+  }
 });
+
+/* ---------- 矢印キーで ボタンを 動く ----------
+   2列・3列の メニューでも 見た目どおりに 動けるよう、画面上の 位置で となりの ボタンを さがす */
+const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+function nearestInDir(from, list, [dx, dy]) {
+  const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [fx, fy] = center(from);
+  let best = null, bestScore = Infinity;
+  for (const el of list) {
+    if (el === from) continue;
+    const [x, y] = center(el);
+    const along = (x - fx) * dx + (y - fy) * dy;        // その 向きに どれだけ 進むか
+    if (along <= 4) continue;                            // その 向きに 無い
+    const side = Math.abs(dx ? y - fy : x - fx);         // 横（縦）への ずれ
+    const score = along + side * 3;                      // まっすぐ 先に ある ものを 優先
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  return best;
+}
 
 /* ---------- 選択肢ボタン ----------
    options: [{ label, value, disabled?, note?, char?, icon? }]
@@ -158,7 +192,7 @@ document.getElementById("party")?.addEventListener("click", e => {
    char（キャラクター）を 付けた 選択肢は、その人が 画面下の パーティー表示に いれば
    ボタンを 出さずに カードで 選ぶ（Shift + 1〜4 でも 選べる）。opts.hint は その 案内文 */
 export function choose(container, title, options, opts = {}) {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     container.innerHTML = "";
     if (title) {
       const h = document.createElement("div");
@@ -194,7 +228,8 @@ export function choose(container, title, options, opts = {}) {
       return b;
     });
 
-    const me = { items, pick: v => finish(v) };
+    // opts.glow === false：選べる カードを 光らせない（武器屋など。カーソルを 当てた ときだけ オレンジ）
+    const me = { items, pick: v => finish(v), calm: opts.glow === false };
     picking = items.size ? me : null;
     applyPicking();
     const myDepth = modalDepth;   // 上に 画面が 重なっている あいだは キーを 受けない
@@ -221,13 +256,19 @@ export function choose(container, title, options, opts = {}) {
       } else if (e.key === "Escape" && options.some(o => o.value === BACK)) {
         e.preventDefault();
         finish(BACK);
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      } else if (ARROWS[e.key]) {
         e.preventDefault();
         const enabled = buttons.filter(b => !b.disabled);
         if (!enabled.length) return;
         const i = enabled.indexOf(document.activeElement);
-        const next = e.key === "ArrowDown" ? i + 1 : i - 1;
-        enabled[(next + enabled.length) % enabled.length]?.focus();
+        // 見た目で その 向きに ある ボタンへ。その 向きに 無ければ 並び順で 次・前へ（はしから 反対の はしへ 回る）
+        const to = i >= 0 ? nearestInDir(enabled[i], enabled, ARROWS[e.key]) : null;
+        if (to) { to.focus(); to.scrollIntoView({ block: "nearest" }); return; }
+        const fwd = e.key === "ArrowDown" || e.key === "ArrowRight";
+        const next = i < 0 ? 0 : fwd ? i + 1 : i - 1;
+        const b = enabled[(next + enabled.length) % enabled.length];
+        b?.focus();
+        b?.scrollIntoView({ block: "nearest" });
       }
     }
     addEventListener("keydown", onKey);
@@ -235,16 +276,20 @@ export function choose(container, title, options, opts = {}) {
     opts.signal?.addEventListener("abort", () => finish(opts.signal.reason), { once: true });
 
     let done = false;
-    function finish(value) {
+    // interruptChoose(container, err)：外から 打ち切って err を 投げる（武器屋で カードを タップして 交代）
+    const interrupt = err => finish(undefined, err);
+    container.chooseInterrupt = interrupt;
+    function finish(value, err = null) {
       if (done) return;
       done = true;
+      if (container.chooseInterrupt === interrupt) delete container.chooseInterrupt;
       removeEventListener("keydown", onKey);
       if (picking === me) { picking = null; applyPicking(); }
       // 施設の あいさつ（openPanel の greet）は 最初の 選択で 消す
       const log = container.closest(".m-panel")?.querySelector(".m-log[data-greet]");
       if (log) { if (log.textContent === log.dataset.greet) log.textContent = ""; delete log.dataset.greet; }
       container.innerHTML = "";
-      resolve(value);
+      if (err) reject(err); else resolve(value);
     }
     // はじめの カーソル：opts.focus（選択肢の value）が あれば それ、なければ 最初の 選べる ボタン
     const focusOpt = opts.focus != null ? options.find(o => o.value === opts.focus && !o.disabled) : null;
@@ -254,6 +299,44 @@ export function choose(container, title, options, opts = {}) {
         : buttons[shown.indexOf(focusOpt)];
     (focusEl ?? buttons.find(b => !b.disabled) ?? document.querySelector("#party .pcard.pickable"))?.focus({ preventScroll: true });
   });
+}
+
+/**
+ * 画面の 上に 小さな 窓を 重ねて「はい／いいえ」を 聞く（下の 画面は 暗く して 見せた まま）。
+ * はい → true、いいえ・Esc → false。窓の 外を タップしても 何も しない
+ */
+/** container で 待っている choose() を 打ち切り、err を 投げさせる（待っていなければ 何もしない） */
+export function interruptChoose(container, err) {
+  container.chooseInterrupt?.(err);
+}
+
+export async function confirmWindow(message, { yes = "はい", no = "いいえ" } = {}) {
+  return (await popWindow(message, [
+    { label: yes, value: true },
+    { label: no, value: BACK },
+  ])) === true;
+}
+
+/** 画面の 上に 小さな 窓を 重ねて お知らせを 出す（OK か Esc で とじる） */
+export async function messageWindow(message, ok = "OK") {
+  await popWindow(message, [{ label: ok, value: BACK }], "pop-one");
+}
+
+/** 上に 重ねる 窓の 共通部分。選んだ value を 返す（Esc は BACK） */
+async function popWindow(message, options, cls = "") {
+  const prev = document.activeElement;
+  const back = document.createElement("div");
+  back.className = "pop-back";
+  back.innerHTML = `<div class="window pop" role="dialog" aria-modal="true"><p class="pop-msg"></p><div class="cmd pop-cmd ${cls}"></div></div>`;
+  back.querySelector(".pop-msg").textContent = message;
+  document.body.append(back);
+  pushModal();
+  // 窓の 外（暗い 幕）を タップしても 何も しない。ボタンを 押すまで 下の 画面・カードは さわれない
+  const r = await choose(back.querySelector(".pop-cmd"), "", options);
+  popModal();
+  back.remove();
+  prev?.focus?.({ preventScroll: true });
+  return r;
 }
 
 export async function yesNo(container, title) {

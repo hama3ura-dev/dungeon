@@ -7,7 +7,7 @@ import {
   giveItem, removeItem, recalc, sellPrice, buyPrice, identifyFee, itemName, itemDesc,
   canEquip, toggleEquip, isEquipment, MAX_ITEMS,
 } from "./inventory.js";
-import { choose, BACK, yesNo, fixAvatars, renderParty } from "./ui.js";
+import { choose, BACK, confirmWindow, messageWindow, setCardTap, interruptChoose, fixAvatars, renderParty } from "./ui.js";
 import { charHeaderHtml, itemsHtml, equipMenu } from "./itemmenu.js";
 
 // 「買う」の 種類（SHOP_STOCK を この 順に 分けて 見せる）
@@ -31,13 +31,36 @@ export async function shop(p) {
     const c = await choose(p.cmd, "", [
       ...state.party.map(c => ({ label: c.name, value: c, char: c, note: `${JOBS[c.job].name}　持ち物 ${c.items.length}/${MAX_ITEMS}` })),
       { label: "店を出る", value: BACK },
-    ]);
+    ], { glow: false });   // 入った ときは カードを 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (c === BACK) return;
-    await charShop(p, c);
+    if (!p.log.dataset.greet) p.log.textContent = "";   // 前の 人の 店主の 言葉は 消す（入った ときの あいさつは choose が 消す）
+    // 買い物の 途中で 下の カードを タップすると、その人が 入り直した 形で 交代する
+    let who = c;
+    while (who) who = await charShop(p, who);
   }
 }
 
+/* 買い物の 途中で 別の 人に 交代する 合図（choose() を 打ち切って 投げる） */
+class SwitchShopper { constructor(to) { this.to = to; } }
+
+/** c の 買い物。もどる で null、カードで 交代したら その人を 返す */
 async function charShop(p, c) {
+  const restore = setCardTap(x => {
+    if (x !== c && state.party.includes(x)) interruptChoose(p.cmd, new SwitchShopper(x));
+  });
+  try {
+    await shopping(p, c);
+    return null;
+  } catch (e) {
+    if (!(e instanceof SwitchShopper)) throw e;
+    p.log.textContent = `店主「おっ、次は ${e.to.name}かい。らっしゃい！」`;
+    return e.to;
+  } finally {
+    restore();
+  }
+}
+
+async function shopping(p, c) {
   const draw = () => {
     p.body.innerHTML = charHeaderHtml(c) + itemsHtml(c) + `<p class="gold">所持金 ${state.gold} G</p>`;
     fixAvatars(p.body);
@@ -71,29 +94,37 @@ async function charShop(p, c) {
           { label: "もどる", value: BACK },
         ]);
         if (kind === BACK) break;
-        id = await choose(p.cmd, `${kind.label}を 買う？（所持金 ${state.gold} G）`, [
-          ...SHOP_STOCK.filter(kind.match).map(id => {
-            const d = ITEMS[id];
-            const it = { id };
-            const usable = !isEquipment(it) || canEquip(c, it);
-            return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
-                     note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
-          }),
-          { label: "もどる", value: BACK },
-        ]);
+        // 品物を 選ぶ → 確かめる（いいえ なら 同じ 品物の 一覧に もどる）
+        while (true) {
+          id = await choose(p.cmd, `${kind.label}を 買う？（所持金 ${state.gold} G）`, [
+            ...SHOP_STOCK.filter(kind.match).map(id => {
+              const d = ITEMS[id];
+              const it = { id };
+              const usable = !isEquipment(it) || canEquip(c, it);
+              return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
+                       note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
+            }),
+            { label: "もどる", value: BACK },
+          ], { focus: id === BACK ? null : id });   // いいえ で もどったら その 品物に カーソル
+          if (id === BACK) break;
+          if (await confirmWindow(`${ITEMS[id].name}を ${buyPrice(id)} G で 買いますか？`)) break;
+        }
         if (id !== BACK) break;
       }
       if (id === BACK) continue;
       state.gold -= buyPrice(id);
       giveItem(c, id);
       const it = c.items[c.items.length - 1];
-      p.log.textContent = `店主「まいどあり！ ${ITEMS[id].name}だ」`;
+      // 買えた ことは 窓で 知らせる（下の 画面には 残さない）。装備できる 品は 同じ 窓で 装備も 聞く
+      p.log.textContent = "";
+      draw();                                  // 持ち物・所持金を 先に 新しく しておく
+      const thanks = `店主「まいどあり！ ${ITEMS[id].name}だ」`;
       if (isEquipment(it) && canEquip(c, it)) {
-        draw();
-        if (await yesNo(p.cmd, "すぐに 装備する？")) {
-          toggleEquip(c, it);
-          p.log.textContent = `${c.name}は ${itemName(it)}を そうびした。`;
+        if (await confirmWindow(`${thanks}\nすぐに 装備しますか？`)) {
+          toggleEquip(c, it);   // 確認窓で 決めたので、そうびした という メッセージは 出さない
         }
+      } else {
+        await messageWindow(thanks);
       }
     }
 
@@ -107,9 +138,16 @@ async function charShop(p, c) {
       ]);
       if (it === BACK) continue;
       const price = sellPrice(it), name = itemName(it);
+      p.log.textContent = `店主「${name}か。${price} G で 買い取ろう」`;
+      if (!await confirmWindow(`${name}を ${price} G で 売りますか？${it.eq ? "\n（装備を はずして 売ります）" : ""}`)) {
+        p.log.textContent = "店主「そうかい。また 来な」";
+        continue;
+      }
       removeItem(c, it);
       state.gold += price;
-      p.log.textContent = `店主「${name}か。${price} G で 買い取ろう」`;
+      p.log.textContent = "";                 // 売れた ことは 窓で 知らせる（下の 画面には 残さない）
+      draw();                                  // 持ち物・所持金を 先に 新しく しておく
+      await messageWindow(`店主「まいどあり！ ${name}は たしかに 買い取ったぜ」`);
     }
 
     /* ---------- 鑑定 ---------- */

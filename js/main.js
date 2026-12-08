@@ -72,7 +72,7 @@ if (back) {
   if (loaded && state.where === "dungeon" && MAPS[state.pos.map] && state.pos.x != null) setTimeout(resumeDungeon);
   else goTown(loaded
     ? "セーブデータを 読み込んだ。"
-    : "ようこそ、城下町へ。まずは お城で 王に 会おう。");
+    : "ようこそ、城下町 ルーメンへ。");             // する ことは 街の 画面の「目的」に 出る
 }
 
 /* ================= 街 ================= */

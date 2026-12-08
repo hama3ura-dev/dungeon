@@ -6,6 +6,7 @@
 //   state.party     ↑の id から引いたキャラクターの配列（読み取り専用）
 //   state.gold      所持金（パーティー共通）
 //   state.storage   酒場の 倉庫に あずけた アイテム（{ id, known } の 配列）
+//   state.bank      酒場の 倉庫に あずけた お金（全滅しても 減らない。使うときは 酒場で ひきだす）
 //   state.visited   オートマップで歩いたマス（階ごと）
 //   state.where     今 いる 所："town"（街）/ "dungeon"（塔の 中。場所は state.pos の 階・x・y・向き）
 //                   キャンプを とじた とき・中断した ときの オートセーブで 塔の 中に いれば、とちゅうから で 塔から 再開
@@ -33,6 +34,7 @@ function freshState() {
     partyIds: [],
     storage: [],          // 酒場の 倉庫に あずけた アイテム（パーティー共通。js/storage.js）
     gold: 0,              // はじめは 0G。お城で 王に 報告すると ほうびが もらえる
+    bank: 0,              // 酒場の 倉庫に あずけた お金（全滅しても 減らない。js/storage.js）
     where: "town",        // 今 いる 所（"town" / "dungeon"）。とちゅうから 再開する 場所
     pos: { map: "b1f", x: null, y: null, dir: 0 },   // 塔の 中の 場所（階・x・y・向き 0北 1東 2南 3西。y は 下が 0）
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
@@ -82,6 +84,10 @@ export function save() {
 }
 export function hasSave() {
   try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; }
+}
+/** セーブデータを 消す（タイトルで「はじめから」を 選び、確認で「はい」を 押した とき） */
+export function deleteSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* 使えない ときは 何も しない */ }
 }
 export function load() {
   try {
