@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>セーブの 書き出し・復元</title>
+<!--
+  セーブデータ（localStorage の mygame-dungeon-save-v2）を テキストに して 外に 取っておき、
+  あとで 貼りつけて もどす ページ。メモ帳に 貼れる ように、英字（A〜Z a〜z）だけ・1行 53文字で 改行する。
+
+  テキストの 中身（英字に する 前）：
+    1バイト目   形式の 版（今は 1）
+    2〜5バイト  セーブ（JSON）の CRC32。もどす ときに 1文字でも ちがえば 気づける
+    6バイト目〜 セーブ（JSON）を deflate で 圧縮した もの
+  英字への しかた：9バイトずつ 52進数の 13文字に する（最後の あまりは 表の 文字数。LETTERS_FOR）。
+  英字 以外（空白・改行・記号）は 読むときに 無視する。「====」の 行が あれば、その 間だけを 読む。
+
+  セーブは ゲームと 同じ サーバー（同じ http://localhost:ポート）で 開いた ときだけ 共有される。
+
+  開き方（PowerShell）:
+    python tools\serve.py
+    → http://localhost:8770/tools/save/
+-->
+<base href="../../">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { height: auto; min-height: 100%; }
+  body { padding: 12px; font-size: 15px; max-width: 640px; margin: 0 auto; box-sizing: border-box; }
+  h1 { font-size: 20px; margin: 4px 0 12px; color: var(--torch); }
+  section { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px 10px; margin-bottom: 12px; background: var(--stone); }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--torch); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  button, label.file {
+    font: inherit; color: var(--bone); background: var(--stone-2); cursor: pointer;
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px;
+  }
+  button:hover:not(:disabled), label.file:hover { border-color: var(--torch); color: var(--torch); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.warn { border-color: var(--blood); }
+  label.file input { display: none; }
+  textarea {
+    width: 100%; box-sizing: border-box; min-height: 9em; resize: vertical;
+    font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.4;
+    color: var(--bone); background: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+  }
+  .sum { margin: 0; font-size: 14px; line-height: 1.6; }
+  .sum .dim, .note { color: var(--ash); font-size: 12px; }
+  .note { margin: 6px 0 0; }
+  .msg { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; }
+  .msg.ok { color: #9be39b; }
+  .msg.err { color: #ff8a80; }
+  p.foot { color: var(--ash); font-size: 12px; margin: 0; }
+  p.foot a { color: var(--ash); }
+</style>
+</head>
+<body>
+
+<h1>セーブの 書き出し・復元</h1>
+
+<section>
+  <h2>今の セーブ</h2>
+  <div id="now" class="sum"></div>
+</section>
+
+<section>
+  <h2>テキストに する</h2>
+  <div class="row">
+    <button id="make" type="button">テキストに する</button>
+    <button id="copy" type="button" disabled>コピー</button>
+    <button id="file" type="button" disabled>.txt で 保存</button>
+  </div>
+  <textarea id="out" readonly placeholder="「テキストに する」を 押すと ここに 出る"></textarea>
+  <p class="msg" id="outMsg"></p>
+  <p class="note">メモ帳に そのまま 貼れます。「====」の 行も いっしょに 取っておいて ください。</p>
+</section>
+
+<section>
+  <h2>テキストから もどす</h2>
+  <textarea id="in" placeholder="取っておいた テキストを ここに 貼りつける（「====」の 行ごと）"></textarea>
+  <div class="row">
+    <label class="file">.txt を 開く<input id="open" type="file" accept=".txt,text/plain"></label>
+    <button id="read" type="button">読みとる</button>
+  </div>
+  <div id="peek" class="sum"></div>
+  <div class="row">
+    <button id="apply" type="button" class="warn" disabled>この セーブで 上書きする</button>
+    <button id="undo" type="button" disabled>上書きする 前に もどす</button>
+  </div>
+  <p class="msg" id="inMsg"></p>
+  <p class="note">上書きする ときは 今の セーブを 1つだけ 取っておきます（「上書きする 前に もどす」で もどせる）。</p>
+</section>
+
+<p class="foot"><a href="tools/">← メニュー</a>　<a href="./">ゲームへ</a></p>
+
+<script type="module">
+import { JOBS } from "./js/jobs.js";
+
+const SAVE_KEY = "mygame-dungeon-save-v2";          // js/state.js と 同じ
+const BACKUP_KEY = SAVE_KEY + "-text-backup";        // 上書きする 前の セーブ
+const FORMAT = 1;
+const HEAD = "==== Misskeyの塔 セーブ", TAIL = "==== ここまで ====";
+const PER_GROUP = 8, GROUPS_PER_LINE = 6;            // 8文字 × 6 ＝ 1行 53文字（空白 こみ）
+
+const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- 英字（52文字）⇔ バイト
+
+const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+const BASE = 52n;
+// k バイトを 表すのに いる 文字数（52^n ≥ 256^k に なる いちばん 小さい n）。k ごとに ちがう 数なので、読むときに 逆に 引ける
+const LETTERS_FOR = [0];
+for (let k = 1; k <= 9; k++) { let n = 1; while (52n ** BigInt(n) < 256n ** BigInt(k)) n++; LETTERS_FOR.push(n); }
+const BYTES_FOR = new Map(LETTERS_FOR.map((n, k) => [n, k]));
+
+function toLetters(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 9) {
+    const chunk = bytes.subarray(i, i + 9);
+    let v = 0n;
+    for (const b of chunk) v = (v << 8n) | BigInt(b);
+    const part = [];
+    for (let n = LETTERS_FOR[chunk.length]; n > 0; n--) { part.push(ABC[Number(v % BASE)]); v /= BASE; }
+    s += part.reverse().join("");
+  }
+  return s;
+}
+
+function fromLetters(s) {
+  const out = [];
+  for (let i = 0; i < s.length; i += 13) {
+    const part = s.slice(i, i + 13);
+    const k = BYTES_FOR.get(part.length);
+    if (k == null) throw new Error("文字の 数が 合いません（どこかが 欠けて いる か 多すぎ）");
+    let v = 0n;
+    for (const ch of part) v = v * BASE + BigInt(ABC.indexOf(ch));
+    if (v >= 256n ** BigInt(k)) throw new Error("テキストが こわれて います（文字の まちがい）");
+    for (let j = k - 1; j >= 0; j--) out.push(Number((v >> BigInt(j * 8)) & 0xffn));
+  }
+  return new Uint8Array(out);
+}
+
+// ---------------------------------------------------------------- 圧縮・チェック
+
+async function pipe(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function encode(json) {
+  const raw = new TextEncoder().encode(json);
+  const packed = await pipe(raw, new CompressionStream("deflate-raw"));
+  const bytes = new Uint8Array(5 + packed.length);
+  bytes[0] = FORMAT;
+  new DataView(bytes.buffer).setUint32(1, crc32(raw));
+  bytes.set(packed, 5);
+  return toLetters(bytes);
+}
+
+async function decode(text) {
+  // 「====」の 行が あれば その 間だけ、無ければ ぜんぶ。英字 以外は 無視
+  const lines = text.split(/\r?\n/);
+  const marks = lines.map((l, i) => (l.trim().startsWith("====") ? i : -1)).filter(i => i >= 0);
+  const body = marks.length >= 2 ? lines.slice(marks[0] + 1, marks[1]).join("") : marks.length === 1 ? lines.slice(marks[0] + 1).join("") : text;
+  const letters = body.replace(/[^A-Za-z]/g, "");
+  if (!letters) throw new Error("英字が ありません（テキストを 貼りつけて ください）");
+  const bytes = fromLetters(letters);
+  if (bytes.length < 6) throw new Error("テキストが 短すぎます");
+  if (bytes[0] !== FORMAT) throw new Error(`知らない 形式です（版 ${bytes[0]}）`);
+  const want = new DataView(bytes.buffer).getUint32(1);
+  let raw;
+  try { raw = await pipe(bytes.subarray(5), new DecompressionStream("deflate-raw")); }
+  catch { throw new Error("テキストが こわれて います（文字の まちがい・抜け）"); }
+  if (crc32(raw) !== want) throw new Error("テキストが こわれて います（チェックが 合わない）");
+  const json = new TextDecoder().decode(raw);
+  const data = JSON.parse(json);
+  if (!data || typeof data !== "object" || !Array.isArray(data.roster)) throw new Error("この ゲームの セーブでは ありません");
+  return json;
+}
+
+function wrap(letters, stamp) {
+  const groups = letters.match(new RegExp(`.{1,${PER_GROUP}}`, "g")) || [];
+  const lines = [];
+  for (let i = 0; i < groups.length; i += GROUPS_PER_LINE) lines.push(groups.slice(i, i + GROUPS_PER_LINE).join(" "));
+  return [`${HEAD} ${stamp} ====`, ...lines, TAIL].join("\r\n");   // メモ帳 向けに CRLF
+}
+
+// ---------------------------------------------------------------- 表示
+
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const pad = n => String(n).padStart(2, "0");
+const stampOf = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+function summary(json) {
+  const d = JSON.parse(json);
+  const party = (d.partyIds || []).map(id => d.roster.find(c => c.id === id)).filter(Boolean);
+  const who = c => `${esc(c.name ?? c.profile?.name ?? "？")}（${esc(JOBS[c.job]?.name ?? c.job ?? "")} Lv${c.level ?? "?"}）`;
+  const where = d.where === "dungeon" ? `塔の 中（${esc((d.pos?.map || "").toUpperCase())}）` : "街";
+  const bosses = Object.keys(d.flags?.bosses || {}).length;
+  return `パーティー：${party.length ? party.map(who).join("・") : "（だれも いない）"}<br>`
+       + `酒場の 登録：${d.roster.length}人　所持金：${d.gold ?? 0}G　倉庫：${d.bank ?? 0}G<br>`
+       + `いる 所：${where}　倒した ボス：${bosses}${d.flags?.cleared ? "　クリア済み" : ""}<br>`
+       + `<span class="dim">${(json.length / 1024).toFixed(1)} KB</span>`;
+}
+
+function showNow() {
+  const json = localStorage.getItem(SAVE_KEY);
+  $("now").innerHTML = json ? safe(() => summary(json), "（セーブは あるが 読めない）") : "セーブデータが ありません";
+  $("make").disabled = !json;
+  $("undo").disabled = !localStorage.getItem(BACKUP_KEY);
+}
+function safe(f, fallback) { try { return f(); } catch { return fallback; } }
+
+function message(el, text, ok) { el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+
+// ---------------------------------------------------------------- 書き出す
+
+const crlf = s => s.replace(/\r?\n/g, "\r\n");   // textarea に 入れると 改行が \n に なるので、メモ帳 向けに もどす
+
+$("make").onclick = async () => {
+  const json = localStorage.getItem(SAVE_KEY);
+  if (!json) return;
+  try {
+    const letters = await encode(json);
+    $("out").value = wrap(letters, stampOf());
+    $("out").rows = Math.min(20, $("out").value.split("\n").length + 1);
+    $("copy").disabled = $("file").disabled = false;
+    message($("outMsg"), `${letters.length} 文字（もとの セーブ ${json.length} 文字）`, true);
+  } catch (e) {
+    message($("outMsg"), "テキストに できませんでした：" + e.message, false);
+  }
+};
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(crlf($("out").value)); message($("outMsg"), "コピーしました。メモ帳に 貼りつけて 保存して ください", true); }
+  catch { $("out").select(); message($("outMsg"), "コピーできませんでした。選んだ 文字を Ctrl+C で コピーして ください", false); }
+};
+
+$("file").onclick = () => {
+  const d = new Date();
+  const name = `misskey-tower-save-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([crlf($("out").value) + "\r\n"], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  message($("outMsg"), name + " を 保存しました", true);
+};
+
+// ---------------------------------------------------------------- もどす
+
+let pending = null;   // 読みとった セーブ（JSON）
+
+async function readIn() {
+  pending = null;
+  $("apply").disabled = true;
+  $("peek").innerHTML = "";
+  try {
+    pending = await decode($("in").value);
+    $("peek").innerHTML = summary(pending);
+    $("apply").disabled = false;
+    message($("inMsg"), "読みとれました。中身を 確かめて「この セーブで 上書きする」を 押して ください", true);
+  } catch (e) {
+    message($("inMsg"), e.message, false);
+  }
+}
+$("read").onclick = readIn;
+$("in").addEventListener("input", () => { pending = null; $("apply").disabled = true; $("peek").innerHTML = ""; $("inMsg").textContent = ""; });
+
+$("open").onchange = async () => {
+  const f = $("open").files[0];
+  if (!f) return;
+  $("in").value = await f.text();
+  $("open").value = "";
+  readIn();
+};
+
+$("apply").onclick = () => {
+  if (!pending) return;
+  const now = localStorage.getItem(SAVE_KEY);
+  if (now && !confirm("今の セーブを この セーブで 上書きします。よろしいですか？\n（今の セーブは 1つだけ 取っておきます）")) return;
+  try {
+    if (now) localStorage.setItem(BACKUP_KEY, now);
+    localStorage.setItem(SAVE_KEY, pending);
+    message($("inMsg"), "上書きしました。ゲームで「とちゅうから」を 選ぶと この セーブで 遊べます", true);
+  } catch (e) {
+    message($("inMsg"), "保存できませんでした：" + e.message, false);
+  }
+  showNow();
+};
+
+$("undo").onclick = () => {
+  const b = localStorage.getItem(BACKUP_KEY);
+  if (!b || !confirm("上書きする 前の セーブに もどします。よろしいですか？")) return;
+  localStorage.setItem(SAVE_KEY, b);
+  localStorage.removeItem(BACKUP_KEY);
+  message($("inMsg"), "上書きする 前の セーブに もどしました", true);
+  showNow();
+};
+
+window.addEventListener("storage", showNow);   // ゲームを 別の タブで 遊んで セーブした とき
+showNow();
+</script>
+</body>
+</html>
