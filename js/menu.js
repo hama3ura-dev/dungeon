@@ -61,7 +61,7 @@ export async function openCamp(title = "キャンプ", opts = {}) {
       { label: `BGM：${bgmEnabled() ? "ON" : "OFF"}`, value: "bgm", note: "音楽を 鳴らす・止める" },
       ...(opts.inDungeon ? [{ label: "中断する", value: "suspend", note: "ここで セーブして タイトルへ" }] : []),
       { label: "とじる",   value: BACK, note: "Esc（とじると オートセーブ）" },
-    ]);
+    ], { cardNav: true });   // 矢印キーで 下の カードへも 行ける（Enter で ステータス画面）
     if (cmd === BACK) { p.close(); return; }
 
     if (cmd === "bgm") setBgm(!bgmEnabled());

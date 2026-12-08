@@ -24,10 +24,12 @@ let groups = [];          // [{ def, members: [モンスター, ...] }]
  * @param opts.intro    最初に出すメッセージ（ボス戦など）
  * @param opts.treasure { rate: 0.35, table: [{ id, weight }, ...] } 勝ったときの宝箱
  * @param opts.noFlee   true なら逃げられない
- * @returns "win" | "fled" | "lost"
+ * @param opts.intro が ある 戦闘（ボス・宝箱の 番人）では、モンスターは にげない
+ * @returns "win" | "fled" | "lost"（モンスターが みんな にげた ときも "win"。経験値・ゴールド・宝箱は なし）
  */
 export async function startBattle(encounter, opts = {}) {
   chestShown = false;
+  enemiesMayFlee = !opts.intro;          // ボス戦・宝箱の 番人では モンスターは にげない
   groups = encounter.map(e => ({
     def: MONSTERS[e.id],
     members: Array.from({ length: e.count }, () => makeMonster(MONSTERS[e.id])),
@@ -75,6 +77,8 @@ export async function startBattle(encounter, opts = {}) {
       if (thief) await log(`${thief.name}が にげみちを さがしている。`, 450);
       if (chance(RULES.fleeChance(party, allEnemies().filter(alive), fleeFails))) {
         playSe("flee");
+        groups = [];                                   // にげきったら モンスターの 絵を 消す（finish の refresh でも 描かない）
+        refresh();
         await log("うまく にげきった！", 700);
         return finish("fled", opts);
       }
@@ -84,8 +88,10 @@ export async function startBattle(encounter, opts = {}) {
     }
 
     /* --- 3. 敵の行動を決める --- */
+    //    弱った・相手が ずっと 強い モンスターは、その ターン にげようと する ことが ある（wantsToFlee）
     const enemyPlan = (round === 1 && surprise === "party") ? [] :
-      allEnemies().filter(m => alive(m) && !m.status.sleep).map(m => ({ type: "fight", actor: m }));
+      allEnemies().filter(m => alive(m) && !m.status.sleep)
+        .map(m => ({ type: wantsToFlee(m) ? "escape" : "fight", actor: m }));
 
     /* --- 4. 素早さ順に並べて実行 --- */
     for (const p of plan) if (p.type === "defend") p.actor.defending = true;
@@ -123,10 +129,26 @@ function makeMonster(def) {
     spells: def.spells ?? null, castChance: def.castChance ?? 50,   // 呪文（いくつも 持てる。MPを 使う）
     mp: def.mp ?? 0, maxMp: def.mp ?? 0,
     exp: def.exp, gold: rand(def.gold[0], def.gold[1]),
+    flee: def.flee ?? 25,                                    // にげる 確率（%。0 なら にげない）
     status: {},
   };
 }
 const allEnemies = () => groups.flatMap(g => g.members);
+
+/* ---------- モンスターが にげる ----------
+   条件（どちらか）：HPが 最大の 1/4 以下 ／ パーティーの 平均レベルが モンスターの レベル + FLEE_LEVEL_GAP 以上。
+   条件に あう ターンに、モンスターの flee%（省略で 25%）で にげる。flee: 0 の モンスターは にげない。
+   にげた モンスターは 戦闘から いなくなり、その 経験値・ゴールドは もらえない */
+let enemiesMayFlee = true;
+const FLEE_LEVEL_GAP = 5;
+function wantsToFlee(m) {
+  if (!enemiesMayFlee || !m.flee) return false;
+  const party = state.party.filter(alive);
+  const avg = party.reduce((s, c) => s + c.level, 0) / Math.max(1, party.length);
+  const weak = m.hp <= m.maxHp / 4;
+  const outmatched = avg >= m.level + FLEE_LEVEL_GAP;
+  return (weak || outmatched) && chance(m.flee);
+}
 const groupOf = m => groups.find(g => g.members.includes(m));
 const aliveGroups = () => groups.filter(g => g.members.some(alive));
 let groupPick = null;   // 敵を 選んでいる あいだ：モンスターの 絵を タップしたときの 処理（chooseGroup）
@@ -179,9 +201,16 @@ function flash(target) {
   fig.classList.add("hit");
 }
 
+/** 戦闘の メッセージを 1行 足す。text は 文字か、[文字, { hit: 数 }, 文字 …] の 配列（hit は 赤の 太字） */
 async function log(text, ms = 520) {
   const line = document.createElement("div");
-  line.textContent = text;
+  for (const part of [text].flat()) {
+    if (typeof part === "string") { line.append(part); continue; }
+    const s = document.createElement("b");
+    s.className = "hit";
+    s.textContent = part.hit;
+    line.append(s);
+  }
   ui.log.append(line);
   while (ui.log.children.length > 5) ui.log.firstChild.remove();
   await waitOrSkip(ms);
@@ -307,6 +336,14 @@ async function run(a) {
 
   if (a.type === "defend") {
     await log(`${c.name}は みを まもっている。`, 380);
+    return;
+  }
+
+  if (a.type === "escape") {                         // モンスターが にげる：グループから はずす
+    const g = groupOf(c);
+    g.members.splice(g.members.indexOf(c), 1);
+    refresh();
+    await log(`${c.name}は にげだした！`, 500);
     return;
   }
 
@@ -491,7 +528,8 @@ async function hurt(tgt, n, element = null) {
   playSe(tgt.isEnemy ? "attack" : "damage");          // 敵に 当てた「ガッ」／ 味方が 受けた「ドスッ」
   flash(tgt);
   refresh();
-  await log(`${tgt.name}に ${n} のダメージ！`);
+  // 仲間が 受けた ダメージは 数字を 赤の 太字に（敵へは ふつうの 文字）
+  await log(tgt.isEnemy ? `${tgt.name}に ${n} のダメージ！` : [`${tgt.name}に `, { hit: n }, " のダメージ！"]);
   if (tgt.hp === 0) {
     tgt.status = {};
     tgt.defending = false;
@@ -580,7 +618,7 @@ async function endOfRound() {
 
 function check() {
   if (!state.party.some(alive)) return "lost";
-  if (!allEnemies().some(alive)) return "win";
+  if (!allEnemies().some(alive)) return allEnemies().length ? "win" : "gone";   // gone：みんな にげた
   return null;
 }
 
@@ -590,7 +628,10 @@ async function finish(result, opts) {
   // 勝ったあとの 宝箱の 画面に「ぼうぎょ」が 出ないよう、ここで 先に 消す
   for (const c of state.party) c.defending = false;
   refresh();
-  if (result === "win") {
+  if (result === "gone") {                           // モンスターが みんな にげた：経験値・ゴールド・宝箱は なし
+    await log("モンスターは みんな にげていった。", 800);
+    result = "win";                                  // 街・塔の 側では 勝ちと 同じ（玄室も 片づいた ことに なる）
+  } else if (result === "win") {
     const exp = allEnemies().reduce((s, m) => s + m.exp, 0);
     const gold = allEnemies().reduce((s, m) => s + m.gold, 0);
     const winners = state.party.filter(alive);
@@ -631,12 +672,13 @@ async function finish(result, opts) {
 
 /* ================= 戦闘のあとの 宝箱と わな ================= */
 
-// わなの 種類（weight は 出やすさ、minFloor はその階から 出る）
+// わなの 種類（weight は 出やすさ、minFloor はその階から 出る、
+// disarm は はずしやすさ：＋で やさしい、−で むずかしい（%、rules.js の trapDisarmChance に 足す））
 const TRAPS = [
-  { id: "needle", name: "どくばり", weight: 4, minFloor: 1 },
-  { id: "bomb",   name: "ばくだん", weight: 3, minFloor: 1 },
-  { id: "gas",    name: "どくガス", weight: 2, minFloor: 2 },
-  { id: "alarm",  name: "けいほう", weight: 2, minFloor: 2 },
+  { id: "needle", name: "どくばり", weight: 4, minFloor: 1, disarm:  10 },
+  { id: "bomb",   name: "ばくだん", weight: 3, minFloor: 1, disarm: -15 },
+  { id: "gas",    name: "どくガス", weight: 2, minFloor: 2, disarm:   0 },
+  { id: "alarm",  name: "けいほう", weight: 2, minFloor: 2, disarm: -20 },
 ];
 
 // 「けいほう」の わなが 鳴ったら true（main.js が 続けて 戦闘を 起こす）
@@ -678,6 +720,7 @@ async function treasure(t, winners) {
     ? pickWeighted(TRAPS.filter(x => x.minFloor <= floor)) : null;
   const inspected = new Set();          // しらべた人（1人 1回まで）
   let hint = "";                        // しらべて わかったこと
+  let trapKnown = false;                // しらべて わなの 種類が わかった（はずしやすく なる）
 
   showChest("closed");
   await log("たからばこを みつけた！", 600);
@@ -689,14 +732,15 @@ async function treasure(t, winners) {
       ...state.party.filter(alive).map(c => ({ label: c.name, value: c, char: c,
         disabled: done(c), note: `${rate(c)}${done(c) ? "　もう しらべた" : ""}` })),
       { label: "もどる", value: BACK },
-    ], { focus: thief });
+    ], { focus: thief, glow: false });   // 全員は 光らせず、カーソルの ある 盗賊だけ オレンジ
   };
   const skill = r => r >= 70 ? "とくい" : r >= 40 ? "ふつう" : "にがて";
 
   while (true) {
     const cmd = await choose(ui.cmd, `たからばこ${hint ? "（" + hint + "）" : ""}`, [
       { label: "わなを しらべる", value: "inspect", note: "盗賊が とくい" },
-      { label: "わなを はずす",   value: "disarm",  note: "しっぱいすると わなが 作動（運が よければ 作動しない）" },
+      { label: "わなを はずす",   value: "disarm",
+        note: trapKnown ? `${trap.name}と わかって いるので はずしやすい` : "しっぱいすると わなが 作動（しらべて おくと はずしやすい）" },
       { label: "あける",         value: "open" },
       { label: "立ち去る",       value: "leave" },
     ]);
@@ -709,6 +753,7 @@ async function treasure(t, winners) {
       await log(`${c.name}は たからばこを しらべた……`, 500);
       if (chance(RULES.trapInspectChance(c, floor))) {
         hint = trap ? `${trap.name}の わな` : "わなは ない";
+        trapKnown = !!trap;
         await log(trap ? `「${trap.name}」の わなが しかけてある！` : "わなは なさそうだ。", 600);
       } else {
         await log("よく わからなかった。", 500);
@@ -717,11 +762,13 @@ async function treasure(t, winners) {
     }
 
     if (cmd === "disarm") {
-      const c = await who("だれが はずす？", c => skill(RULES.trapDisarmChance(c, floor)));
+      // わかって いれば わなの 難しさも 入れた 目安を 見せる（わからない ときは 人と 階だけ）
+      const c = await who("だれが はずす？", c => skill(trapKnown ? RULES.trapDisarmChance(c, floor, trap, true)
+                                                               : RULES.trapDisarmChance(c, floor)));
       if (c === BACK) continue;
       await log(`${c.name}は わなを はずそうとした……`, 500);
       if (!trap) await log("わなは かかっていなかった。", 500);
-      else if (chance(RULES.trapDisarmChance(c, floor))) await log(`${trap.name}の わなを はずした！`, 600);
+      else if (chance(RULES.trapDisarmChance(c, floor, trap, trapKnown))) await log(`${trap.name}の わなを はずした！`, 600);
       else if (chance(RULES.trapLuckChance(c))) {
         // 失敗したが、はずそうとした 人の 運で わなが 作動しなかった
         await log("しっぱいした！ ……しかし わなは うまく さどうしなかった。", 700);

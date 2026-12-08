@@ -3,7 +3,7 @@
 
 export const monsters = [
   {
-    id: "acidslime", name: "アシッドスライム", img: "img/monster/slime.svg",
+    id: "acidslime", name: "毒にゃんぷっぷ", img: "img/monster/slime.svg",
     tint: "hue-rotate(260deg) saturate(1.3)",
     level: 5, hp: [18, 24], def: 2, agi: 7, atk: [3, 7], poison: 30,
     weak: ["thunder"],
@@ -30,14 +30,14 @@ export const monsters = [
     exp: 270, gold: [20, 40],
   },
   {
-    id: "stonegolem", name: "ストーンゴーレム", img: "img/monster/golem.svg",
+    id: "stonegolem", name: "ストーンゴーレム", img: "img/monster/golem.svg", flee: 0,
     level: 7, hp: [40, 50], def: 3, agi: 4, atk: [5, 10], sleepResist: 50,
     resist: ["fire", "thunder"],
     poisonResist: 100,
     exp: 310, gold: [15, 35],
   },
   {
-    id: "skeletonknight", name: "がいこつきし", img: "img/monster/skeleton.svg",
+    id: "skeletonknight", name: "がいこつきし", img: "img/monster/skeleton.svg", flee: 0,
     tint: "sepia(1) saturate(3) hue-rotate(-15deg)",
     level: 7, hp: [32, 40], def: 3, agi: 10, atk: [5, 10], attacks: 2, sleepResist: 100,
     weak: ["holy"],
@@ -48,7 +48,7 @@ export const monsters = [
 
 // 元は6階のモンスター。3階に合わせて弱くした（この階では一番強い）
 monsters.push({
-  id: "crystalgolem", name: "クリスタルゴーレム", img: "img/monster/golem.svg",
+  id: "crystalgolem", name: "クリスタルゴーレム", img: "img/monster/golem.svg", flee: 0,
   tint: "hue-rotate(150deg) saturate(2) brightness(1.3)", size: 1.1,
   level: 8, hp: [50, 60], def: 4, agi: 5, atk: [6, 11], sleepResist: 100,
   weak: ["thunder"], resist: ["ice"],

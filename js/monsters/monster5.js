@@ -3,7 +3,7 @@
 
 export const monsters = [
   {
-    id: "phantom", name: "ファントム", img: "img/monster/ghost.svg",
+    id: "phantom", name: "ファントム", img: "img/monster/ghost.svg", flee: 0,
     tint: "hue-rotate(250deg) saturate(1.6)",
     level: 11, hp: [40, 50], def: 4, agi: 15, atk: [6, 12], sleepResist: 100,
     spell: { name: "いのちをすう", chance: 30, target: "one", dmg: [10, 16] },
@@ -12,7 +12,7 @@ export const monsters = [
     exp: 765, gold: [40, 80],
   },
   {
-    id: "irongolem", name: "アイアンゴーレム", img: "img/monster/golem.svg",
+    id: "irongolem", name: "アイアンゴーレム", img: "img/monster/golem.svg", flee: 0,
     tint: "grayscale(1) brightness(1.15) sepia(.2) hue-rotate(180deg)",
     level: 11, hp: [70, 85], def: 6, agi: 5, atk: [9, 15], sleepResist: 70,
     weak: ["thunder"], resist: ["fire"],
@@ -28,7 +28,7 @@ export const monsters = [
     exp: 925, gold: [50, 100],
   },
   {
-    id: "ghoul", name: "グール", img: "img/monster/zombie.svg",
+    id: "ghoul", name: "グール", img: "img/monster/zombie.svg", flee: 0,
     tint: "hue-rotate(180deg)",
     level: 12, hp: [65, 80], def: 5, agi: 9, atk: [8, 14], attacks: 2, poison: 50, sleepResist: 100,
     weak: ["fire", "holy"],

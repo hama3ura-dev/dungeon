@@ -1,7 +1,7 @@
 // モンスターの絵を決める（戦闘画面と tools/monster/ の 確認ページで 共通）
 //
 //   img/monster/{モンスターの id}.webp が あれば、その絵を 出す（コードの 書きかえは いらない）
-//     例：スライム（id: "slime"）→ img/monster/slime.webp
+//     例：にゃんぷっぷ（id: "slime"）→ img/monster/slime.webp
 //         巨大にゃんぷっぷ（id: "giantnyanpuppu"）→ img/monster/giantnyanpuppu.webp
 //   なければ、モンスターの 定義の img（今の 仮の SVG）を 出し、tint（色違い）を かける。
 //   専用の 絵には tint を かけない（絵の 色が そのまま 出る）。

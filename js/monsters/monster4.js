@@ -3,7 +3,7 @@
 
 export const monsters = [
   {
-    id: "bloodbat", name: "ブラッドバット", img: "img/monster/bat.svg",
+    id: "bloodbat", name: "ブラッドバット", img: "img/monster/bat.svg", flee: 40,
     tint: "hue-rotate(100deg) saturate(1.8)",
     level: 8, hp: [26, 34], def: 3, agi: 18, atk: [4, 9], attacks: 2,
     weak: ["thunder"],
@@ -49,7 +49,7 @@ export const monsters = [
 
 // 元は6階のモンスター。4階に合わせて弱くした（この階では一番強い）
 monsters.push({
-  id: "bonedragon", name: "ボーンドラゴン", img: "img/monster/dragon.svg",
+  id: "bonedragon", name: "ボーンドラゴン", img: "img/monster/dragon.svg", flee: 0,
   tint: "grayscale(1) brightness(1.4)", size: 1.1,
   level: 11, hp: [60, 72], def: 5, agi: 9, atk: [8, 14], sleepResist: 100,
   spell: { name: "しのいき", chance: 30, target: "all", dmg: [8, 14] },

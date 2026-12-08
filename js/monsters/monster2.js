@@ -3,7 +3,7 @@
 
 export const monsters = [
   {
-    id: "wolf", name: "はぐれオオカミ", img: "img/monster/wolf.svg",
+    id: "wolf", name: "はぐれオオカミ", img: "img/monster/wolf.svg", flee: 40,
     level: 3, hp: [10, 15], def: 1, agi: 14, atk: [2, 6],
     weak: ["fire"],
     exp: 75, gold: [4, 10],
@@ -16,13 +16,13 @@ export const monsters = [
     exp: 85, gold: [5, 12],
   },
   {
-    id: "goblinwarrior", name: "ゴブリンせんし", img: "img/monster/goblin.svg",
+    id: "goblinwarrior", name: "ゴブリンせんし", img: "img/monster/goblin.svg", flee: 40,
     tint: "hue-rotate(-80deg) saturate(1.4)",
     level: 4, hp: [16, 22], def: 2, agi: 10, atk: [3, 7],
     exp: 115, gold: [10, 20],
   },
   {
-    id: "ghost", name: "さまようゆうれい", img: "img/monster/ghost.svg",
+    id: "ghost", name: "さまようゆうれい", img: "img/monster/ghost.svg", flee: 0,
     level: 4, hp: [12, 18], def: 2, agi: 13, atk: [2, 6], sleepResist: 100,
     spell: { name: "のろいのこえ", chance: 25, target: "one", dmg: [4, 8] },
     weak: ["holy"],
@@ -30,7 +30,7 @@ export const monsters = [
     exp: 135, gold: [8, 18],
   },
   {
-    id: "zombie", name: "くさったしたい", img: "img/monster/zombie.svg",
+    id: "zombie", name: "くさったしたい", img: "img/monster/zombie.svg", flee: 0,
     level: 5, hp: [24, 32], def: 1, agi: 5, atk: [4, 8], poison: 25, sleepResist: 100,
     weak: ["fire", "holy"],
     poisonResist: 100,

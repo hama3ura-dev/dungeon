@@ -116,8 +116,8 @@ export async function openStatus(c, list, opts = {}) {
   } finally {
     current = null;
     p.close();
-    popModal();
     renderParty();
+    popModal();                 // カードを 描き直して から（カーソルを 元の カードへ もどす）
   }
 }
 

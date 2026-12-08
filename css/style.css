@@ -96,6 +96,7 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 #bigmap .bm-legend .lock { background: #ff5a4a; height: 3px; vertical-align: 3px; }
 #bigmap .bm-legend .elev { background: #4a4f6e; }
 #bigmap .bm-legend .dmg { background: #6a2a24; }
+#bigmap .bm-legend .dark { background: #7a7772; border: 2px solid #3b342b; }
 /* 一方通行の 扉（通ったら 黄色い 矢印）・すり抜ける 壁（通ったら 灰色の 線） */
 #bigmap .bm-legend .oneway { width: 0; height: 0; background: none; border-radius: 0; border: 5px solid transparent; border-left: 8px solid #ffd27a; vertical-align: 0; }
 #bigmap .bm-legend .slip { background: #7d776d; height: 3px; vertical-align: 3px; }
@@ -234,8 +235,9 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 }
 .b-log div:last-child { color: #fff; }
 .b-log div:not(:last-child) { color: var(--ash); }
+.b-log .hit { color: #ff5a4a; font-weight: bold; }   /* 仲間が 受けた ダメージの 数字（古い 行でも 赤の まま） */
 /* コマンド枠の 高さを 固定して、上から 詰めて ならべる。選択肢の 数が 変わっても
-   1番目の ボタン（たたかう → スライム …）が いつも 同じ 場所に 出る。多いときは 枠の 中で スクロール。
+   1番目の ボタン（たたかう → にゃんぷっぷ …）が いつも 同じ 場所に 出る。多いときは 枠の 中で スクロール。
    高さは コマンド 6個（2列×3段。説明つきの ボタン 49.5px）＋ 見出しが ぴったり 入る 大きさ */
 #battle-layer .cmd {
   grid-template-columns: 1fr 1fr; align-content: start;
@@ -421,6 +423,8 @@ td.eq { color: var(--torch); width: 1.2em; }
 .pcard.pickable { cursor: pointer; border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch), 0 0 10px rgba(231, 166, 80, .45); }
 /* カーソルの ある カード（はじめの カーソル：宝箱の わなは 盗賊 など。タップの あとでも 出るよう :focus） */
 .pcard.pickable:hover, .pcard.pickable:focus { background: rgba(231, 166, 80, .3); outline: none; }
+/* 酒場：矢印キーで 来た カード（Enter で ステータス画面） */
+.pcard[role="button"]:not(.pickable):focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); background: rgba(231, 166, 80, .3); outline: none; }
 .pcard.unpick { opacity: .35; }
 .pcard.pickable.calm { border-color: var(--line, #3a332b); box-shadow: none; }
 .pcard.pickable.calm:hover, .pcard.pickable.calm:focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); }

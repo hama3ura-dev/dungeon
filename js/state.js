@@ -10,6 +10,7 @@
 //   state.visited   オートマップで歩いたマス（階ごと）
 //   state.where     今 いる 所："town"（街）/ "dungeon"（塔の 中。場所は state.pos の 階・x・y・向き）
 //                   キャンプを とじた とき・中断した ときの オートセーブで 塔の 中に いれば、とちゅうから で 塔から 再開
+//   state.clearedRooms 今の 階で 倒した 玄室の マス（"b1f:9,6" など）。階を 移る・街に もどると 空（js/main.js）
 //   state.flags     進行状況（bosses: 倒した各階のボス / aiStopped: 藍を止めた / cleared: ゲームクリア
 //                   reported: 王に 報告した こと / won: ボスを 倒した ときの 仲間）
 
@@ -37,6 +38,7 @@ function freshState() {
     bank: 0,              // 酒場の 倉庫に あずけた お金（全滅しても 減らない。js/storage.js）
     where: "town",        // 今 いる 所（"town" / "dungeon"）。とちゅうから 再開する 場所
     pos: { map: "b1f", x: null, y: null, dir: 0 },   // 塔の 中の 場所（階・x・y・向き 0北 1東 2南 3西。y は 下が 0）
+    clearedRooms: [],     // 今の 階で 倒した 玄室（中断して 再開しても 敵は もどらない）
     visited: {},          // 階ごとの歩いたマス { b1f: ["0,0", ...], b2f: [...] }
     mapVersion: MAP_VERSION,  // 地図の 版（地図を 作り直したら MAP_VERSION を 上げる）
     flags: {},            // bosses { b1f: true, ... } / aiStopped / cleared / deepest（到達した一番高い階）

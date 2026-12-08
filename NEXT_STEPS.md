@@ -43,7 +43,7 @@
 - パーティーの並びかえ（酒場・キャンプ）、酒場から「もちもの・じゅもん」画面（`js/party.js`）
 - 宝箱（地図の a〜z）と 鍵の かかった 扉（L）：各階の 鍵が 宝箱に あり、鍵が ないと 階段の 部屋（5階は 藍の 部屋）に 入れない。中身は 各階の `chests`（書き方は mod.txt）
 - 盗賊の 役割：戦闘後の 宝箱の わな（しらべる・はずす）、キャンプでの 無料鑑定（確率）。飛び道具なら 後列からも 攻撃できる（`ranged: true`）
-  - 確率の 式は `js/rules.js`（trapChance など・appraiseChance）。わなの 種類は `js/battle.js` の TRAPS
+  - 確率の 式は `js/rules.js`（trapChance など・appraiseChance）。わなの 種類は `js/battle.js` の TRAPS（`disarm` は はずしやすさ。しらべて わかると `RULES.trapKnownBonus` ＋20%）
 - 玄室（地図の R）：踏むと かならず 戦闘、勝つと かならず 宝箱（`js/main.js` の encounter）。階を 移るか 街に もどると 敵が もどる。宝箱の 絵は `img/chest_closed.png`・`chest_open.png`（地図・確認の 窓・戦闘後 共通）
 - 属性（火・氷・雷・聖）：攻撃呪文の `element`・武器の `element`（ほのおのつるぎ 火・せいなるメイス 聖）・モンスターの `weak`／`resist`。弱点 ×1.5・効きにくい ×0.5（`js/rules.js` の ELEMENT_RATE）。わかった 弱点は `state.flags.elements` に 残り、敵を 選ぶ ボタンに 出る
   - 呪文は `tools/spells.xlsx` の 案を すべて 入れた（魔法使い 14・僧侶 16）。火：ほのおのや・ほのおのうず・ばくえん／氷：こおりのあらし・こおりのやり／雷：いなずま・いかずちのあらし／聖：ひかりのつぶて・せいなるひかり・せいなるさばき／なし：ほしふらし

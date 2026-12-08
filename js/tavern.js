@@ -41,7 +41,7 @@ async function tavernMenu(p, opts) {
       { label: "ならびかえ",     value: "order",  disabled: party.length < 2, note: "前列・後列を 入れかえる" },
       { label: "もちものを 整理する", value: "organize", disabled: !party.length, note: "ならべかえ・わたす・倉庫・未鑑定を 集める" },
       { label: "酒場を出る",     value: BACK, note: "出ると オートセーブ" },
-    ]);
+    ], { cardNav: true });   // 矢印キーで 下の カードへも 行ける（Enter で ステータス画面）
     if (cmd === BACK) return;
 
     if (cmd === "members") await membersMenu(p);
@@ -71,7 +71,7 @@ async function membersMenu(p) {
         note: auth ? `@${auth.user.username}@${auth.host} で ログイン中` : "自分（主人公）と フォロワーを 召喚" },
       { label: "URLで 召喚", value: "summon", disabled: state.roster.length >= MAX_ROSTER, note: `登録 ${state.roster.length}/${MAX_ROSTER}` },
       { label: "もどる", value: BACK },
-    ]);
+    ], { cardNav: true });
     if (cmd === BACK) return;
     if (cmd === "list") await rosterList(p);
     if (cmd === "misskey") await misskeyMenu(p);

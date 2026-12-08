@@ -122,7 +122,7 @@ export async function toolMenu(p, c, targets, redraw, opts = {}) {
       ...targets.filter(alive).map(t => ({
         label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
       { label: "もどる", value: BACK },
-    ]);
+    ], { glow: false });
     if (t === BACK) return;
   }
   const name = itemName(it);
@@ -194,17 +194,21 @@ export async function spellMenu(p, c, redraw, opts = {}) {
     const t = await choose(p.cmd, "だれに となえる？", [
       ...dead.map(t => ({ label: t.name, value: t, char: t, note: "たおれている" })),
       { label: "もどる", value: BACK },
-    ]);
+    ], { glow: false });   // カードは 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (t === BACK) return;
     targets = [t];
   } else if (s.target === "ally") {
     // パーティーに いない 人（酒場で 待つ 人）は 自分に だけ
     const allies = state.party.includes(c) ? state.party : [c];
+    // 効かない 人は 選べない（灰色）：どくけしは 毒で ない 人、回復は HPが 満タンの 人
+    const cure = s.id === "antidote";
+    const useless = t => cure ? !t.status.poison : t.hp >= t.maxHp;
     const t = await choose(p.cmd, "だれに となえる？", [
       ...allies.filter(alive).map(t => ({
-        label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+        label: t.name, value: t, char: t, disabled: useless(t),
+        note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}${useless(t) ? (cure ? "　どくでは ない" : "　HP まんたん") : ""}` })),
       { label: "もどる", value: BACK },
-    ]);
+    ], { glow: false });   // カードは 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (t === BACK) return;
     targets = [t];
   } else {

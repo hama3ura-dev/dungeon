@@ -108,6 +108,7 @@ export function renderParty(el = document.getElementById("party"), party = state
    ボタンの かわりに カードを 押して 選べる（選べる カードは 光り、選べない カードは 薄くなる）。
    パーティーに いない人（酒場で 待機中など）は ふつうの ボタンの まま。 */
 let partyShown = [];   // 画面下に 今 出ている 仲間（renderParty が 描いた 順）
+let cardNav = false;   // 選ぶ 場面 では なくても、矢印キーで カードへ 行ける（Enter で タップと 同じ。酒場：choose の opts.cardNav）
 let picking = null;    // { items: Map(キャラクター → 選択肢), pick(value) }
 
 /* ---------- 上に 重ねる 画面（ステータス画面）----------
@@ -115,8 +116,21 @@ let picking = null;    // { items: Map(キャラクター → 選択肢), pick(v
    カードで 選ぶ 状態（picking）も、閉じたら 元に もどす。 */
 let modalDepth = 0;
 const savedPicking = [];
-export function pushModal() { savedPicking.push(picking); picking = null; modalDepth++; applyPicking(); }
-export function popModal() { modalDepth--; picking = savedPicking.pop() ?? null; applyPicking(); }
+const savedFocus = [];    // 重ねる 前に カーソルが あった 所（とじたら もどす）
+export function pushModal() {
+  const el = document.activeElement;
+  const cards = [...document.querySelectorAll("#party .pcard")];
+  savedFocus.push({ el, card: cards.indexOf(el) });
+  savedPicking.push(picking); picking = null; modalDepth++; applyPicking();
+}
+export function popModal() {
+  modalDepth--; picking = savedPicking.pop() ?? null; applyPicking();
+  // カーソルを もどす（カードは 描き直されて いる ことが あるので、同じ 位置の カードへ）
+  const f = savedFocus.pop();
+  const card = f && f.card >= 0 ? document.querySelectorAll("#party .pcard")[f.card] : null;
+  const to = card?.hasAttribute("tabindex") ? card : f?.el?.isConnected ? f.el : null;
+  to?.focus?.({ preventScroll: true });
+}
 
 /* ---------- 画面下の カードを タップしたとき（選ぶ 場面 以外）----------
    ふつうは ステータス画面を 開く（main.js が onCardTap で 登録）。
@@ -144,6 +158,7 @@ function applyPicking() {
     card.classList.toggle("unpick", !!picking && !ok);
     card.classList.toggle("calm", ok && !!picking.calm);   // 光らせない（カーソルを 当てた ときだけ オレンジ）
     if (ok) { card.setAttribute("role", "button"); card.tabIndex = 0; card.title = o.note ?? ""; }
+    else if (!picking && cardNav && partyShown[i]) { card.setAttribute("role", "button"); card.tabIndex = 0; card.removeAttribute("title"); }
     else { card.removeAttribute("role"); card.removeAttribute("tabindex"); card.removeAttribute("title"); }
   });
 }
@@ -228,9 +243,11 @@ export function choose(container, title, options, opts = {}) {
       return b;
     });
 
-    // opts.glow === false：選べる カードを 光らせない（武器屋など。カーソルを 当てた ときだけ オレンジ）
-    const me = { items, pick: v => finish(v), calm: opts.glow === false };
+    // 選べる カードは 光らせない（カーソルを 当てた ときだけ オレンジ）。全員を 光らせたい ときだけ opts.glow = true
+    const me = { items, pick: v => finish(v), calm: opts.glow !== true };
     picking = items.size ? me : null;
+    // opts.cardNav：カードで 選ぶ 場面で なくても、矢印キーで 画面下の カードへ 行ける（Enter で ステータス画面。酒場）
+    if (opts.cardNav) cardNav = true;
     applyPicking();
     const myDepth = modalDepth;   // 上に 画面が 重なっている あいだは キーを 受けない
 
@@ -241,6 +258,13 @@ export function choose(container, title, options, opts = {}) {
       if (card && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         pickCard([...card.parentElement.children].indexOf(card));
+        return;
+      }
+      // 矢印で 来た カード（選ぶ 場面 では ない）：Enter で タップと 同じ（ステータス画面）
+      const navCard = opts.cardNav && document.activeElement?.closest?.("#party .pcard");
+      if (navCard && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        if (!e.repeat) navCard.click();
         return;
       }
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
@@ -258,7 +282,10 @@ export function choose(container, title, options, opts = {}) {
         finish(BACK);
       } else if (ARROWS[e.key]) {
         e.preventDefault();
-        const enabled = buttons.filter(b => !b.disabled);
+        // 動ける 先：選べる ボタンと、カードで 選べる 仲間（画面下の カードへも 矢印で 行ける）
+        const enabled = [...buttons.filter(b => !b.disabled),
+                         ...(items.size ? document.querySelectorAll("#party .pcard.pickable")
+                           : opts.cardNav ? document.querySelectorAll("#party .pcard") : [])];
         if (!enabled.length) return;
         const i = enabled.indexOf(document.activeElement);
         // 見た目で その 向きに ある ボタンへ。その 向きに 無ければ 並び順で 次・前へ（はしから 反対の はしへ 回る）
@@ -284,7 +311,9 @@ export function choose(container, title, options, opts = {}) {
       done = true;
       if (container.chooseInterrupt === interrupt) delete container.chooseInterrupt;
       removeEventListener("keydown", onKey);
-      if (picking === me) { picking = null; applyPicking(); }
+      if (picking === me) picking = null;
+      if (opts.cardNav) cardNav = false;
+      applyPicking();
       // 施設の あいさつ（openPanel の greet）は 最初の 選択で 消す
       const log = container.closest(".m-panel")?.querySelector(".m-log[data-greet]");
       if (log) { if (log.textContent === log.dataset.greet) log.textContent = ""; delete log.dataset.greet; }

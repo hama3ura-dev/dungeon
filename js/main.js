@@ -29,7 +29,11 @@ function setMode(m) {
 /* 前の戦闘から 何歩 歩いたか（戦闘が 起きたら 0 にもどす） */
 const ENCOUNTER_MAX = 30;
 let calmSteps = 0;
-const clearedRooms = new Set();       // 倒した 玄室の マス（"b1f:9,6" など）。階を 移るか 街に もどると 空に する
+/* 倒した 玄室の マス（"b1f:9,6" など。state.clearedRooms に 入れて セーブにも 残す）。
+   階を 移るか 街に もどると 空に する。中断して「とちゅうから」再開した ときは 残る */
+const roomCleared = key => (state.clearedRooms ?? []).includes(key);
+const markRoomCleared = key => { (state.clearedRooms ??= []).push(key); };
+const resetRooms = () => { state.clearedRooms = []; };
 
 function refresh() {
   renderParty();
@@ -79,6 +83,7 @@ if (back) {
 async function goTown(message, opts) {
   setMode("town");
   state.where = "town";
+  resetRooms();                        // 街に もどると 玄室の 敵が もどる
   playBgm("town");
   dungeon.setPaused(true);
   dungeon.setRendering(false);         // 街にいる間は3Dを描かない
@@ -91,7 +96,7 @@ async function goTown(message, opts) {
 function resumeDungeon() {
   const { map, x, y, dir } = state.pos;
   setMode("dungeon");
-  goFloor(MAPS[map], { x, y, dir }, { sound: false });
+  goFloor(MAPS[map], { x, y, dir }, { sound: false, keepRooms: true });   // 倒した 玄室は そのまま
   dungeon.setRendering(true);
   dungeon.setPaused(false);
   refresh();
@@ -109,10 +114,10 @@ function enterDungeon() {
 
 /** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ）。街から 塔に 入る ときも ここ。
     sound: false なら 階段の 足音を 鳴らさない（きかんのまきもの） */
-function goFloor(map, pos, { sound = true } = {}) {
+function goFloor(map, pos, { sound = true, keepRooms = false } = {}) {
   if (sound) playSe("stairs");
   updateSight();                    // 塔に 入る・階段を 上り下り する 足音（どれも 同じ 音）
-  clearedRooms.clear();                // 階を 移ると（街から 入る ときも）玄室の 敵が もどる
+  if (!keepRooms) resetRooms();        // 階を 移ると（街から 入る ときも）玄室の 敵が もどる
   state.pos.map = map.id;
   state.where = "dungeon";
   playBgm(floorSong(map));
@@ -175,7 +180,7 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   else if (cell === "W") warpTrap(map, x, y, dir);                         // ワープ：warps に 書いた 場所へ 飛ぶ（ここでは 敵と 出会わない）
   else if (cell === "R") {
     // 玄室：倒して いなければ かならず 戦闘（宝箱つき）。倒した あとは ふつうの 通路と 同じ
-    if (!clearedRooms.has(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`, from);
+    if (!roomCleared(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`, from);
     else { calmSteps++; if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map); }
   }
   else {
@@ -465,7 +470,7 @@ async function fight(enemies, opts) {
 
 /* 戦闘に なる。room（玄室の マス "x,y"）なら 宝箱は かならず 出て、勝つと その マスを 倒した ことに する
    玄室：地図の R の マス。踏むと かならず 戦闘（敵も 宝箱の 中身も 通路と 同じ テーブル）。
-   倒した マスは clearedRooms に 入れて、階を 移るか 街に もどるまで 何も 起きない（セーブには 残さない）。にげたら 敵は 残る。
+   倒した マスは state.clearedRooms に 入れて、階を 移るか 街に もどるまで 何も 起きない（セーブにも 残る）。にげたら 敵は 残る。
    玄室から にげたら、入ってきた マス（from：扉の 前）へ 1マス 下がる */
 async function encounter(map, room, from) {
   calmSteps = 0;
@@ -477,7 +482,7 @@ async function encounter(map, room, from) {
   const rate = room ? 1 : map.treasureRate;
   const result = await fight(enemies, { treasure: { rate, table: map.treasure, floor } });
   if (result === "lost") return;
-  if (result === "win" && room) clearedRooms.add(`${map.id}:${room}`);
+  if (result === "win" && room) { markRoomCleared(`${map.id}:${room}`); autoSave(); }   // 片づけた ことを セーブにも
   if (result === "fled" && room && from?.map === map.id && from.x != null) {
     dungeon.retreat(from.x, from.y);
     say("あわてて 来た道を もどった。", 1600);
@@ -620,11 +625,15 @@ const KEYMAP = {
   ArrowRight: "right", d: "right", D: "right",
   q: "sl", Q: "sl", e: "sr", E: "sr",
 };
+// Enter：キャンプ　Space（または M）：大きな 地図。地図は Space・Enter・M・Esc で とじる
 addEventListener("keydown", e => {
   if (mode !== "dungeon") return;                  // 街・戦闘・メニューは各画面が自分でキーを処理する
-  if (e.key === "m" || e.key === "M") { dungeon.toggleMap(); return; }      // 大きな 地図を 開く・とじる
-  if (dungeon.mapOpen()) { if (e.key === "Escape") dungeon.closeMap(); return; }   // 地図を 見ている 間は 動かない
-  if (e.key === "c" || e.key === "C") { e.preventDefault(); camp(); return; }
+  const enter = e.key === "Enter", space = e.key === " ";
+  // ボタンに カーソルが あっても、Enter・Space で ボタンが 押されない ように する
+  if (enter || space) { e.preventDefault(); if (e.repeat) return; }
+  if (space || e.key === "m" || e.key === "M") { dungeon.toggleMap(); return; }      // 大きな 地図を 開く・とじる
+  if (dungeon.mapOpen()) { if (e.key === "Escape" || enter) dungeon.closeMap(); return; }   // 地図を 見ている 間は 動かない
+  if (enter || e.key === "c" || e.key === "C") { e.preventDefault(); camp(); return; }
   const a = KEYMAP[e.key];
   if (!a) return;
   e.preventDefault();

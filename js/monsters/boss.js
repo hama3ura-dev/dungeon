@@ -10,7 +10,7 @@
 export const monsters = [
   {
     // 1階のボス
-    id: "giantnyanpuppu", name: "巨大にゃんぷっぷ", img: "img/monster/slime.svg",
+    id: "giantnyanpuppu", name: "巨大にゃんぷっぷ", img: "img/monster/slime.svg", flee: 0,
     tint: "hue-rotate(-150deg) saturate(1.3) brightness(1.3)", size: 1.25,
     level: 4, hp: [45, 55], def: 1, agi: 8, atk: [3, 7], sleepResist: 50,
     spell: { name: "のしかかり", chance: 25, target: "one", dmg: [6, 10] },
@@ -18,7 +18,7 @@ export const monsters = [
   },
   {
     // 2階のボス
-    id: "tsuchikonomurakami", name: "ツチコノ村上さん", img: "img/monster/mushroom.svg",
+    id: "tsuchikonomurakami", name: "ツチコノ村上さん", img: "img/monster/mushroom.svg", flee: 0,
     tint: "hue-rotate(40deg) saturate(.8) brightness(1.1)", size: 1.25,
     level: 7, hp: [85, 100], def: 2, agi: 12, atk: [4, 9], sleepResist: 60,
     spell: { name: "しっぽで なぎはらう", chance: 30, target: "all", dmg: [4, 8] },
@@ -28,7 +28,7 @@ export const monsters = [
   },
   {
     // 3階のボス
-    id: "murakami", name: "村上さん", img: "img/monster/goblin.svg",
+    id: "murakami", name: "村上さん", img: "img/monster/goblin.svg", flee: 0,
     tint: "hue-rotate(180deg) saturate(.6) brightness(1.2)", size: 1.25,
     level: 10, hp: [130, 150], def: 3, agi: 11, atk: [6, 12], attacks: 2, sleepResist: 70,
     spell: { name: "ながい しごとの はなし", chance: 30, target: "all", status: "sleep", statusChance: 40 },
@@ -36,7 +36,7 @@ export const monsters = [
   },
   {
     // 4階のボス
-    id: "shuriro", name: "しゅりろ", img: "img/monster/wizard.svg",
+    id: "shuriro", name: "しゅりろ", img: "img/monster/wizard.svg", flee: 0,
     tint: "hue-rotate(200deg) saturate(1.6)", size: 1.25,
     level: 13, hp: [180, 210], def: 5, agi: 14, atk: [8, 14], attacks: 2, sleepResist: 100,
     spell: { name: "きょうせい デプロイ", chance: 30, target: "all", dmg: [10, 16] },
@@ -50,7 +50,7 @@ export const monsters = [
   },
   {
     // 5階のボス（ラスボス）
-    id: "ai", name: "藍（暴走中）", img: "img/monster/darkknight.svg",
+    id: "ai", name: "藍（暴走中）", img: "img/monster/darkknight.svg", flee: 0,
     tint: "hue-rotate(200deg) saturate(1.5) brightness(1.15)", size: 1.25,
     level: 17, hp: [260, 300], def: 6, agi: 16, atk: [12, 20], attacks: 2, hitBonus: 10, sleepResist: 100,
     spell: { name: "ぼうそう ノート", chance: 30, target: "all", dmg: [14, 22] },

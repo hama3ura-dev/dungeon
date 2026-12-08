@@ -3,31 +3,31 @@
 
 export const monsters = [
   {
-    id: "slime", name: "スライム", img: "img/monster/slime.svg",
+    id: "slime", name: "にゃんぷっぷ", img: "img/monster/slime.svg",
     level: 1, hp: [4, 8], def: 0, agi: 6, atk: [1, 3],
     weak: ["thunder"],
     exp: 20, gold: [1, 4],
   },
   {
-    id: "bat", name: "おおコウモリ", img: "img/monster/bat.svg",
+    id: "bat", name: "おおコウモリ", img: "img/monster/bat.svg", flee: 40,
     level: 1, hp: [3, 6], def: 0, agi: 16, atk: [1, 3],
     weak: ["thunder"],
     exp: 25, gold: [0, 2],
   },
   {
-    id: "mushroom", name: "どくキノコ", img: "img/monster/mushroom.svg",
+    id: "mushroom", name: "どくキノコ", img: "img/monster/mushroom.svg", flee: 0,
     level: 2, hp: [6, 10], def: 1, agi: 5, atk: [1, 3], poison: 35,
     weak: ["fire"],
     poisonResist: 50,
     exp: 40, gold: [2, 6],
   },
   {
-    id: "goblin", name: "ゴブリン", img: "img/monster/goblin.svg",
+    id: "goblin", name: "ゴブリン", img: "img/monster/goblin.svg", flee: 40,
     level: 2, hp: [7, 12], def: 1, agi: 9, atk: [2, 5],
     exp: 45, gold: [3, 10],
   },
   {
-    id: "skeleton", name: "がいこつけんし", img: "img/monster/skeleton.svg",
+    id: "skeleton", name: "がいこつけんし", img: "img/monster/skeleton.svg", flee: 0,
     level: 3, hp: [12, 18], def: 2, agi: 8, atk: [3, 7], hitBonus: 5, sleepResist: 100,
     weak: ["holy"],
     poisonResist: 100,
@@ -37,7 +37,7 @@ export const monsters = [
 
 // 元は6階のモンスター。1階に合わせて弱くした（この階では一番強い）
 monsters.push({
-  id: "shadowwolf", name: "シャドウウルフ", img: "img/monster/wolf.svg",
+  id: "shadowwolf", name: "シャドウウルフ", img: "img/monster/wolf.svg", flee: 40,
   tint: "brightness(.55) saturate(.4) hue-rotate(220deg)",
   level: 3, hp: [12, 16], def: 1, agi: 15, atk: [1, 4], attacks: 2,
   weak: ["holy"],

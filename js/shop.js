@@ -157,7 +157,13 @@ async function shopping(p, c) {
         { label: "もどる", value: BACK },
       ]);
       if (it === BACK) continue;
-      state.gold -= identifyFee(it);
+      const fee = identifyFee(it);
+      p.log.textContent = `店主「${itemName(it)}か。${fee} G で 見てやろう」`;
+      if (!await confirmWindow(`${itemName(it)}を ${fee} G で 鑑定しますか？`)) {
+        p.log.textContent = "店主「そうかい。また 来な」";
+        continue;
+      }
+      state.gold -= fee;
       it.known = true;
       delete it.fail;                       // 盗賊が 鑑定に 失敗した 記録（menu.js）
       recalc(c);

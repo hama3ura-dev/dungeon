@@ -556,7 +556,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   /* ================= プレイヤーと移動 ================= */
   let px = 0, py = 0, dir = 0, yaw = 0;
   let seen = new Set();
-  const visit = (x, y) => { if (cellAt(x, y) !== "Z" && cellAt(x, y) !== "X") seen.add(x + "," + y); };   // ダークゾーン・岩の 中は 地図に 残らない
+  const visit = (x, y) => { if (cellAt(x, y) !== "X") seen.add(x + "," + y); };   // 岩の 中は 地図に 残らない（ダークゾーンは 灰色の ■で 残る）
   let anim = null, queued = null, paused = false;
   const MOVE_MS = 200, TURN_MS = 160, BUMP_MS = 180;
   const ease = t => t * t * (3 - 2 * t);
@@ -716,6 +716,11 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       g.fillStyle = ch === "S" ? "#2f4a6a" : ch === ">" ? "#2f5a38" : ch === "G" ? "#6b5520"
         : ch === "E" ? "#4a4f6e" : ch === "P" ? "#6a2a24" : "#3b342b";      // E エレベーター・P ダメージ床
       g.fillRect(X, Y, cs, cs);
+      if (ch === "Z") {                                // ダークゾーン：踏んだ マスに 灰色の ■
+        const s = Math.max(4, Math.round(cs * 0.7));
+        g.fillStyle = "#7a7772";
+        g.fillRect(X + (cs - s) / 2, Y + (cs - s) / 2, s, s);
+      }
       if (isChest(ch)) {                               // 宝箱：金色の 四角（開けたら 灰色）
         const s = Math.max(3, Math.round(cs * 0.44));
         g.fillStyle = openedChests.has(ch) ? "#6b645a" : "#f2c14e";
@@ -792,7 +797,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   }
   const drawMinimap = () => drawMap(mg, mm.width);
 
-  /* ---------- 大きな 地図（地図ボタン・M キー）。画面いっぱいに 広げて 見る ---------- */
+  /* ---------- 大きな 地図（地図ボタン・Space・M キー）。画面いっぱいに 広げて 見る ---------- */
   const big = document.getElementById("bigmap");
   const bc = big.querySelector("canvas"), bg = bc.getContext("2d");
   let bigOpen = false;

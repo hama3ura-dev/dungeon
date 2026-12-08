@@ -102,12 +102,19 @@ export const RULES = {
       ? clamp(65 + c.level * 4 + (c.agi - 10) * 3 - floor * 3, 10, 95)
       : clamp(20 + c.level * 2 - floor * 3, 5, 50);
   },
-  /** わなを はずせる確率（%）：失敗すると わなが 作動する */
-  trapDisarmChance(c, floor) {
-    return c.job === "thief"
+  /** わなを はずせる確率（%）：失敗すると わなが 作動する。
+   *  trap を 渡すと その わなの 難しさ（trap.disarm：やさしいと ＋、むずかしいと −）が 足され、
+   *  known（しらべて 種類が わかって いる）なら trapKnownBonus も 足される。
+   *  trap なしは 人と 階だけの 目安（しらべる前に 見せる「とくい・ふつう・にがて」） */
+  trapDisarmChance(c, floor, trap = null, known = false) {
+    const base = c.job === "thief"
       ? clamp(55 + c.level * 5 + (c.agi - 10) * 3 - floor * 5, 5, 95)
       : clamp(10 + c.level * 2 - floor * 3, 2, 40);
+    if (!trap) return base;
+    return clamp(base + (trap.disarm ?? 0) + (known ? this.trapKnownBonus : 0), 2, 95);
   },
+  /** しらべて わなの 種類が わかって いると、はずす 確率に 足す（%） */
+  trapKnownBonus: 20,
   /** わなを はずすのに 失敗しても、運よく わなが 作動しない 確率（%）：はずそうとした 人の 運 × 1.5（最大 30） */
   trapLuckChance(c) {
     return clamp(Math.floor(c.luk * 1.5), 0, 30);
