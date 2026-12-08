@@ -59,6 +59,7 @@ dungeon.setRendering(false);           // タイトル画面の間は3Dを描か
 // Misskey でログインして もどってきたときは、タイトルを出さずに 酒場の 続きから
 const back = resumeAfterLogin();
 if (back) {
+  document.getElementById("title-layer").hidden = true;   // はじめから 出ている タイトルの 夜空を しまう
   goTown(back === "login" ? "" : "Misskey での ログインを とりやめた。", { tavern: back });
 } else {
   setMode("title");

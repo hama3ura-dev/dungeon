@@ -52,6 +52,14 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   scene.background = new THREE.Color(0x000000);
   scene.fog = new THREE.Fog(0x000000, 0.6, 4.2);
   const camera = new THREE.PerspectiveCamera(75, 1, 0.02, 50);
+  // 目の 位置：マスの まんなかより 少し うしろ（向いている 方の 反対）に 下げる。
+  // まんなかだと 目の前の 壁まで 0.5マスで、スマホでは 画面が 壁で いっぱいに なるため
+  const EYE_BACK = 0.2;
+  /** マスの 中心（cx, cz）と 向き（ry）から カメラを 置く */
+  function placeCamera(cx, cz, ry = camera.rotation.y) {
+    camera.rotation.y = ry;
+    camera.position.set(cx + Math.sin(ry) * EYE_BACK, 0, cz + Math.cos(ry) * EYE_BACK);
+  }
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -535,8 +543,9 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   let baseFar = 4.2, sightBonus = 0, inDark = false;
   // ダークゾーン（Z）の 中では 霧を 目の前まで 寄せて、何も 見えなく する
   function applyFog() {
-    scene.fog.near = inDark ? 0 : 0.6;
-    scene.fog.far = inDark ? 0.01 : baseFar + sightBonus;
+    // 目を うしろに 下げた ぶん（EYE_BACK）霧も 遠くに して、見える マス数は 変えない
+    scene.fog.near = inDark ? 0 : 0.6 + EYE_BACK;
+    scene.fog.far = inDark ? 0.01 : baseFar + sightBonus + EYE_BACK;
   }
   function checkDark() {
     const d = map ? cellAt(px, py) === "Z" : false;
@@ -568,8 +577,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     visit(px, py);
     checkDark();
     anim = null; queued = null;
-    camera.position.set(px, 0, py);
-    camera.rotation.y = yaw;
+    placeCamera(px, py, yaw);
     updateHud();
     notify(false);
   }
@@ -658,15 +666,12 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     if (anim) {
       const t = Math.min(1, (performance.now() - anim.t0) / anim.dur);
       const k = ease(t);
-      if (anim.type === "turn") camera.rotation.y = anim.from + (anim.to - anim.from) * k;
-      if (anim.type === "move") {
-        camera.position.x = anim.fx + (anim.tx - anim.fx) * k;
-        camera.position.z = anim.fy + (anim.ty - anim.fy) * k;
-      }
+      // 回る ときは マスの 中心の まわりを 回る（目が うしろに 下がって いるため）
+      if (anim.type === "turn") placeCamera(px, py, anim.from + (anim.to - anim.from) * k);
+      if (anim.type === "move") placeCamera(anim.fx + (anim.tx - anim.fx) * k, anim.fy + (anim.ty - anim.fy) * k);
       if (anim.type === "bump") {
         const o = Math.sin(t * Math.PI) * 0.12;
-        camera.position.x = px + DX[anim.d] * o;
-        camera.position.z = py + DY[anim.d] * o;
+        placeCamera(px + DX[anim.d] * o, py + DY[anim.d] * o);
       }
       if (t >= 1) {
         const done = anim;

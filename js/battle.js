@@ -585,6 +585,9 @@ function check() {
 
 /* ================= 戦闘の終了 ================= */
 async function finish(result, opts) {
+  // 「ぼうぎょ」は ターンの 終わりに 消すが、ターンの とちゅうで 敵が 全滅すると 残る。
+  // 勝ったあとの 宝箱の 画面に「ぼうぎょ」が 出ないよう、ここで 先に 消す
+  for (const c of state.party) c.defending = false;
   refresh();
   if (result === "win") {
     const exp = allEnemies().reduce((s, m) => s + m.exp, 0);
