@@ -49,6 +49,14 @@
   }
   .sum { margin: 0; font-size: 14px; line-height: 1.6; }
   .sum .dim, .note { color: var(--ash); font-size: 12px; }
+  .sum:not(:empty) { margin-top: 8px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-bottom: 4px; }
+  @media (max-width: 420px) { .two { grid-template-columns: 1fr; } }
+  .two .lbl, .two dt { color: var(--torch); font-size: 13px; }
+  .two ul.party { list-style: none; margin: 2px 0 0; padding: 0 0 0 0.5em; }
+  .two dl.info { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-content: start; }
+  .two dd { margin: 0; }
+  #now .two { margin-top: 0; }
   .note { margin: 6px 0 0; }
   .msg { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; }
   .msg.ok { color: #9be39b; }
@@ -207,13 +215,19 @@ const stampOf = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}
 function summary(json) {
   const d = JSON.parse(json);
   const party = (d.partyIds || []).map(id => d.roster.find(c => c.id === id)).filter(Boolean);
-  const who = c => `${esc(c.name ?? c.profile?.name ?? "？")}（${esc(JOBS[c.job]?.name ?? c.job ?? "")} Lv${c.level ?? "?"}）`;
+  const who = c => `<li>${esc(c.name ?? c.profile?.name ?? "？")}（${esc(JOBS[c.job]?.name ?? c.job ?? "")} Lv${c.level ?? "?"}）</li>`;
   const where = d.where === "dungeon" ? `塔の 中（${esc((d.pos?.map || "").toUpperCase())}）` : "街";
   const bosses = Object.keys(d.flags?.bosses || {}).length;
-  return `パーティー：${party.length ? party.map(who).join("・") : "（だれも いない）"}<br>`
-       + `酒場の 登録：${d.roster.length}人　所持金：${d.gold ?? 0}G　倉庫：${d.bank ?? 0}G<br>`
-       + `いる 所：${where}　倒した ボス：${bosses}${d.flags?.cleared ? "　クリア済み" : ""}<br>`
-       + `<span class="dim">${(json.length / 1024).toFixed(1)} KB</span>`;
+  // 左：パーティー（1人 1行）、右：そのほか
+  return `<div class="two">`
+       + `<div><div class="lbl">パーティー</div><ul class="party">${party.length ? party.map(who).join("") : "<li>（だれも いない）</li>"}</ul></div>`
+       + `<dl class="info">`
+       + `<dt>酒場の 登録</dt><dd>${d.roster.length}人</dd>`
+       + `<dt>所持金</dt><dd>${d.gold ?? 0}G（倉庫 ${d.bank ?? 0}G）</dd>`
+       + `<dt>いる 所</dt><dd>${where}</dd>`
+       + `<dt>倒した ボス</dt><dd>${bosses}${d.flags?.cleared ? "（クリア済み）" : ""}</dd>`
+       + `</dl></div>`
+       + `<span class="dim">セーブの 大きさ ${(json.length / 1024).toFixed(1)} KB</span>`;
 }
 
 function showNow() {
