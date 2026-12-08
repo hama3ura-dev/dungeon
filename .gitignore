@@ -12,3 +12,6 @@ desktop.ini
 
 # Python のローカルサーバーなどで作られることがあるもの
 __pycache__/
+
+# maps.xlsx などの バックアップ（手元だけ）
+tools/backup/

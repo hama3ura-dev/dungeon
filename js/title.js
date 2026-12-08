@@ -3,6 +3,7 @@
 
 import { hasSave } from "./state.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
+import { iconLabel, isStandalone, makeIcon } from "./install.js";
 
 const bgmLabel = () => `♪ BGM：${bgmEnabled() ? "ON" : "OFF"}`;
 
@@ -64,18 +65,32 @@ export function runTitle() {
   layer.innerHTML = `
     <div class="t-sky" aria-hidden="true"></div>
     <div class="t-inner">
-      <div class="t-art" style="visibility:hidden">${TOWER_SVG}</div>
-      <h1 class="t-title"><span class="t-sns">Misskey</span>の塔</h1>
+      <div class="t-hero">
+        <div class="t-art" style="visibility:hidden">${TOWER_SVG}</div>
+        <h1 class="t-title t-has-logo"><img class="t-logo" src="img/logo.png" alt="Misskeyの塔" width="680" height="160"></h1>
+      </div>
       <p class="t-sub">～藍ちゃんを止めろ～</p>
       <div class="t-menu" role="menu">
         <button type="button" role="menuitem" data-v="new">はじめから</button>
         <button type="button" role="menuitem" data-v="continue" ${canContinue ? "" : "disabled"}>とちゅうから</button>
       </div>
       <p class="t-note">${canContinue ? "&nbsp;" : "セーブデータが ありません"}</p>
+      ${isStandalone() ? "" : `<div class="t-menu t-menu-sub">
+        <button type="button" role="menuitem" class="t-install">アイコン化</button>
+      </div>
+      <p class="t-note">${iconLabel()}</p>
+      <p class="t-install-note" role="status"></p>`}
       <button type="button" class="t-bgm" aria-pressed="${bgmEnabled()}">${bgmLabel()}</button>
     </div>`;
   layer.hidden = false;
   useTitleImage(layer.querySelector(".t-art"));
+  // ロゴ（img/logo.png。作り方は tools/logo/）が 読めないときは 文字の タイトルに もどす
+  const logo = layer.querySelector(".t-logo");
+  logo.onerror = () => {
+    const h = logo.parentElement;
+    h.classList.remove("t-has-logo");
+    h.innerHTML = `<span class="t-sns">Misskey</span>の塔`;
+  };
 
   const buttons = [...layer.querySelectorAll(".t-menu button")];
   const enabled = () => buttons.filter(b => !b.disabled);
@@ -96,6 +111,11 @@ export function runTitle() {
         setBgm(!bgmEnabled());
         t.textContent = bgmLabel();
         t.setAttribute("aria-pressed", bgmEnabled());
+        return;
+      }
+      if (e.target.closest(".t-install")) {
+        const note = layer.querySelector(".t-install-note");
+        makeIcon().then(text => { note.textContent = text; });
         return;
       }
       const b = e.target.closest("button[data-v]");

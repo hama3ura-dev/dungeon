@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>アプリの アイコンを 作る（img/icon-512.png・img/icon-192.png）</title>
+<!--
+  デスクトップ・ホーム画面に 置く アイコンを 作る ページ。タイトル画面と 同じ 塔の 絵（js/title.js の TOWER_SVG）に、
+  ロゴの 剣と「Mの塔」の 文字（tools/logo/sword.js）を 重ねる。
+  まわりは OS が 丸や 角丸に 切り取るので、絵は まんなか 8割の 中に 入れてある。
+
+  作り直し方：python tools/icon/make_icons.py
+  （または ブラウザで このページを 開き、出てきた 2つの 画像の「保存」を 押して img フォルダに 上書きする）
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<style>
+  body { margin: 16px; background: #222; color: #ddd; font-family: sans-serif; }
+  figure { display: inline-block; margin: 0 16px 16px 0; vertical-align: top; }
+  canvas { display: block; border: 1px solid #555; }
+  a { color: #9fb4ff; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { TOWER_SVG } from "../../js/title.js";
+  import { drawSword, drawTitleText, BLUE, BONE } from "../logo/sword.js";
+
+  // 塔の SVG（目は 赤く 光らせる）を 画像に する
+  const svg = TOWER_SVG.trim()
+    .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ')
+    .replace('class="t-eye"', 'class="t-eye" style="fill:#ff6b8a"');
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await img.decode();
+
+  // 塔の 絵を 大きな キャンバスに 描いておく（あとで 上の 方だけ 切り出して 拡大する）
+  const TS = 8;                                          // 塔の 絵（120×220）の 拡大率
+  const tower = document.createElement("canvas");
+  tower.width = 120 * TS; tower.height = 220 * TS;
+  tower.getContext("2d").drawImage(img, 0, 0, tower.width, tower.height);
+
+  /**
+   * 512×512 の アイコン：塔の 3〜5階を 大きく 映し、剣と「Mの塔」の ロゴを 大きく 重ねる。
+   * 小さく 表示されても 見えるように、文字と 剣は 画面の 幅 いっぱい近くまで 大きくし、塔は 明るめに する
+   */
+  async function draw512() {
+    const S = 512;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, 0, S);
+    bg.addColorStop(0, "#0a0c26"); bg.addColorStop(0.55, "#1c2466"); bg.addColorStop(1, "#0d0f2a");
+    g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    const glow = g.createRadialGradient(S / 2, S * 0.2, 0, S / 2, S * 0.2, S * 0.6);
+    glow.addColorStop(0, "rgba(120,140,255,.75)"); glow.addColorStop(1, "rgba(98,116,255,0)");
+    g.fillStyle = glow; g.fillRect(0, 0, S, S);
+    // 塔：屋根から 3階まで（絵の y 0〜136）を 切り出し、画面の 高さ いっぱいに 映す（下は はみ出して よい）
+    const sx = 10, sy = 2, sw = 100, sh = 136;           // 切り出す 範囲（塔の 絵の 座標）
+    const scale = S * 1.04 / sh;
+    const dw = sw * scale, dh = sh * scale;
+    g.save();
+    g.filter = "brightness(1.45) saturate(1.1)";          // 背景に 沈まないよう 明るく
+    g.shadowColor = "rgba(150,170,255,.8)"; g.shadowBlur = 26;
+    g.drawImage(tower, sx * TS, sy * TS, sw * TS, sh * TS, (S - dw) / 2, 0, dw, dh);
+    g.restore();
+    // 文字の うしろを 少し 暗く して 浮き上がらせる
+    const band = g.createLinearGradient(0, S * 0.42, 0, S * 0.84);
+    band.addColorStop(0, "rgba(7,8,24,0)"); band.addColorStop(0.5, "rgba(7,8,24,.55)"); band.addColorStop(1, "rgba(7,8,24,0)");
+    g.fillStyle = band; g.fillRect(0, S * 0.42, S, S * 0.42);
+    // 剣（1マス 5px）。切っ先 〜 柄頭が 画面の 幅の 9割ほど。文字の うしろに 置く
+    const U = 5, tip = 1, guard = 79, gl = 3, cy = 14;     // つばが 文字の 右に 出るよう 刃を 長く
+    const right = guard + 6 + gl + 9;
+    const ox = Math.round((S - (right + tip) * U) / 2), oy = Math.round(S * 0.62 - cy * U);
+    g.save();
+    g.translate(ox, oy);
+    drawSword(g, U, { tip, guard, cy, gl });
+    // 文字「Ｍの塔」（全部は 入らないので 頭文字）。刃の 上に 重ねる。
+    // 全角の Ｍ を うんと 大きく、少し 上に ずらして「の」の 左半分に かぶせ、いちばん 目立たせる
+    const MS = 192, NS = 112;                              // Ｍ・「の塔」の 大きさ（16px の ドットの 12倍・7倍）
+    await document.fonts.load(`${MS}px "DotGothic16"`, "Ｍの塔");
+    g.font = `${MS}px "DotGothic16"`; const wm = g.measureText("Ｍ").width;
+    g.font = `${NS}px "DotGothic16"`; const wn = g.measureText("の塔").width;
+    const overlap = NS * 0.3;                              // 「の」に かぶる 幅（Ｍの ふちも かかるので、見た目で 半分くらい）
+    const total = wm + wn - overlap;
+    const left = (tip + guard) * U / 2 - total / 2 - 4;   // 刃の まんなかに そろえる
+    const y = cy * U + 4;
+    await drawTitleText(g, [["の塔", BONE]], left + wm - overlap + wn / 2, y + 10, NS, { bold: 0.025 });
+    await drawTitleText(g, [["Ｍ", BLUE]], left + wm / 2, y - 76, MS, { bold: 0.025 });   // Ｍの 下の 端が「の」の まんなかくらい（左上に かぶる）
+    g.restore();
+    return c;
+  }
+
+  window.icons = {};
+  const big = await draw512();
+  for (const size of [512, 192]) {
+    let c = big;
+    if (size !== 512) {                                    // 小さい アイコンは 512 を なめらかに 縮める
+      c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(big, 0, 0, size, size);
+    }
+    const url = c.toDataURL("image/png");
+    window.icons[size] = url;
+    const f = document.createElement("figure");
+    const a = Object.assign(document.createElement("a"), { href: url, download: `icon-${size}.png`, textContent: `保存（icon-${size}.png）` });
+    f.append(c, a);
+    document.body.append(f);
+  }
+  document.body.dataset.ready = "1";
+  // ?dump を つけると 画像の データを 文字で 出す（msedge --headless --dump-dom で 取り出す ため）
+  if (location.search.includes("dump"))
+    for (const [size, url] of Object.entries(window.icons)) {
+      const pre = document.createElement("pre");
+      pre.id = `icon-${size}`; pre.textContent = url; pre.hidden = true;
+      document.body.append(pre);
+    }
+</script>
+</body>
+</html>

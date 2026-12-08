@@ -13,13 +13,18 @@ const PREF_KEY = "mygame-dungeon-bgm";
 const MASTER_VOL = 0.55;
 const SE_VOL = 1.0;     // 効果音の 音量（BGM に 対して 大きすぎたら 下げる）
 
+/** 手元の 動作確認（localhost など）では、はじめは 音を 出さない（タイトルの BGM ボタンで オンに すれば 覚える） */
+const TESTING = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname);
 let enabled = readPref();
 let want = null;        // 今 鳴らしたい 曲の 名前
 let ctx = null, master = null, noise = null;
 let cur = null;         // 鳴っている 曲 { name, stop() }
 
 function readPref() {
-  try { return localStorage.getItem(PREF_KEY) !== "off"; } catch { return true; }
+  try {
+    const v = localStorage.getItem(PREF_KEY);
+    return v === null ? !TESTING : v !== "off";
+  } catch { return !TESTING; }
 }
 
 export const bgmEnabled = () => enabled;

@@ -30,6 +30,11 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a09">
+<!-- アプリとして 入れる（デスクトップ・ホーム画面に アイコンを 作る）ための 設定。アイコンは tools/icon/make_icons.py で 作る -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Misskeyの塔">
 <title>Misskeyの塔 ～藍ちゃんを止めろ～</title>
 <!-- SNS でリンクを貼ったときの表示（画像は tools/og/og.html から作る） -->
 <meta name="description" content="Misskey のフォロワーを仲間に召喚して、暴走した藍ちゃんの待つ5階建ての塔に挑む 3DダンジョンRPG。">
@@ -59,7 +64,7 @@
         <div id="pos"></div>
         <div id="gold"></div>
       </div>
-      <canvas id="minimap" width="152" height="152" aria-label="オートマップ"></canvas>
+      <canvas id="minimap" width="264" height="264" aria-label="オートマップ"></canvas>
       <div id="msg" role="status"></div>
     </div>
 

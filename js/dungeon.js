@@ -25,7 +25,7 @@ const edgeType = ch => (ch === "-" || ch === "|" || ch === "H" || ch === "$" || 
 //   ・各階の secretWalls に 座標と 向き（oneWay: true で 片方からだけ 通れる。地図は ふつうの 壁 - | の まま）
 const DIR_KEY = { N: 0, E: 1, S: 2, W: 3 };
 // 地図の 書きまちがいの チェック用：マスの 位置・壁の 位置に 置ける 文字
-const CELL_OK = /^[ SGEPZRMWX>a-z]$/;
+const CELL_OK = /^[ SGEPZRMWX>@a-z]$/;
 const EDGE_OK = /^[ \-|DLH#$m^>v<]$/;
 // マスの 記号：a〜z は 宝箱（中身は 各階の chests に書く）、R は 玄室（main.js が 戦闘を 起こす。見た目は ふつうの 床）
 //   E エレベーター（床に 金属の 台）／ P ダメージ床（床に 色の ついた 絵。色は 各階の damageFloor.color）

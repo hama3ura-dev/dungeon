@@ -69,7 +69,7 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 .hud .facing { color: var(--torch); }
 #minimap {
   position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px;
-  width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 4px; background: rgba(11, 10, 9, .6);
+  width: 132px; height: 132px; border: 1px solid var(--line); border-radius: 4px; background: rgba(11, 10, 9, .6);
 }
 #msg {
   position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
@@ -108,20 +108,23 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none; }
 
 /* ---------- 移動ボタン ---------- */
+/* 移動ボタン：スマホで 親指で 押しやすいよう 左右 いっぱいに 大きく。
+   左端に キャンプ・地図、右側の 残り ぜんぶに 矢印（3列） */
 #console {
-  flex: none; display: flex; justify-content: center; align-items: center; gap: 16px;
-  padding: 10px 12px; background: var(--stone); border-top: 2px solid var(--line);
+  flex: none; display: flex; align-items: stretch; gap: 8px;
+  padding: 8px; background: var(--stone); border-top: 2px solid var(--line);
+  --pad-h: 62px;                       /* ボタン 1段の 高さ */
 }
-#console .side { display: grid; gap: 8px; }
+#console .side { flex: 0 0 23%; display: grid; gap: 8px; }
 #console .side button, .pad button {
   border: 1px solid var(--line); border-radius: 8px; background: var(--stone-2); color: var(--bone);
   cursor: pointer; user-select: none; -webkit-user-select: none;
 }
-#console .side button { width: 76px; height: 46px; font-size: 14px; }
-.pad { display: grid; grid-template-columns: repeat(3, 58px); gap: 6px; }
-.pad button { height: 46px; font-size: 20px; touch-action: none; }
+#console .side button { width: 100%; height: var(--pad-h); font-size: 16px; touch-action: manipulation; }
+.pad { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pad button { height: var(--pad-h); font-size: 30px; line-height: 1; touch-action: none; }
 /* 横移動ボタンの 絵（矢印と 動きの 線） */
-.pad .strafe { display: block; width: 30px; height: 22px; margin: auto; pointer-events: none; }
+.pad .strafe { display: block; width: 42px; height: 32px; margin: auto; pointer-events: none; }
 .pad .strafe path { fill: currentColor; }
 .pad .strafe .trail { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; opacity: .7; }
 .pad button:active, .pad button.on, #console .side button:active { background: var(--torch); color: var(--ink); }
@@ -221,10 +224,11 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 .b-log div:last-child { color: #fff; }
 .b-log div:not(:last-child) { color: var(--ash); }
 /* コマンド枠の 高さを 固定して、上から 詰めて ならべる。選択肢の 数が 変わっても
-   1番目の ボタン（たたかう → スライム …）が いつも 同じ 場所に 出る。多いときは 枠の 中で スクロール */
+   1番目の ボタン（たたかう → スライム …）が いつも 同じ 場所に 出る。多いときは 枠の 中で スクロール。
+   高さは コマンド 6個（2列×3段。説明つきの ボタン 49.5px）＋ 見出しが ぴったり 入る 大きさ */
 #battle-layer .cmd {
   grid-template-columns: 1fr 1fr; align-content: start;
-  height: 214px; overflow-y: auto; overscroll-behavior: contain;
+  height: 184px; overflow-y: auto; overscroll-behavior: contain;
   background: rgb(11, 10, 9);   /* 下に ある 移動ボタンが 透けて 見えないように */
 }
 
@@ -255,6 +259,13 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
   display: flex; flex-direction: column; gap: 10px;
 }
 .m-panel > * { flex: none; }
+/* 選ぶ ボタンが 多くて 入りきらない ときは ボタンの 欄を スクロール（「もどる」まで 届くように）。
+   見出し（何を 買う？ など）は 上に 残す */
+.m-panel > .cmd {
+  flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+  align-content: start; padding-right: 2px;
+}
+.m-panel > .cmd > .cmd-title { position: sticky; top: 0; z-index: 1; background: #0b0a09; padding-bottom: 2px; }
 .m-panel h2 { margin: 0; font-weight: 400; font-size: 19px; color: var(--torch); }
 .m-panel p { margin: 0; line-height: 1.6; }
 .m-body {
@@ -380,8 +391,9 @@ td.eq { color: var(--torch); width: 1.2em; }
 .pcard.pickable:hover, .pcard.pickable:focus-visible { background: rgba(231, 166, 80, .16); outline: none; }
 .pcard.unpick { opacity: .35; }
 .cmd-hint { grid-column: 1 / -1; color: var(--torch); font-size: 13px; margin: -2px 0 2px; }
-.pc-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.pc-top { display: flex; gap: 4px; align-items: baseline; font-size: 13px; }
+/* 列は カードの 幅まで（長い 名前は「…」で 切る。となりの カードに はみ出さない） */
+.pc-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.pc-top { min-width: 0; display: flex; gap: 4px; align-items: baseline; font-size: 13px; }
 .pc-row { color: var(--ash); font-size: 11px; }
 .pc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-lv { color: var(--ash); font-size: 11px; white-space: nowrap; }
@@ -464,6 +476,14 @@ td.eq { color: var(--torch); width: 1.2em; }
   color: var(--bone); text-shadow: 0 0 2px #000, 0 0 18px rgba(98, 116, 255, .8);
 }
 .t-sns { color: #9fb4ff; }
+/* ロゴの 絵（img/logo.png・680×160。剣の うしろの 光も 絵に 入っている） */
+/* 塔の 絵の 中央より 少し 下に ロゴを 重ねる */
+.t-hero { position: relative; display: flex; flex-direction: column; align-items: center; }
+.t-title.t-has-logo {
+  position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%);
+  margin: 0; line-height: 0; text-shadow: none;
+}
+.t-logo { display: block; width: min(92vw, 360px); height: auto; }
 .t-sub { margin: 0; font-size: 17px; color: var(--torch); letter-spacing: .1em; text-shadow: 0 0 8px rgba(231, 166, 80, .5); }
 .t-menu { display: grid; gap: 10px; width: min(100%, 240px); margin-top: 28px; }
 .t-menu button {
@@ -482,11 +502,18 @@ td.eq { color: var(--torch); width: 1.2em; }
   background: rgba(11, 10, 9, .5); color: var(--ash); font: inherit; font-size: 13px; cursor: pointer;
 }
 .t-bgm[aria-pressed="true"] { color: var(--bone); }
+/* アイコン化 ボタン（はじめから と 同じ 形。js/install.js） */
+.t-menu.t-menu-sub { margin-top: 4px; }
+.t-install-note { margin: 0 0 6px; max-width: 260px; font-size: 12px; line-height: 1.5; color: var(--ash); min-height: 0; }
+.t-install-note:empty { display: none; }
 
 /* 横幅がとても狭い端末 */
 @media (max-width: 350px) {
-  .pad { grid-template-columns: repeat(3, 50px); }
-  #console .side button { width: 64px; }
+  #console .side button { font-size: 14px; }
+}
+/* 縦が 短い 画面では 3Dの 絵が 小さく なりすぎないよう ボタンを 少し 低く */
+@media (max-height: 640px) {
+  #console { --pad-h: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

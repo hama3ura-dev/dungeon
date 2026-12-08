@@ -10,6 +10,16 @@ import {
 import { choose, BACK, yesNo, fixAvatars, renderParty } from "./ui.js";
 import { charHeaderHtml, itemsHtml, equipMenu } from "./itemmenu.js";
 
+// 「買う」の 種類（SHOP_STOCK を この 順に 分けて 見せる）
+const BUY_KINDS = [
+  { label: "武器",           match: id => ITEMS[id].type === "weapon" && !ITEMS[id].ranged },
+  { label: "飛び道具",       match: id => ITEMS[id].type === "weapon" && !!ITEMS[id].ranged },
+  { label: "よろい",         match: id => ITEMS[id].type === "armor" },
+  { label: "たて",           match: id => ITEMS[id].type === "shield" },
+  { label: "そうしょくひん", match: id => ITEMS[id].type === "accessory" },
+  { label: "どうぐ",         match: id => ITEMS[id].type === "tool" },
+];
+
 export async function shop(p) {
   p.setTitle("武器屋《鉄と火花》");
   p.greet(state.party.length ? "店主「らっしゃい！ 買うのかい、売るのかい？」"
@@ -50,16 +60,29 @@ async function charShop(p, c) {
 
     /* ---------- 買う ---------- */
     if (cmd === "buy") {
-      const id = await choose(p.cmd, `何を 買う？（所持金 ${state.gold} G）`, [
-        ...SHOP_STOCK.map(id => {
-          const d = ITEMS[id];
-          const it = { id };
-          const usable = !isEquipment(it) || canEquip(c, it);
-          return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
-                   note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
-        }),
-        { label: "もどる", value: BACK },
-      ]);
+      // まず 種類を 選び、つぎに その 種類の 品物を 選ぶ（品物の「もどる」で 種類に もどる）
+      let id = BACK;
+      while (true) {
+        const kind = await choose(p.cmd, `どれを 見る？（所持金 ${state.gold} G）`, [
+          ...BUY_KINDS.map(k => {
+            const ids = SHOP_STOCK.filter(k.match);
+            return { label: k.label, value: k, disabled: !ids.length, note: `${ids.length}品` };
+          }),
+          { label: "もどる", value: BACK },
+        ]);
+        if (kind === BACK) break;
+        id = await choose(p.cmd, `${kind.label}を 買う？（所持金 ${state.gold} G）`, [
+          ...SHOP_STOCK.filter(kind.match).map(id => {
+            const d = ITEMS[id];
+            const it = { id };
+            const usable = !isEquipment(it) || canEquip(c, it);
+            return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
+                     note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
+          }),
+          { label: "もどる", value: BACK },
+        ]);
+        if (id !== BACK) break;
+      }
       if (id === BACK) continue;
       state.gold -= buyPrice(id);
       giveItem(c, id);

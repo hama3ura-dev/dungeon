@@ -50,13 +50,22 @@
 ----------------------------------------------------------------
 2. モンスター・ボスの絵
 ----------------------------------------------------------------
+■ 今の 状態（2026-12-08）
+  35体 ぜんぶ（ボス 5体を ふくむ）の img/monster/{id}.webp が ある。
+  中身は 仮の SVG に 色違い（tint）を 焼きこんだ 512×512 の 絵。
+  2D の 絵が できたら、同じ 名前の .webp に 上書きする だけで 差し替わる。
+  ・作り直し：python tools/monster/make_webp.py
+      まだ .webp が ない モンスターだけ 作る（新しい モンスターを 足したとき）。
+      --force を つけると ぜんぶ 作り直す（差し替えた 本番の 絵も 上書きされる ので 注意）。
+
 ■ 手順（コードの 書きかえは いらない）
-  img/monster/{モンスターの id}.webp という 名前で 置くだけ。
+  img/monster/{モンスターの id}.webp という 名前で 置くだけ（今 ある ファイルに 上書きする）。
     例）スライム（id: slime）         → img/monster/slime.webp
         巨大にゃんぷっぷ（id: giantnyanpuppu）→ img/monster/giantnyanpuppu.webp
   ・ファイルが あれば その絵を、なければ 今の 仮の絵（SVG）を 出す。
   ・専用の 絵には 色違い（tint）を かけない。絵の 色が そのまま 出る。
-  ・もとの 仮の絵に もどしたいときは .webp を 消す（または 名前を変える）。
+  ・もとの 仮の絵に もどしたいときは .webp を 消して make_webp.py を 動かす
+    （.webp を 消した ままでも 仮の SVG が 出る）。
   ・id の 一覧は tools/monster/view.html の 下の 表で 見られる
     （js/monsters/monster1.js ～ monster5.js・boss.js の id: でも よい）。
   ※ 名前と WebP 形式は 決まり。PNG などを 使いたいときは、今までどおり
@@ -86,12 +95,13 @@
   ・グループ1・2 を 選ぶと、絵の 大きさ（ピクセル）と 重なりの 量が 出る。
   ・絵を 置いたら「絵を 読み直す」。下の 表で、WebP が 使われているか 確かめられる。
 
-■ 今の ボスと 仮の絵（置く ファイル名）
-  1階 巨大にゃんぷっぷ   giantnyanpuppu.webp      今は slime.svg（色違い）
-  2階 ツチコノ村上さん   tsuchikonomurakami.webp  今は mushroom.svg（色違い）
-  3階 村上さん           murakami.webp            今は goblin.svg（色違い）
-  4階 しゅりろ           shuriro.webp             今は wizard.svg（色違い）
-  5階 藍（暴走中）       ai.webp                  今は darkknight.svg（色違い）
+■ 今の ボスの 絵（img/monster/ に ある ファイル。中身は 仮の 絵の 色違い）
+  ボスの 中身（強さ・名前）は js/monsters/boss.js
+  1階 巨大にゃんぷっぷ   giantnyanpuppu.webp      もとは slime.svg（色違い）
+  2階 ツチコノ村上さん   tsuchikonomurakami.webp  もとは mushroom.svg（色違い）
+  3階 村上さん           murakami.webp            もとは goblin.svg（色違い）
+  4階 しゅりろ           shuriro.webp             もとは wizard.svg（色違い）
+  5階 藍（暴走中）       ai.webp                  もとは darkknight.svg（色違い）
 
 
 ----------------------------------------------------------------

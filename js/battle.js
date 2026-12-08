@@ -200,12 +200,13 @@ async function commandPhase(opts) {
     const spells = spellsFor(c).filter(s => s.mp <= c.mp);
     const tools = c.items.filter(it => isBattleUsable(it) && !ITEMS[it.id].campOnly);   // 道具 ＋ 装備中の いかずちのつえ など（きかんのまきものは のぞく）
 
+    // 2列に 左から 順に ならぶ：左の 列に たたかう・ぼうぎょ・にげる、右の 列に じゅもん・どうぐ（・もどる）
     const options = [
       { label: "たたかう", value: "fight", disabled: !canFight,
-        note: canFight ? (isFront ? "" : "飛び道具で こうげき") : "後列からは届かない（飛び道具なら 届く）" },
+        note: canFight ? (isFront ? "" : "飛び道具で") : "後列からは 届かない" },
       { label: "じゅもん", value: "spell", disabled: !spells.length },
+      { label: "ぼうぎょ", value: "defend", note: "ダメージ 半分" },
       { label: "どうぐ",   value: "item",  disabled: !tools.length },
-      { label: "ぼうぎょ", value: "defend", note: "受けるダメージ半分" },
       { label: "にげる",   value: "flee", disabled: !!opts.noFlee, note: opts.noFlee ? "にげられない！" : "" },
     ];
     if (i > 0) options.push({ label: "もどる", value: BACK });

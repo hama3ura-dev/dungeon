@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>モンスターの 絵を WebP に する（img/monster/{id}.webp）</title>
+<!--
+  いまの 仮の 絵（SVG）に 色違い（tint）を かけた ものを、モンスターごとの WebP にする ページ。
+  できた img/monster/{id}.webp を あとで 本番の 2D 画像に 上書きすれば 差し替えられる（js/monsterart.js）。
+
+  作り方：python tools/monster/make_webp.py
+  （または ブラウザで このページを 開き、出てきた 画像の「保存」を 押して img/monster に 置く）
+-->
+<style>
+  body { margin: 16px; background: #222; color: #ddd; font-family: sans-serif; }
+  figure { display: inline-block; margin: 0 12px 12px 0; text-align: center; font-size: 12px; }
+  canvas { display: block; width: 128px; height: 128px; background: repeating-conic-gradient(#444 0 25%, #333 0 50%) 0 0 / 16px 16px; }
+  a { color: #9fb4ff; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { MONSTERS } from "../../js/monsters/index.js";
+
+  const SIZE = 512;          // 画像の 一辺（戦闘画面の いちばん 大きい ボス 250px の 2倍 ほど）
+  const QUALITY = 0.92;
+
+  // 絵は 先に まとめて 読みこむ（1枚ずつ 待つと 遅い）
+  const defs = Object.values(MONSTERS);
+  const imgs = await Promise.all(defs.map(async def => {
+    const img = new Image();
+    img.src = "../../" + def.img;
+    await img.decode();
+    return img;
+  }));
+  const pres = [];
+  for (const [i, def] of defs.entries()) {
+    const img = imgs[i];
+    const c = document.createElement("canvas");
+    c.width = c.height = SIZE;
+    const g = c.getContext("2d");
+    g.filter = def.tint ?? "none";                        // 色違いを 絵に 焼きこむ
+    g.drawImage(img, 0, 0, SIZE, SIZE);
+    const url = c.toDataURL("image/webp", QUALITY);
+    const f = document.createElement("figure");
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${def.id}.webp`, textContent: `${def.name}（${def.id}.webp）` });
+    f.append(c, a);
+    document.body.append(f);
+    const pre = document.createElement("pre");
+    pre.hidden = true; pre.dataset.id = def.id; pre.textContent = url;
+    pres.push(pre);
+  }
+  // ?dump を つけると 画像の データを 文字で 出す（make_webp.py が msedge --headless --dump-dom で 取り出す）
+  if (location.search.includes("dump")) document.body.append(...pres);
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>
