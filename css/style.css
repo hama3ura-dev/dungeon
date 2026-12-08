@@ -388,7 +388,8 @@ td.eq { color: var(--torch); width: 1.2em; }
 .pcard.dead { opacity: .45; }
 /* カードで 仲間を 選ぶとき（ui.js の choose）：選べる カードは 光り、選べない カードは 薄く */
 .pcard.pickable { cursor: pointer; border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch), 0 0 10px rgba(231, 166, 80, .45); }
-.pcard.pickable:hover, .pcard.pickable:focus-visible { background: rgba(231, 166, 80, .16); outline: none; }
+/* カーソルの ある カード（はじめの カーソル：宝箱の わなは 盗賊 など。タップの あとでも 出るよう :focus） */
+.pcard.pickable:hover, .pcard.pickable:focus { background: rgba(231, 166, 80, .3); outline: none; }
 .pcard.unpick { opacity: .35; }
 .cmd-hint { grid-column: 1 / -1; color: var(--torch); font-size: 13px; margin: -2px 0 2px; }
 /* 列は カードの 幅まで（長い 名前は「…」で 切る。となりの カードに はみ出さない） */

@@ -246,7 +246,13 @@ export function choose(container, title, options, opts = {}) {
       container.innerHTML = "";
       resolve(value);
     }
-    (buttons.find(b => !b.disabled) ?? document.querySelector("#party .pcard.pickable"))?.focus({ preventScroll: true });
+    // はじめの カーソル：opts.focus（選択肢の value）が あれば それ、なければ 最初の 選べる ボタン
+    const focusOpt = opts.focus != null ? options.find(o => o.value === opts.focus && !o.disabled) : null;
+    const focusEl = !focusOpt ? null
+      : items.get(focusOpt.char) === focusOpt
+        ? document.querySelectorAll("#party .pcard")[partyShown.indexOf(focusOpt.char)]
+        : buttons[shown.indexOf(focusOpt)];
+    (focusEl ?? buttons.find(b => !b.disabled) ?? document.querySelector("#party .pcard.pickable"))?.focus({ preventScroll: true });
   });
 }
 

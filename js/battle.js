@@ -2,7 +2,7 @@
 // ダンジョンの絵の上に #battle-layer を重ねて表示し、終わったら消してダンジョンに戻る。
 // 計算式は rules.js、モンスターは monsters/、呪文は spells/、アイテムは items/ にある。
 
-import { state, alive, frontRow } from "./state.js";
+import { state, alive, frontRow, sendFallenBack } from "./state.js";
 import { RULES, expNeeded, battleStr, elementRate, ELEMENTS } from "./rules.js";
 import { MONSTERS } from "./monsters/index.js";
 import { spellsFor } from "./spells/index.js";
@@ -495,6 +495,7 @@ async function hurt(tgt, n, element = null) {
   if (tgt.hp === 0) {
     tgt.status = {};
     tgt.defending = false;
+    if (!tgt.isEnemy) sendFallenBack();               // 倒れた 仲間は うしろへ（後列の 人が 前列に 出る）
     refresh();
     await log(tgt.isEnemy ? `${tgt.name}を たおした！` : `${tgt.name}は たおれた…`, 600);
   } else if (tgt.status.sleep && chance(50)) {
@@ -680,12 +681,16 @@ async function treasure(t, winners) {
 
   showChest("closed");
   await log("たからばこを みつけた！", 600);
-  const who = (title, rate) => choose(ui.cmd, title, [
-    ...state.party.filter(alive).map(c => ({ label: c.name, value: c, char: c,
-      disabled: title.startsWith("だれが しらべる") && inspected.has(c),
-      note: `${rate(c)}${title.startsWith("だれが しらべる") && inspected.has(c) ? "　もう しらべた" : ""}` })),
-    { label: "もどる", value: BACK },
-  ]);
+  const who = (title, rate) => {
+    const done = c => title.startsWith("だれが しらべる") && inspected.has(c);
+    // はじめの カーソルは 盗賊（わなが とくい）。2人 いれば パーティーの 並びで 先の 人
+    const thief = state.party.find(c => alive(c) && c.job === "thief" && !done(c));
+    return choose(ui.cmd, title, [
+      ...state.party.filter(alive).map(c => ({ label: c.name, value: c, char: c,
+        disabled: done(c), note: `${rate(c)}${done(c) ? "　もう しらべた" : ""}` })),
+      { label: "もどる", value: BACK },
+    ], { focus: thief });
+  };
   const skill = r => r >= 70 ? "とくい" : r >= 40 ? "ふつう" : "にがて";
 
   while (true) {

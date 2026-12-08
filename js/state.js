@@ -59,6 +59,17 @@ export const alive = c => c.hp > 0;
 /** 前列 = 生きているメンバーの先頭2人 */
 export const frontRow = party => party.filter(alive).slice(0, 2);
 
+/**
+ * 倒れた 仲間を パーティーの うしろへ 回す（生きている 人は 今の 順番の まま 前へ つめる）。
+ * 前列が 倒れたら、後列の 先の 人から 順に 前列へ 出る。カードの 並びも そう なる。
+ * 生き返っても 元の 場所には もどらない（うしろの まま）
+ */
+export function sendFallenBack() {
+  const p = state.party;
+  const order = [...p.filter(alive), ...p.filter(c => !alive(c))].map(c => c.id);
+  state.partyIds = [...order, ...state.partyIds.filter(id => !order.includes(id))];
+}
+
 /** だれかが「星のオーブ」を持っているか */
 export const hasOrb = () => state.roster.some(c => c.items.some(i => i.id === "orb"));
 
