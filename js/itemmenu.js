@@ -4,7 +4,7 @@ import { JOBS } from "./jobs.js";
 import { state, alive } from "./state.js";
 import { spellsFor } from "./spells/index.js";
 import { ITEMS } from "./items/index.js";
-import { itemName, itemDesc, canEquip, toggleEquip, isEquipment, isTool, removeItem, recalc, MAX_ITEMS } from "./inventory.js";
+import { itemName, itemDesc, canEquip, canWearNow, shieldBlocker, shieldToDrop, toggleEquip, isEquipment, isTool, removeItem, recalc, MAX_ITEMS } from "./inventory.js";
 import { RULES } from "./rules.js";
 import { choose, BACK, avatar, yesNo } from "./ui.js";
 import { esc, chance } from "./util.js";
@@ -41,14 +41,18 @@ export async function equipMenu(p, c, redraw) {
       ...list.map(it => ({
         label: `${it.eq ? "E " : ""}${itemName(it)}`,
         value: it,
-        disabled: !canEquip(c, it),
-        note: canEquip(c, it) ? itemDesc(it) : "この職業は装備できない",
+        disabled: !it.eq && !canWearNow(c, it),
+        note: !canEquip(c, it) ? "この職業は装備できない"
+            : !it.eq && shieldBlocker(c, it) ? `両手もちの ${itemName(shieldBlocker(c, it))}を 装備中`
+            : itemDesc(it),
       })),
       { label: "もどる", value: BACK },
     ]);
     if (it === BACK) return;
+    const drop = shieldToDrop(c, it);              // 両手もちの 武器を 持つと はずれる 盾
     toggleEquip(c, it);
-    p.log.textContent = it.eq ? `${c.name}は ${itemName(it)}を そうびした。` : `${c.name}は ${itemName(it)}を はずした。`;
+    p.log.textContent = it.eq ? `${c.name}は ${itemName(it)}を そうびした。${drop ? `両手で 持つので ${itemName(drop)}を はずした。` : ""}`
+                              : `${c.name}は ${itemName(it)}を はずした。`;
   }
 }
 
@@ -87,9 +91,10 @@ export async function giveMenu(p, from, members, redraw) {
     to.items.push(it);
     p.log.textContent = `${from.name}は ${name}を ${to.name}に わたした。`;
 
-    if (isEquipment(it) && it.known !== false && canEquip(to, it)) {
+    if (isEquipment(it) && it.known !== false && canWearNow(to, it)) {
       redraw();
-      if (await yesNo(p.cmd, `${to.name}は すぐに ${name}を 装備する？`)) {
+      const drop = shieldToDrop(to, it);
+      if (await yesNo(p.cmd, `${to.name}は すぐに ${name}を 装備する？${drop ? `（両手もちなので ${itemName(drop)}は はずす）` : ""}`)) {
         toggleEquip(to, it);
         p.log.textContent = `${from.name}は ${name}を ${to.name}に わたした。${to.name}は ${name}を そうびした。`;
       }
@@ -263,6 +268,12 @@ export function campCtx(lines) {
     },
     // 街へ もどる（かえりみち）。キャンプを 閉じて main.js が 街へ 行く
     async returnTown() { lines.town = true; },
+    // ほしあかり：街に もどるまで 3Dの 景色が 先まで 見える（ほしあかりのランタンと 同じ。main.js の updateSight）
+    async starlight() {
+      const again = !!state.flags.starlight;
+      state.flags.starlight = true;
+      lines.push(again ? "星の あかりを ともし直した。（街に もどるまで 続く）" : "星の あかりが ともり、遠くまで 見えるように なった！（街に もどるまで 続く）");
+    },
     // 塔の 1階の 入り口へ もどる（きかんのまきもの）。キャンプを 閉じて main.js が 1階へ 行く
     async warpEntrance() { lines.warp = true; lines.push("まばゆい 光に つつまれた……"); },
   };

@@ -7,7 +7,7 @@
 import { state } from "./state.js";
 import { ITEMS } from "./items/index.js";
 import {
-  itemName, itemDesc, canEquip, toggleEquip, isEquipment, removeItem, sortItems, MAX_ITEMS,
+  itemName, itemDesc, canEquip, canWearNow, shieldToDrop, toggleEquip, isEquipment, removeItem, sortItems, MAX_ITEMS,
 } from "./inventory.js";
 import { choose, BACK, yesNo, renderParty } from "./ui.js";
 import { giveMenu } from "./itemmenu.js";
@@ -172,9 +172,10 @@ export async function takeMenu(p, draw, who = null) {
     it.eq = false;
     c.items.push(it);
     p.log.textContent = `${c.name}は ${name}を ひきだした。`;
-    if (isEquipment(it) && it.known !== false && canEquip(c, it)) {
+    if (isEquipment(it) && it.known !== false && canWearNow(c, it)) {
       draw();
-      if (await yesNo(p.cmd, `${c.name}は すぐに ${name}を 装備する？`)) {
+      const drop = shieldToDrop(c, it);
+      if (await yesNo(p.cmd, `${c.name}は すぐに ${name}を 装備する？${drop ? `（両手もちなので ${itemName(drop)}は はずす）` : ""}`)) {
         toggleEquip(c, it);
         p.log.textContent = `${c.name}は ${name}を ひきだして そうびした。`;
       }

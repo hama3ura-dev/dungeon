@@ -27,6 +27,17 @@ export default [
     },
   },
   {
+    id: "starlight",
+    name: "ほしあかり",
+    school: "mage", level: 2, mp: 3,
+    target: "allyAll", camp: true, battle: false, campOnly: true,
+    desc: "星の あかりで 3Dの 景色が 先まで 見える（ほしあかりのランタンと 同じ。街に もどるまで 続く。キャンプで 使う）",
+    short: "景色が先まで見える",
+    async effect(ctx) {
+      await ctx.starlight();
+    },
+  },
+  {
     id: "icestorm",
     name: "こおりのあらし",
     school: "mage", level: 3, mp: 6, element: "ice",

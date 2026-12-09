@@ -25,7 +25,7 @@ export function itemName(it) {
 export function itemDesc(it) {
   const d = ITEMS[it.id];
   if (it.known === false) return "効果は 鑑定するまで わからない";
-  if (d.type === "weapon") return [`攻撃 ${d.min}-${d.max}`, d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
+  if (d.type === "weapon") return [`攻撃 ${d.min}-${d.max}`, d.twoHanded ? "両手もち（盾は 持てない）" : "", d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
   if (d.type === "armor" || d.type === "shield") return [`防御 +${d.def}`, ...extraDesc(d)].filter(Boolean).join("　");
   if (d.type === "accessory") return [d.def ? `防御 +${d.def}` : "", ...extraDesc(d)].filter(Boolean).join("　");
   return d.desc ?? "";
@@ -34,6 +34,24 @@ export function itemDesc(it) {
 export function canEquip(c, it) {
   const d = ITEMS[it.id];
   return EQUIP_TYPES.includes(d.type) && (!d.jobs || d.jobs.includes(c.job));
+}
+
+/** 両手もちの 武器か */
+export const isTwoHanded = it => !!ITEMS[it.id].twoHanded;
+
+/** 盾を 装備できなく している 両手もちの 武器（装備中の もの）。盾で なければ、または ない ときは null */
+export function shieldBlocker(c, it) {
+  if (ITEMS[it.id].type !== "shield") return null;
+  return c.items.find(o => o.eq && ITEMS[o.id].type === "weapon" && isTwoHanded(o)) ?? null;
+}
+
+/** 今 すぐ 装備できるか（職業で 装備できて、両手もちの 武器に じゃま されて いない） */
+export const canWearNow = (c, it) => canEquip(c, it) && !shieldBlocker(c, it);
+
+/** 両手もちの 武器を 装備すると はずれる 盾（装備中の もの）。なければ null */
+export function shieldToDrop(c, it) {
+  if (!isTwoHanded(it) || it.eq) return null;
+  return c.items.find(o => o.eq && ITEMS[o.id].type === "shield") ?? null;
 }
 
 /** 飛び道具を 装備しているか（後列からも 攻撃できる） */
@@ -50,6 +68,7 @@ function extraDesc(d) {
     d.flee ? `にげる +${d.flee}%` : "",
     ...(d.guard ?? []).map(g => `${GUARD_NAME[g]}を ふせぐ`),
     d.regen ? `1歩ごとに HP +${d.regen}` : "",
+    d.mpRegen ? `1歩ごとに MP +${d.mpRegen}` : "",
     d.noAmbush ? "不意を つかれない" : "",
     d.sight ? "3Dの 景色が 先まで 見える" : "",
     d.battleUse ? `戦闘で 使うと ${d.battleUse.name}（${d.battleUse.desc}）` : "",
@@ -59,7 +78,7 @@ function extraDesc(d) {
 /**
  * 装備から 戦闘の 数字を 計算し直す（rules.js・battle.js・main.js が 使う）
  *   c.weapon 武器 / c.def 防御力 / c.hitBonus 命中+ / c.critBonus 会心+ / c.fleeBonus にげる+ / c.guard ふせぐ 状態
- *   c.regen 1歩ごとの 回復 / c.noAmbush 不意を つかれない / c.sight 景色が 先まで 見える（マス）
+ *   c.regen 1歩ごとの HP回復 / c.mpRegen 1歩ごとの MP回復 / c.noAmbush 不意を つかれない / c.sight 景色が 先まで 見える（マス）
  */
 export function recalc(c) {
   c.items ??= [];
@@ -72,6 +91,7 @@ export function recalc(c) {
   c.fleeBonus = eq.reduce((s, d) => s + (d.flee ?? 0), 0);
   c.guard = [...new Set(eq.flatMap(d => d.guard ?? []))];
   c.regen = eq.reduce((s, d) => s + (d.regen ?? 0), 0);
+  c.mpRegen = eq.reduce((s, d) => s + (d.mpRegen ?? 0), 0);
   c.noAmbush = eq.some(d => d.noAmbush);
   c.sight = Math.max(0, ...eq.map(d => d.sight ?? 0));
 }
@@ -81,7 +101,9 @@ export function toggleEquip(c, it) {
   if (it.eq) {
     it.eq = false;
   } else {
-    if (!canEquip(c, it)) return false;
+    if (!canWearNow(c, it)) return false;          // 両手もちの 武器を 持って いると 盾は 装備できない
+    const drop = shieldToDrop(c, it);
+    if (drop) drop.eq = false;                     // 両手もちの 武器を 持つと 盾は はずれる
     const type = ITEMS[it.id].type;
     for (const o of c.items) if (o.eq && ITEMS[o.id].type === type) o.eq = false;   // 同じ部位は1つだけ
     it.eq = true;

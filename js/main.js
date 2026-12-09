@@ -83,6 +83,7 @@ if (back) {
 async function goTown(message, opts) {
   setMode("town");
   state.where = "town";
+  delete state.flags.starlight;        // 呪文 ほしあかりは 街に もどると 消える
   resetRooms();                        // 街に もどると 玄室の 敵が もどる
   playBgm("town");
   dungeon.setPaused(true);
@@ -132,9 +133,11 @@ function goFloor(map, pos, { sound = true, keepRooms = false } = {}) {
 }
 
 /* ================= ダンジョン ================= */
-/** ほしあかりのランタン：パーティーで 一番 遠くまで 見える 装備に 合わせて 3Dの 霧を 遠ざける */
+/** ほしあかりのランタン：パーティーで 一番 遠くまで 見える 装備に 合わせて 3Dの 霧を 遠ざける。
+   呪文 ほしあかり（state.flags.starlight。街に もどると 消える）でも ランタンと 同じだけ 見える */
+const STARLIGHT_SIGHT = 2.5;   // js/items/index.js の lantern の sight と 同じ
 function updateSight() {
-  dungeon.setSight(Math.max(0, ...state.party.filter(alive).map(c => c.sight ?? 0)));
+  dungeon.setSight(Math.max(state.flags.starlight ? STARLIGHT_SIGHT : 0, ...state.party.filter(alive).map(c => c.sight ?? 0)));
 }
 function pause(m) {
   setMode(m);
@@ -155,8 +158,9 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
 
   // 毒：1歩ごとにHPが1減る（1より下にはならない）
   for (const c of state.party) if (alive(c) && c.status.poison && c.hp > 1) c.hp--;
-  // いやしのよろい など：1歩ごとに HPが 回復する
+  // いやしのよろい・ドラゴンメイル：1歩ごとに HPが 回復する ／ けんじゃのつえ：1歩ごとに MPが 回復する
   for (const c of state.party) if (alive(c) && c.regen) c.hp = Math.min(c.maxHp, c.hp + c.regen);
+  for (const c of state.party) if (alive(c) && c.mpRegen) c.mp = Math.min(c.maxMp, c.mp + c.mpRegen);
   refresh();
 
   const map = currentMap();

@@ -5,7 +5,7 @@ import { JOBS } from "./jobs.js";
 import { ITEMS, SHOP_STOCK } from "./items/index.js";
 import {
   giveItem, removeItem, recalc, sellPrice, buyPrice, identifyFee, itemName, itemDesc,
-  canEquip, toggleEquip, isEquipment, MAX_ITEMS,
+  canEquip, canWearNow, shieldToDrop, toggleEquip, isEquipment, MAX_ITEMS,
 } from "./inventory.js";
 import { choose, BACK, confirmWindow, messageWindow, setCardTap, interruptChoose, fixAvatars, renderParty } from "./ui.js";
 import { charHeaderHtml, itemsHtml, equipMenu } from "./itemmenu.js";
@@ -119,8 +119,9 @@ async function shopping(p, c) {
       p.log.textContent = "";
       draw();                                  // 持ち物・所持金を 先に 新しく しておく
       const thanks = `店主「まいどあり！ ${ITEMS[id].name}だ」`;
-      if (isEquipment(it) && canEquip(c, it)) {
-        if (await confirmWindow(`${thanks}\nすぐに 装備しますか？`)) {
+      if (isEquipment(it) && canWearNow(c, it)) {
+        const drop = shieldToDrop(c, it);
+        if (await confirmWindow(`${thanks}\nすぐに 装備しますか？${drop ? `\n（両手もちなので ${itemName(drop)}は はずします）` : ""}`)) {
           toggleEquip(c, it);   // 確認窓で 決めたので、そうびした という メッセージは 出さない
         }
       } else {
