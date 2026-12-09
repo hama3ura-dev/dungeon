@@ -180,7 +180,7 @@ export async function spellMenu(p, c, redraw, opts = {}) {
     ...spellsFor(c, { camp: true }).map(s => {
       const off = s.campOnly && !opts.inDungeon;
       return { label: s.name, value: s, disabled: off || s.mp > c.mp,
-               note: `MP${s.mp}　${off ? offNote(opts) : s.desc}` };
+               note: `MP${s.mp}　${off ? offNote(opts) : s.short ?? s.desc}` };   // ボタンには 短い 説明
     }),
     { label: "もどる", value: BACK },
   ]);

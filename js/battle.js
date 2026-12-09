@@ -240,7 +240,8 @@ async function commandPhase(opts) {
     ];
     if (i > 0) options.push({ label: "もどる", value: BACK });
 
-    const cmd = await choose(ui.cmd, `${c.name}は どうする？`, options);
+    // はじめの カーソル：たたかう。届かない（後列）ときは ぼうぎょ（Enter を 押して いくだけで 1ターン すすむ ように）
+    const cmd = await choose(ui.cmd, `${c.name}は どうする？`, options, { focus: canFight ? "fight" : "defend" });
 
     if (cmd === BACK) { i--; plan.pop(); continue; }
     if (cmd === "flee") return [{ type: "flee", actor: c }];
@@ -257,7 +258,7 @@ async function commandPhase(opts) {
 
     if (cmd === "spell") {
       const spell = await choose(ui.cmd, `${c.name}の じゅもん（MP ${c.mp}）`, [
-        ...spells.map(s => ({ label: s.name, value: s, note: `MP${s.mp}　${s.desc}` })),
+        ...spells.map(s => ({ label: s.name, value: s, note: `MP${s.mp}　${s.short ?? s.desc}` })),   // ボタンには 短い 説明（js/spells/）
         { label: "もどる", value: BACK },
       ]);
       if (spell === BACK) continue;
