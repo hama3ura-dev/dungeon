@@ -10,7 +10,7 @@ import { tavern } from "./tavern.js";
 import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
 import { esc } from "./util.js";
-import { bgmEnabled, setBgm, playBgm } from "./bgm.js";
+import { bgmEnabled, setBgm, playBgm, playSe, wantedBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
 import { FLOORS } from "./maps/index.js";
 import {
@@ -161,6 +161,7 @@ async function inn(p) {
 
     state.gold -= guests.reduce((s, c) => s + room.price(c), 0);
     const lines = [];
+    let leveled = false;           // 1人でも レベルが 上がった
     for (const c of guests) {
       if (room.hp) c.hp = c.maxHp;
       c.mp = c.maxMp;
@@ -168,7 +169,7 @@ async function inn(p) {
       let grew = false;
       while (c.exp >= expNeeded(c)) {
         const up = levelUp(c);
-        grew = true;
+        grew = leveled = true;
         lines.push(`${c.name}は レベル${c.level}に あがった！ 最大HP+${up.hp}${up.mp ? `　最大MP+${up.mp}` : ""}${up.stat ? `　${STAT_NAME[up.stat]}+1` : ""}`);
         // この レベルで 覚える 呪文（呪文は レベルが 届けば 自動で 使える。ここでは 知らせるだけ）
         const learned = SPELLS.filter(s => s.school === JOBS[c.job].school && s.level === c.level);
@@ -177,13 +178,19 @@ async function inn(p) {
       if (!grew) lines.push(`${c.name}は つぎの レベルまで あと ${expNeeded(c) - c.exp}。`);
     }
     renderParty();
+    // 1人でも レベルが 上がったら、町の 曲を 止めて レベルアップの ファンファーレ（js/sounds.js の levelup）
+    const tuneEnd = leveled ? Date.now() + LEVELUP_MS : 0;
+    if (leveled) { playBgm(null); playSe("levelup"); }
     p.body.innerHTML = `<p>${room.name}で ひと晩 休んだ。朝に なった。</p>
       <ul class="results">${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
       <p class="gold">所持金 ${state.gold} G</p>`;
     p.log.textContent = "女将「よく 眠れたかい？ 気をつけて いっておいで」";
     await choose(p.cmd, "", [{ label: "つづける", value: true }]);
+    // ファンファーレが 終わってから 町の 曲に もどす（その 間に 別の 曲に 切りかわって いたら さわらない）
+    if (leveled) setTimeout(() => { if (wantedBgm() === null) playBgm("town"); }, Math.max(0, tuneEnd - Date.now()));
   }
 }
+const LEVELUP_MS = 2300;   // レベルアップの ファンファーレの 長さ（js/sounds.js の levelup。余韻 こみ）
 
 const canLevelUp = c => c.exp >= expNeeded(c);
 

@@ -41,6 +41,9 @@ export function setBgm(on) {
   else unlock();
 }
 
+/** 今 鳴らしたい 曲の 名前（止めて いる ときは null） */
+export const wantedBgm = () => want;
+
 /** 曲を 切りかえる。name は SONGS の 名前（null で 止める） */
 export function playBgm(name) {
   if (want === name) return;

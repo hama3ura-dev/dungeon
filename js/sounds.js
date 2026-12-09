@@ -67,6 +67,25 @@ export const SOUNDS = {
     { wave: "noise", t: 0.33, dur: 0.15, vol: 0.25, filter: { type: "highpass", hz: 7000 } },
   ],
 
+  /* レベルアップ：宿屋で 1人でも レベルが 上がった ときの ファンファーレ（ヘ長調・約 2秒。この ゲームの オリジナル）。
+     かけあがる 分散和音 → 3つ 上って 高い ラを のばす → キラキラ。町の 曲を 止めて 鳴らす（js/town.js） */
+  levelup: [
+    // かけあがる 分散和音
+    { wave: "square", dur: 0.07, vol: 0.06, r: 0.03, seq: { notes: ["F4", "A4", "C5", "F5"], step: 0.08 } },
+    // 3つ 上って（ミ・ファ・ソ）、高い ラを のばす
+    { wave: "square", dur: 0.11, vol: 0.065, r: 0.02, seq: { notes: ["E5", "F5", "G5"], step: 0.14 }, t: 0.36 },
+    { wave: "square", t: 0.8, dur: 0.95, note: "A5", vol: 0.07, vibrato: 14, r: 0.3 },
+    // 和音（ド・ファ）と 低音
+    { wave: "square", t: 0.8, dur: 0.95, note: "F5", vol: 0.04, r: 0.3 },
+    { wave: "square", t: 0.8, dur: 0.95, note: "C5", vol: 0.035, r: 0.3 },
+    { wave: "triangle", t: 0, dur: 0.3, note: "F2", vol: 0.22, r: 0.05 },
+    { wave: "triangle", t: 0.36, dur: 0.4, note: "C3", vol: 0.2, r: 0.05 },
+    { wave: "triangle", t: 0.8, dur: 0.95, note: "F2", vol: 0.24, r: 0.3 },
+    // シャーン と キラキラ
+    { wave: "noise", t: 0.8, dur: 0.3, vol: 0.18, r: 0.25, filter: { type: "highpass", hz: 7000 } },
+    { wave: "sine", t: 1.05, dur: 0.09, vol: 0.035, r: 0.08, seq: { notes: ["C7", "A6", "F6", "C7", "A6", "F6"], step: 0.08 } },
+  ],
+
   /* 逃げた：「ザッ ザッ ザッ」と 走り去る 足音（だんだん 小さく、こもって いく） */
   flee: [
     { wave: "noise", t: 0,    dur: 0.07, vol: 0.6,  a: 0.004, r: 0.06, filter: { type: "bandpass", hz: 1600, to: 600 } },
