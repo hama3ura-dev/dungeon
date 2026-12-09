@@ -254,8 +254,24 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     const size = 0.46;
     s.scale.set(size, size, 1);
     s.position.set(x, -0.5 + size / 2 - 0.03, y);
+    s.userData.base = { x, z: y };            // マスの まん中（近すぎる ときは keepChestsAhead が 奥へ ずらす）
     s.userData.setOpen = open => { mat.map = open ? chestTex.open : chestTex.closed; mat.needsUpdate = true; };
     return s;
+  }
+
+  /* 宝箱が 目の 前 CHEST_NEAR より 近く ならない ように、向いて いる 方へ ずらす（宝箱の マスに 立つと
+     目は マスの まん中から EYE_BACK しか はなれて いないので、そのままだと 画面いっぱいに 大きく 見える）。
+     ずらすのは CHEST_SHIFT まで（マスの 外には 出さない） */
+  const CHEST_NEAR = 0.62, CHEST_SHIFT = 0.42;
+  function keepChestsAhead() {
+    const fx = -Math.sin(camera.rotation.y), fz = -Math.cos(camera.rotation.y);   // 向いて いる 方
+    for (const c of Object.values(chestMeshes)) {
+      const { x, z } = c.userData.base;
+      const ahead = (x - camera.position.x) * fx + (z - camera.position.z) * fz;
+      const d = Math.min(CHEST_SHIFT, Math.max(0, CHEST_NEAR - ahead));
+      c.position.x = x + fx * d;
+      c.position.z = z + fz * d;
+    }
   }
 
   const cellAt = (x, y) => L[2*y+1][2*x+1];
@@ -682,6 +698,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         else queued = null;
       }
     }
+    keepChestsAhead();
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(tick);
