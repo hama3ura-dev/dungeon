@@ -11,6 +11,7 @@ import { openCamp, ask } from "./menu.js";
 import { CHEST_IMG } from "./chestart.js";
 import { runTown } from "./town.js";
 import { showWipe } from "./wipe.js";
+import { partyLabel } from "./share.js";
 import { renderParty, say, BACK, onCardTap } from "./ui.js";
 import { openStatus, statusOpen } from "./status.js";
 import { rand, pickWeighted } from "./util.js";
