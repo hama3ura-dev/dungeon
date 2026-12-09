@@ -8,6 +8,10 @@ import { itemName, itemDesc, canEquip, toggleEquip, isEquipment, isTool, removeI
 import { RULES } from "./rules.js";
 import { choose, BACK, avatar, yesNo } from "./ui.js";
 import { esc, chance } from "./util.js";
+import { playSe, bgmEnabled } from "./bgm.js";
+
+/** 呪文の 効果音（js/sounds.js の spell）の 長さ。鳴り終わってから 効き目と 回復の 音を 出す（戦闘と 同じ 順） */
+const SPELL_SE_MS = 900;
 
 /** キャラクターの見出し（アイコン・名前・攻撃・防御） */
 export function charHeaderHtml(c) {
@@ -216,8 +220,14 @@ export async function spellMenu(p, c, redraw, opts = {}) {
   }
 
   c.mp -= s.mp;
+  redraw?.();                              // MP が へった ところを 先に 見せる
+  // 戦闘と 同じ：呪文の 音 →（鳴り終わったら）効き目。HP が 回復したら 回復の 音（キャンプ・ステータス画面の どちらも ここ）
+  p.log.textContent = `${c.name}は ${s.name}を となえた。`;
+  playSe("spell");
+  if (bgmEnabled()) await new Promise(r => setTimeout(r, SPELL_SE_MS));
   const lines = [];
   await s.effect(campCtx(lines), c, targets);
+  if (lines.healed) playSe("heal");
   p.log.textContent = `${c.name}は ${s.name}を となえた。 ${lines.join(" ")}`;
   redraw?.();
   if (lines.town) return "town";
@@ -233,6 +243,7 @@ export function campCtx(lines) {
       if (!alive(t)) { lines.push(`${t.name}には効き目がない。`); return; }
       const before = t.hp;
       t.hp = Math.min(t.maxHp, t.hp + n);
+      if (t.hp > before) lines.healed = true;     // 回復の 音を 鳴らす 目じるし（呪文は spellMenu が 鳴らす）
       lines.push(`${t.name}のHPが${t.hp - before}回復した。`);
     },
     inflict: async () => {},
