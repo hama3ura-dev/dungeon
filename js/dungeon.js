@@ -101,6 +101,18 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     ceil:  [new THREE.MeshBasicMaterial()],
   };
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2a2521 });
+  // 扉の まわりの れんが：扉の 絵の うち 木の 扉の 枠より 外にだけ 階の 色味を 掛ける（木の 扉は そのままの 色）
+  //   枠は 絵（64×64）の x 10〜54・y 6〜下の はし。img/door.png・img/lock.png で 差し替える ときも 扉は この 中に 描く
+  const frameTint = { value: new THREE.Color(0xffffff) };
+  for (const m of [...mats.door, ...mats.lock]) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.frameTint = frameTint;
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 frameTint;")
+        .replace("#include <map_fragment>", `#include <map_fragment>
+  if (vMapUv.x < 10.0 / 64.0 || vMapUv.x > 54.0 / 64.0 || vMapUv.y > 58.0 / 64.0) diffuseColor.rgb *= frameTint;`);
+    };
+  }
   function applyTex(kind, tex) {
     for (const m of mats[kind]) { m.map = tex; m.needsUpdate = true; }
   }
@@ -168,6 +180,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       mats[k][0].color.copy(c);
       mats[k][1].color.copy(c).multiplyScalar(0.72);
     }
+    frameTint.value.copy(c);                  // 扉の まわりの れんがは 壁と 同じ 色味（木の 扉は そのまま）
     mats.door[0].color.set(0xffffff);
     mats.door[1].color.set(0xb4b0aa);
     mats.lock[0].color.set(0xffffff);
