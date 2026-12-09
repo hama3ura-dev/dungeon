@@ -427,6 +427,8 @@ body:not(.kbd-nav) .pcard.pickable:hover, .pcard.pickable:focus { background: rg
 /* 酒場：矢印キーで 来た カード（Enter で ステータス画面） */
 .pcard[role="button"]:not(.pickable):focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); background: rgba(231, 166, 80, .3); outline: none; }
 .pcard.unpick { opacity: .35; }
+/* 戦闘不能でも 選べる とき（寺院の 蘇生・よみがえり）は カラーに もどす。選べない 人だけ 薄く なり、押せる カードが わかる */
+.pcard.dead.pickable { opacity: 1; }
 .pcard.pickable.calm { border-color: var(--line, #3a332b); box-shadow: none; }
 body:not(.kbd-nav) .pcard.pickable.calm:hover, .pcard.pickable.calm:focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); }
 .cmd-hint { grid-column: 1 / -1; color: var(--torch); font-size: 13px; margin: -2px 0 2px; }

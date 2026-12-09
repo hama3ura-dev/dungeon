@@ -425,9 +425,10 @@ function askUrl(p) {
 export function createCharacter(info, profile, seed) {
   const job = JOBS[seed.job];
   const s = { ...seed.stats };
-  s[job.main] = Math.min(18, s[job.main] + 2);                 // 職業の得意な能力 +2
-  for (const [k, v] of Object.entries(job.bonus ?? {})) s[k] = Math.min(18, s[k] + v);   // 職業ごとの ボーナス（js/jobs.js）
-  // 本当に 足した ぶん（18で 止まった ときは 少ない）。転職で ボーナスを 引くときに 使う（js/town.js）
+  // 職業の ボーナスは 18 を 超えても そのまま 足す（2026-12-09 まで 18 で 止めていた。能力値の 高い 人ほど 損を するため やめた）
+  s[job.main] += 2;                                            // 職業の得意な能力 +2
+  for (const [k, v] of Object.entries(job.bonus ?? {})) s[k] += v;   // 職業ごとの ボーナス（js/jobs.js）
+  // 足した ぶん。転職で ボーナスを 引くときに 使う（js/town.js）。前の 版で 18 で 止まった 人は ここが 少ない
   const jobBonusGot = {};
   for (const k of Object.keys(s)) if (s[k] !== seed.stats[k]) jobBonusGot[k] = s[k] - seed.stats[k];
   const hp = job.baseHp + Math.max(0, mod(s.vit)) * 2;

@@ -84,6 +84,10 @@ async function goTown(message, opts) {
   setMode("town");
   state.where = "town";
   delete state.flags.starlight;        // 呪文 ほしあかりは 街に もどると 消える
+  // 毒は 街に もどると 消える（酒場で 待つ 人も。2026-12-09 から。前は 宿屋の 特別室か どくけしで 治した）
+  const cured = state.roster.filter(c => c.status?.poison);
+  for (const c of cured) delete c.status.poison;
+  if (cured.length) message = [message, `${cured.map(c => c.name).join("・")}の 毒は 街の 空気で 消えた。`].filter(Boolean).join("　");
   resetRooms();                        // 街に もどると 玄室の 敵が もどる
   playBgm("town");
   dungeon.setPaused(true);

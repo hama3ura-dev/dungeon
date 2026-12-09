@@ -122,9 +122,9 @@ async function inTavern(p, opts) {
 /* ================= 宿屋 =================
    泊まると回復し、経験値がたまっていればレベルが上がる（レベルアップは宿屋でだけ起きる） */
 const ROOMS = [
-  { name: "馬小屋",       price: c => 0,             desc: "無料。MPだけ 回復する",   hp: false, cure: false },
-  { name: "ふつうの部屋", price: c => 10 * c.level,  desc: "HPと MPが 全回復",        hp: true,  cure: false },
-  { name: "特別室",       price: c => 50 * c.level,  desc: "全回復＋毒も 治る",       hp: true,  cure: true  },
+  { name: "馬小屋",       price: c => 0,             desc: "無料。MPだけ 回復する",   hp: false },
+  { name: "ふつうの部屋", price: c => 10 * c.level,  desc: "HPと MPが 全回復",        hp: true  },
+  // 特別室（50 G × レベル、全回復＋毒も 治る）は 2026-12-09 に なくした。毒は 街に もどると 消える（js/main.js の goTown）
 ];
 
 async function inn(p) {
@@ -165,7 +165,6 @@ async function inn(p) {
     for (const c of guests) {
       if (room.hp) c.hp = c.maxHp;
       c.mp = c.maxMp;
-      if (room.cure) delete c.status.poison;
       let grew = false;
       while (c.exp >= expNeeded(c)) {
         const up = levelUp(c);
@@ -203,23 +202,66 @@ function levelInfoHtml(chars) {
 /* ================= 寺院 ================= */
 const reviveCost = c => c.level * 100;
 const jobChangeCost = c => c.level * 200;
+/** 祈り：能力値を 1つ +1。何回でも 同じ 値段（クリア後の お遊び。お金の 使い道） */
+const PRAYER_COST = 10000;
 
 async function temple(p) {
   p.setTitle("寺院《白き灯》");
   while (true) {
     p.greet("神官「迷える 魂を 呼び戻しに 来たのか。それとも 新たな 道を 歩むか」");
     p.body.innerHTML = `<p>蘇生：戦闘不能の 仲間を いきかえらせる（レベル × 100 G）<br>
-      転職：職業を 変える（レベル × 200 G）</p><p class="gold">所持金 ${state.gold} G</p>`;
+      転職：職業を 変える（レベル × 200 G）<br>
+      祈り：能力値を 1つ +1 する（${PRAYER_COST} G。何度でも）</p><p class="gold">所持金 ${state.gold} G</p>`;
     const what = await choose(p.cmd, "何を する？", [
       { label: "いきかえらせる", value: "revive", note: "戦闘不能の 仲間" },
       { label: "転職する", value: "job", note: "レベル × 200 G。装備は すべて はずれる" },
+      { label: "祈りを ささげる", value: "pray", note: `${PRAYER_COST} G で 能力値を 1つ +1` },
       { label: "寺院を出る", value: BACK },
     ]);
     if (what === BACK) return;
     if (what === "revive") await revive(p);
     if (what === "job") await jobChange(p);
+    if (what === "pray") await pray(p);
   }
 }
+
+/* 祈り：1万 G で 能力値を 1つ +1（何回でも）。HP・MP は 今は 変わらず、体力・知恵・信仰心は これからの レベルアップで 効く */
+async function pray(p) {
+  while (true) {
+    const people = state.roster.filter(alive);           // パーティーの 仲間も 酒場で 待つ 人も
+    const body = () => p.body.innerHTML = `<p>お布施 ${PRAYER_COST} G で、能力値を 1つ +1 する。何度でも 祈れる。</p>
+      <p class="muted">体力・知恵・信仰心は、これからの レベルアップで 増える HP・MP に 効く（今の HP・MP は 変わらない）</p>
+      <p class="gold">所持金 ${state.gold} G</p>`;
+    body();
+    const c = await choose(p.cmd, people.length ? "だれが 祈る？" : "祈れる 仲間が いない", [
+      ...people.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < PRAYER_COST,
+                            note: `${JOBS[c.job].name} Lv${c.level}　${Object.keys(STAT_NAME).map(k => `${STAT_NAME[k][0]}${c[k]}`).join(" ")}` })),
+      { label: "もどる", value: BACK },
+    ], { glow: false });
+    if (c === BACK) return;
+
+    while (true) {
+      const k = await choose(p.cmd, `${c.name}は 何を 願う？（所持金 ${state.gold} G）`, [
+        ...Object.keys(STAT_NAME).map(k => ({ label: STAT_NAME[k], value: k, disabled: state.gold < PRAYER_COST,
+                                              note: `${c[k]} → ${c[k] + 1}　${STAT_HINT[k]}` })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (k === BACK) break;
+      if (!(await yesNo(p.cmd, `${PRAYER_COST} G で ${c.name}の ${STAT_NAME[k]}を ${c[k]} から ${c[k] + 1} に する？`))) continue;
+      state.gold -= PRAYER_COST;
+      c[k]++;
+      renderParty();
+      body();                                            // 所持金を 書き直す
+      p.log.textContent = `神官「${c.name}よ、祈りは 届いた」　${c.name}の ${STAT_NAME[k]}が ${c[k]} に なった！`;
+      if (state.gold < PRAYER_COST) break;
+    }
+  }
+}
+/** 祈りで 選ぶ ときの 能力値の 説明（短く） */
+const STAT_HINT = {
+  str: "打撃の 強さ・命中", int: "魔法使いの 呪文・MP", pie: "僧侶の 呪文・MP",
+  vit: "レベルアップの HP", agi: "行動の 速さ・よけ", luk: "会心・不意打ち",
+};
 
 async function revive(p) {
   while (true) {
@@ -246,7 +288,7 @@ async function revive(p) {
 }
 
 /* 転職：レベル × 200 G。レベル・経験値・HP は そのまま。
-   前の 職業の ボーナスを 引いて 新しい 職業の ボーナスを 足す（上限 18）。装備は すべて はずれる。
+   前の 職業の ボーナスを 引いて 新しい 職業の ボーナスを 足す（上限なし・下限 3）。装備は すべて はずれる。
    MP は 新しい 職業で 今の レベルまで 上げてきた 目安に する（js/jobs.js の jobMaxMp）。呪文は レベルが 届いて いる ものを すぐ 使える */
 async function jobChange(p) {
   while (true) {
@@ -294,9 +336,8 @@ function afterJobChange(c, to) {
   for (const [k, v] of Object.entries(c.jobBonus ?? jobBonus(c.job))) s[k] = Math.max(3, s[k] - v);
   const got = {};
   for (const [k, v] of Object.entries(jobBonus(to))) {
-    const nv = Math.min(18, s[k] + v);
-    if (nv !== s[k]) got[k] = nv - s[k];
-    s[k] = nv;
+    s[k] += v;              // 18 を 超えても 足す（前は 18 で 止めて いて、18 より 上の 能力値が 下がって いた）
+    got[k] = v;
   }
   return { ...s, jobBonus: got, maxMp: jobMaxMp({ ...s, level: c.level }, to) };
 }
