@@ -27,7 +27,7 @@ function setMode(m) {
 }
 
 /* 前の戦闘から 何歩 歩いたか（戦闘が 起きたら 0 にもどす） */
-const ENCOUNTER_MAX = 30;
+const ENCOUNTER_MAX = 50;          // 2026-12-09：30 から 50 に（各階の encounterRate も 10% → 3%）
 let calmSteps = 0;
 /* 倒した 玄室の マス（"b1f:9,6" など。state.clearedRooms に 入れて セーブにも 残す）。
    階を 移るか 街に もどると 空に する。中断して「とちゅうから」再開した ときは 残る */

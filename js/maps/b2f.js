@@ -69,7 +69,7 @@ export default {
     c: { item: "wakebell" },
     d: { item: "longsword" },
   },
-  encounterRate: 0.1,
+  encounterRate: 0.03,
   encounters,
   treasureRate: 0.38,
   treasure: [

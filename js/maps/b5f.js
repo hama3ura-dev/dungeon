@@ -63,7 +63,7 @@ export default {
     b: { item: "dragonmail", text: "竜の うろこで できた よろいが 入っていた。" },
     c: { item: "tower" },
   },
-  encounterRate: 0.1,
+  encounterRate: 0.03,
   encounters,
   treasureRate: 0.45,
   treasure: [

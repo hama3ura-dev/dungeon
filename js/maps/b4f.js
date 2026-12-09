@@ -76,7 +76,7 @@ export default {
     a: { key: true, text: "赤茶けた 重い 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
     b: { item: "tower", text: "大きな 盾が 立てかけて あった。" },
   },
-  encounterRate: 0.1,
+  encounterRate: 0.03,
   encounters,
   treasureRate: 0.42,
   treasure: [
