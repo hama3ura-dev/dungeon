@@ -112,15 +112,15 @@ export const ITEMS = {
 
   /* ---------- 道具 ---------- */
   herb: {
-    name: "やくそう", type: "tool", price: 20, desc: "HPを8〜14回復",
+    name: "やくそう", type: "tool", price: 20, desc: "HPを8〜14回復", heals: true,   // heals：HP が 満タンの 人には 使えない（キャンプ・ステータス画面）
     async use(ctx, user, target) { await ctx.heal(target, rand(8, 14)); },
   },
   highherb: {
-    name: "じょうやくそう", type: "tool", price: 120, desc: "HPを30〜45回復",
+    name: "じょうやくそう", type: "tool", price: 120, desc: "HPを30〜45回復", heals: true,
     async use(ctx, user, target) { await ctx.heal(target, rand(30, 45)); },
   },
   antidote: {
-    name: "どくけしそう", type: "tool", price: 15, desc: "毒を消す",
+    name: "どくけしそう", type: "tool", price: 15, desc: "毒を消す", cures: "poison",   // cures：その 状態で ない 人には 使えない
     async use(ctx, user, target) { await ctx.cure(target, "poison"); },
   },
   warpscroll: {

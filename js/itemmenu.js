@@ -127,9 +127,13 @@ export async function toolMenu(p, c, targets, redraw, opts = {}) {
   if (it === BACK) return;
   let t = null;
   if (!ITEMS[it.id].noTarget) {
+    // 効かない 人は 選べない（灰色）：やくそうは HPが 満タンの 人、どくけしそうは 毒で ない 人（呪文の spellMenu と 同じ）
+    const { heals, cures } = ITEMS[it.id];
+    const useless = t => heals ? t.hp >= t.maxHp : cures ? !t.status[cures] : false;
     t = await choose(p.cmd, "だれに つかう？", [
       ...targets.filter(alive).map(t => ({
-        label: t.name, value: t, char: t, note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}` })),
+        label: t.name, value: t, char: t, disabled: useless(t),
+        note: `HP ${t.hp}/${t.maxHp}${t.status.poison ? "　どく" : ""}${useless(t) ? (heals ? "　HP まんたん" : "　どくでは ない") : ""}` })),
       { label: "もどる", value: BACK },
     ], { glow: false });
     if (t === BACK) return;
@@ -138,6 +142,7 @@ export async function toolMenu(p, c, targets, redraw, opts = {}) {
   removeItem(c, it);
   const lines = [];
   await ITEMS[it.id].use(campCtx(lines), c, t);
+  if (lines.healed) playSe("heal");        // HP が 回復したら 回復の 音（道具は 呪文の 音なし）
   p.log.textContent = `${c.name}は ${name}を つかった。 ${lines.join(" ")}`;
   redraw();
   if (lines.warp) return "entrance";
