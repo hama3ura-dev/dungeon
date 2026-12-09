@@ -184,6 +184,21 @@ document.getElementById("party")?.addEventListener("click", e => {
    2列・3列の メニューでも 見た目どおりに 動けるよう、画面上の 位置で となりの ボタンを さがす */
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
+/* キーと マウスの カーソルを 1つに する（PC）
+   ・矢印キー・Tab で 選んで いる あいだは body.kbd-nav を 付けて、マウスの 下の ボタンの 光（:hover）を 消す（css/style.css）
+   ・マウスを 動かしたら kbd-nav を 外し、マウスの 下の 選べる ボタン・カードに カーソル（focus）を 移す
+     → 光るのは いつも 1つ。Enter で 決まるのも 光って いる もの */
+const PICKABLE = ".cmd button:not(:disabled), .t-menu button:not(:disabled), #party .pcard.pickable, .ccard.tap";
+addEventListener("keydown", e => {
+  if (ARROWS[e.key] || e.key === "Tab") document.body.classList.add("kbd-nav");
+}, true);
+addEventListener("mousemove", e => {
+  document.body.classList.remove("kbd-nav");
+  const el = e.target instanceof Element ? e.target.closest(PICKABLE) : null;
+  const typing = document.activeElement?.matches?.("input, textarea, select");   // 文字を 入れて いる ときは 動かさない
+  if (el && !typing && el !== document.activeElement && el.tabIndex >= 0) el.focus({ preventScroll: true });
+}, { passive: true });
+
 function nearestInDir(from, list, [dx, dy]) {
   const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const [fx, fy] = center(from);

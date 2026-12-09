@@ -166,7 +166,8 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 .cmd button:disabled .ic { opacity: .35; filter: grayscale(1); }
 .cmd button .n { grid-column: 2; color: var(--ash); font-size: 11px; line-height: 1.3; }
 .cmd button .n:empty { display: none; }
-.cmd button:hover:not(:disabled), .cmd button:focus-visible { border-color: var(--torch); background: rgba(231, 166, 80, .14); outline: none; }
+/* body.kbd-nav：矢印キーで 選んで いる あいだは マウスの 下を 光らせない（js/ui.js） */
+body:not(.kbd-nav) .cmd button:hover:not(:disabled), .cmd button:focus-visible { border-color: var(--torch); background: rgba(231, 166, 80, .14); outline: none; }
 .cmd button:disabled { color: #5d554a; cursor: default; }
 .cmd button:disabled .n { color: #5d554a; }
 
@@ -307,7 +308,7 @@ p.muted { font-size: 13px; }
 .cc-head .mark { color: var(--torch); margin-right: 4px; }
 .cc-line { overflow-wrap: anywhere; }
 .ccard.tap { cursor: pointer; }   /* 酒場の 仲間いちらん：タップで ステータス画面 */
-.ccard.tap:hover, .ccard.tap:focus-visible { border-color: var(--torch); background: rgba(231, 166, 80, .12); outline: none; }
+body:not(.kbd-nav) .ccard.tap:hover, .ccard.tap:focus-visible { border-color: var(--torch); background: rgba(231, 166, 80, .12); outline: none; }
 
 /* アイコン（読み込めないときは名前の1文字目） */
 .ava {
@@ -422,12 +423,12 @@ td.eq { color: var(--torch); width: 1.2em; }
 /* カードで 仲間を 選ぶとき（ui.js の choose）：選べる カードは 光り、選べない カードは 薄く */
 .pcard.pickable { cursor: pointer; border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch), 0 0 10px rgba(231, 166, 80, .45); }
 /* カーソルの ある カード（はじめの カーソル：宝箱の わなは 盗賊 など。タップの あとでも 出るよう :focus） */
-.pcard.pickable:hover, .pcard.pickable:focus { background: rgba(231, 166, 80, .3); outline: none; }
+body:not(.kbd-nav) .pcard.pickable:hover, .pcard.pickable:focus { background: rgba(231, 166, 80, .3); outline: none; }
 /* 酒場：矢印キーで 来た カード（Enter で ステータス画面） */
 .pcard[role="button"]:not(.pickable):focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); background: rgba(231, 166, 80, .3); outline: none; }
 .pcard.unpick { opacity: .35; }
 .pcard.pickable.calm { border-color: var(--line, #3a332b); box-shadow: none; }
-.pcard.pickable.calm:hover, .pcard.pickable.calm:focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); }
+body:not(.kbd-nav) .pcard.pickable.calm:hover, .pcard.pickable.calm:focus { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch); }
 .cmd-hint { grid-column: 1 / -1; color: var(--torch); font-size: 13px; margin: -2px 0 2px; }
 /* 列は カードの 幅まで（長い 名前は「…」で 切る。となりの カードに はみ出さない） */
 .pc-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -530,10 +531,10 @@ td.eq { color: var(--torch); width: 1.2em; }
   border: 2px solid var(--bone); border-radius: 6px; color: var(--bone);
   background: rgba(11, 10, 9, .75); box-shadow: 0 0 0 2px #000;
 }
-.t-menu button:hover:not(:disabled), .t-menu button:focus-visible {
+body:not(.kbd-nav) .t-menu button:hover:not(:disabled), .t-menu button:focus-visible {
   outline: none; border-color: var(--torch); color: var(--torch); background: rgba(231, 166, 80, .14);
 }
-.t-menu button:focus-visible::before, .t-menu button:hover:not(:disabled)::before { content: "▶ "; }
+.t-menu button:focus-visible::before, body:not(.kbd-nav) .t-menu button:hover:not(:disabled)::before { content: "▶ "; }
 .t-menu button:disabled { cursor: not-allowed; color: #5d554a; border-color: #3b342c; background: rgba(11, 10, 9, .5); }
 .t-note { margin: 0; font-size: 12px; color: var(--ash); min-height: 1.4em; }
 .t-bgm {
