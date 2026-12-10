@@ -44,11 +44,13 @@ monsters.push({
   exp: 95, gold: [10, 22],
 });
 
+// 出現の 重み（合計 10）：にゃんぷっぷ 30%・コウモリ 20%・ゴブリン 20%・ゴブリン＋キノコ 10%・がいこつけんし 10%・シャドウウルフ 10%
+// （2026-12-10：がいこつけんし・シャドウウルフが 出にくかったので 7% から 10% に）
 export const encounters = [
-  { weight: 4, enemies: [{ id: "slime",    count: [2, 4] }] },
-  { weight: 3, enemies: [{ id: "bat",      count: [2, 3] }] },
-  { weight: 3, enemies: [{ id: "goblin",   count: [1, 3] }] },
-  { weight: 2, enemies: [{ id: "goblin",   count: [1, 2] }, { id: "mushroom", count: [1, 2] }] },
+  { weight: 3, enemies: [{ id: "slime",    count: [2, 4] }] },
+  { weight: 2, enemies: [{ id: "bat",      count: [2, 3] }] },
+  { weight: 2, enemies: [{ id: "goblin",   count: [1, 3] }] },
+  { weight: 1, enemies: [{ id: "goblin",   count: [1, 2] }, { id: "mushroom", count: [1, 2] }] },
   { weight: 1, enemies: [{ id: "skeleton", count: [1, 1] }, { id: "slime",    count: [1, 2] }] },
   { weight: 1, enemies: [{ id: "shadowwolf", count: [1, 2] }] },
 ];

@@ -703,10 +703,8 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         const sw = edgeChar(px, py, md) === "$" ? edgeKey(px, py, md) : null;
         const def = sw && switchDefs.get(sw);
         const leverHere = sw && (def?.face4 === undefined || def.face4 === (md === 0 || md === 3));   // レバーの ある 側から 進んだか
-        // メッセージの 壁：文の ある 側から 進んだら 文を 出す（読んだ 印を オートマップに）
-        const mk = edgeChar(px, py, md) === "m" ? edgeKey(px, py, md) : null;
-        const msg = mk && msgWalls.get(mk)?.[faceOf(md)];
-        if (msg != null) { onMessage?.({ map: map.id, text: msg }); markPassed(`m:${mk}:${faceOf(md)}`); }
+        // メッセージの 壁：文の ある 側から 進んでも 文を 出す（向いた ときにも 読む。readWall）
+        if (readWall(md)) { /* 文を 出した */ }
         else if (leverHere) onSwitch?.({ map: map.id, key: sw, on: switchesOn.has(sw), opens: def?.opens ?? [], text: def?.text });
         else if (gateShut) say("格子戸が 閉まっている。向こうは 見えるのに 通れない……", 2400);
         else say(e === LOCKED ? "扉に 鍵が かかっている。この階の どこかに 鍵が あるはずだ。" : "壁にぶつかった。", e === LOCKED ? 2600 : undefined);
@@ -723,6 +721,19 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       }
     }
     updateHud();
+  }
+
+  /**
+   * メッセージの 壁：今の マスから d の 向きの 壁に 文が あれば 出す（読んだ 印を オートマップに）。
+   * 壁の ほうを 向いた とき（回る・進む の あと）と、壁に ぶつかった ときに 呼ぶ。出したら true
+   */
+  function readWall(d) {
+    const mk = edgeChar(px, py, d) === "m" ? edgeKey(px, py, d) : null;
+    const msg = mk && msgWalls.get(mk)?.[faceOf(d)];
+    if (msg == null) return false;
+    onMessage?.({ map: map.id, text: msg });
+    markPassed(`m:${mk}:${faceOf(d)}`);
+    return true;
   }
 
   function tick() {
@@ -747,6 +758,8 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         anim = null;
         // 動き終わってから main.js に知らせる（ここで戦闘や階段が始まると paused になる）
         if (done.type !== "bump") notify(done.type === "move" && !done.quiet);   // quiet（retreat）は 場所だけ 知らせる
+        // 文の ある 壁の ほうを 向いたら、ぶつからなくても 読む（続けて 動く とき・戦闘などが 始まった とき・床の 文が ある マスは 読まない）
+        if (done.type !== "bump" && !done.quiet && !queued && !paused && cellAt(px, py) !== "M") readWall(dir);
         if (queued && !paused) { const q = queued; queued = null; doAction(q); }
         else queued = null;
       }
