@@ -179,6 +179,21 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   // ダメージ床（P）：1歩ごとに 生きている 仲間の HPが 減る（1より 下には ならない）。そのあと ふつうに 敵と 出会う ことも ある
   if (cell === "P") damageFloor(map);
 
+  if (!footEvent(map, x, y, dir, from)) {
+    // 1歩ごとに encounterRate の確率で戦闘。ENCOUNTER_MAX 歩 歩いても 出なければ 必ず出す（倒した あとの 玄室も 同じ）
+    calmSteps++;
+    if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map);
+  }
+}
+
+/**
+ * 足元の マスの しかけ（階段・エレベーター・ボス・宝箱・メッセージ・ワープ・まだ 倒して いない 玄室）を 起こす。
+ * 歩いて 乗ったとき（onMoved）と、キャンプを 閉じたとき（camp）に 使う。
+ * キャンプからは from が ない（ボス・玄室から にげても 下がらず その マスに とどまる）
+ * @returns しかけが あって 起こしたら true（ふつうの 床・倒した あとの 玄室は false）
+ */
+function footEvent(map, x, y, dir, from) {
+  const cell = dungeon.cellAt(x, y);
   if (cell === "S") downStairs(map);
   else if (cell === "E") elevator(map);
   else if (cell === ">") upStairs(map, from);
@@ -187,16 +202,10 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   else if (map.chests?.[cell]) chestEvent(map, cell);
   else if (cell === "M") showMessage(dungeon.floorMessage(x, y) ?? "");   // メッセージの 床：文を 出す（ここでは 敵と 出会わない）
   else if (cell === "W") warpTrap(map, x, y, dir);                         // ワープ：warps に 書いた 場所へ 飛ぶ（ここでは 敵と 出会わない）
-  else if (cell === "R") {
-    // 玄室：倒して いなければ かならず 戦闘（宝箱つき）。倒した あとは ふつうの 通路と 同じ
-    if (!roomCleared(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`, from);
-    else { calmSteps++; if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map); }
-  }
-  else {
-    // 1歩ごとに encounterRate の確率で戦闘。ENCOUNTER_MAX 歩 歩いても 出なければ 必ず出す
-    calmSteps++;
-    if (calmSteps >= ENCOUNTER_MAX || Math.random() < map.encounterRate) encounter(map);
-  }
+  // 玄室：倒して いなければ かならず 戦闘（宝箱つき）。倒した あとは ふつうの 通路と 同じ
+  else if (cell === "R" && !roomCleared(`${map.id}:${x},${y}`)) encounter(map, `${x},${y}`, from);
+  else return false;
+  return true;
 }
 
 /* ================= 宝箱と 鍵 =================
@@ -590,6 +599,10 @@ async function camp() {
   if (leaveByMagic(r)) return;
   resume();
   autoSave();                           // キャンプを とじた とき オートセーブ（塔の 中の 場所も）
+  // 足元の しかけを もう一度 起こす（例：エレベーターで 着いた 先が 格子戸で 閉じて いても、キャンプを 閉じれば また 乗れる）。
+  // ダメージ床は 起こさない（キャンプの たびに HPが 減らないように）。ふつうの 床では 敵とも 出会わない
+  const { x, y, dir } = state.pos;
+  if (x != null) footEvent(currentMap(), x, y, dir, null);
 }
 
 /** キャンプ・ステータス画面の かえりみち（"town"）・きかん（"entrance"）。移ったら true（オートセーブも する） */
