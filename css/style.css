@@ -70,6 +70,7 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 #minimap {
   position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px;
   width: 132px; height: 132px; border: 1px solid var(--line); border-radius: 4px; background: rgba(11, 10, 9, .6);
+  cursor: pointer;                       /* タップで 大きな 地図。大きさ（132px・198px・無し）は dungeon.js の applyMinimapSize */
 }
 #msg {
   position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
@@ -104,6 +105,14 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 #bigmap .bm-legend .msg { width: auto; height: auto; background: none; color: #f4f0e6; font-style: normal; font-weight: bold; vertical-align: 0; }
 #bigmap .bm-legend .msg.warp { color: #b48cff; }
 #bigmap .bm-note { margin: 0; font-size: 12px; color: var(--ash); }
+/* 右上の 地図の 大きさ（大MAP・小MAP・無し）。今 えらんでいる ものは 明るい 枠 */
+#bigmap .bm-size { display: flex; gap: 8px; }
+#bigmap .bm-size button {
+  font: inherit; font-size: 15px; color: var(--bone); background: var(--stone-2); cursor: pointer;
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; min-width: 78px;
+}
+#bigmap .bm-size button:hover { border-color: var(--torch); }
+#bigmap .bm-size button[aria-pressed="true"] { border-color: var(--torch); color: var(--torch); background: #3a2f22; }
 
 /* 戦闘中はモンスターと重ならないよう HUD と地図を隠す */
 body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none; }

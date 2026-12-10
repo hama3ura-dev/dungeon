@@ -64,11 +64,13 @@
         <div id="pos"></div>
         <div id="gold"></div>
       </div>
-      <canvas id="minimap" width="264" height="264" aria-label="オートマップ"></canvas>
+      <!-- 右上の 地図。大きさは 大きな 地図の 下の ボタンで えらぶ（大MAP・小MAP・無し）。タップで 大きな 地図を 開く -->
+      <canvas id="minimap" width="264" height="264" aria-label="オートマップ（タップで 大きな 地図）"></canvas>
       <div id="msg" role="status"></div>
     </div>
 
-    <!-- 地図ボタン（Space / M）で 開く 大きな 地図。タップ・Space・Enter・M・Esc で とじる（dungeon.js の openBigMap） -->
+    <!-- 地図ボタン（Space / M）・右上の 地図の タップで 開く 大きな 地図。タップ・Space・Enter・M・Esc で とじる（dungeon.js の openBigMap）
+         下の ボタンで 右上の 地図の 大きさを えらぶと、その 大きさで ダンジョンに もどる -->
     <div id="bigmap" hidden>
       <div class="bm-title"></div>
       <canvas aria-label="ダンジョンの 地図"></canvas>
@@ -78,7 +80,12 @@
         <span><i class="elev"></i>エレベーター</span><span><i class="dmg"></i>ダメージ床</span><span><i class="dark"></i>ダークゾーン</span>
         <span><i class="oneway"></i>一方通行の 扉</span><span><i class="slip"></i>すり抜ける 壁</span><span><i class="gate"></i>格子戸</span><span><i class="msg">M</i>メッセージ</span><span><i class="msg warp">W</i>ワープ</span>
       </div>
-      <p class="bm-note">タップで とじる（Space / Enter）</p>
+      <div class="bm-size" role="group" aria-label="右上の 地図の 大きさ">
+        <button type="button" data-size="large">大MAP</button>
+        <button type="button" data-size="small">小MAP</button>
+        <button type="button" data-size="off">無し</button>
+      </div>
+      <p class="bm-note">右上の 地図の 大きさを えらぶ ／ 地図を タップで とじる（Space / Enter）</p>
     </div>
 
     <!-- ダンジョンの操作ボタン -->

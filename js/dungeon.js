@@ -865,7 +865,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     g.lineTo(cx + Math.sin(a - 2.5) * r, cy - Math.cos(a - 2.5) * r);
     g.closePath(); g.fill();
   }
-  const drawMinimap = () => drawMap(mg, mm.width);
+  const drawMinimap = () => { if (!mm.hidden) drawMap(mg, mm.width); };
 
   /* ---------- 大きな 地図（地図ボタン・Space・M キー）。画面いっぱいに 広げて 見る ---------- */
   const big = document.getElementById("bigmap");
@@ -877,15 +877,41 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     bigOpen = true;
     queued = null;
     big.querySelector(".bm-title").textContent = map.name;
-    // 入る 大きさ（凡例と 説明の ぶんを 引く）。くっきり 見えるよう 画面の 解像度で 描く
-    const room = Math.max(120, Math.min(big.clientWidth - 20, big.clientHeight - 110));
+    // 入る 大きさ（凡例・大きさの ボタン・説明の ぶんを 引く）。くっきり 見えるよう 画面の 解像度で 描く
+    const room = Math.max(120, Math.min(big.clientWidth - 20, big.clientHeight - 160));
     const dpr = Math.min(devicePixelRatio || 1, 3);
     bc.style.width = bc.style.height = `${room}px`;
     bc.width = bc.height = Math.round(room * dpr);
     drawMap(bg, bc.width, true);
   }
   function closeBigMap() { big.hidden = true; bigOpen = false; }
-  big.addEventListener("click", closeBigMap);
+  big.addEventListener("click", closeBigMap);         // どこを タップしても とじる（大きさの ボタンも えらんでから とじる）
+
+  /* ---------- 右上の 地図の 大きさ：大MAP（1.5倍）・小MAP（今まで）・無し。ブラウザに 覚える ---------- */
+  const MM_KEY = "mygame-dungeon-minimap";
+  const MM_PX = { large: 198, small: 132 };           // 画面での 一辺（canvas は くっきり 見えるよう 2倍で 描く）
+  let mmSize = "small";
+  try { const v = localStorage.getItem(MM_KEY); if (v === "large" || v === "small" || v === "off") mmSize = v; } catch { /* 使えなければ 小MAP */ }
+  function applyMinimapSize() {
+    mm.hidden = mmSize === "off";
+    if (!mm.hidden) {
+      const px = MM_PX[mmSize];
+      mm.style.width = mm.style.height = `${px}px`;
+      if (mm.width !== px * 2) mm.width = mm.height = px * 2;
+      if (map) drawMinimap();
+    }
+    for (const b of big.querySelectorAll(".bm-size button")) b.setAttribute("aria-pressed", String(b.dataset.size === mmSize));
+  }
+  for (const b of big.querySelectorAll(".bm-size button")) {
+    b.addEventListener("click", () => {
+      mmSize = b.dataset.size;
+      try { localStorage.setItem(MM_KEY, mmSize); } catch { /* 保存できなくても 動く */ }
+      applyMinimapSize();                              // このあと 大きな 地図の click で とじて ダンジョンに もどる
+    });
+  }
+  applyMinimapSize();
+  // 右上の 地図を タップしても 大きな 地図（地図ボタンと 同じ。キャンプ・会話の あいだは 開かない）
+  mm.addEventListener("click", () => { if (!paused && map && !bigOpen) openBigMap(); });
 
   function updateHud() {
     // ダークゾーンの 中では 場所も 向きも わからない
