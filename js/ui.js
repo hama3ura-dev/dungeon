@@ -246,6 +246,7 @@ export function choose(container, title, options, opts = {}) {
       const b = document.createElement("button");
       b.type = "button";
       b.disabled = !!o.disabled;
+      if (o.cls) b.classList.add(o.cls);               // 見た目を 変える とき（武器屋の 装備できない 品 "cant-equip" など）
       for (const [cls, text] of [["k", i < 9 ? String(i + 1) : ""], ["l", o.label], ["n", o.note ?? ""]]) {
         const s = document.createElement("span");
         s.className = cls;

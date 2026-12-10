@@ -101,7 +101,9 @@ async function shopping(p, c) {
               const d = ITEMS[id];
               const it = { id };
               const usable = !isEquipment(it) || canEquip(c, it);
-              return { label: d.name, value: id, disabled: state.gold < buyPrice(id),
+              const poor = state.gold < buyPrice(id);
+              // お金は 足りるが この人が 装備できない 品は 青い 名前（足りない 品は 今までどおり 灰色）
+              return { label: d.name, value: id, disabled: poor, cls: !poor && !usable ? "cant-equip" : "",
                        note: `${buyPrice(id)}G　${itemDesc(it)}${usable ? "" : "　※装備できない"}` };
             }),
             { label: "もどる", value: BACK },
