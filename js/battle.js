@@ -790,10 +790,14 @@ async function treasure(t, winners) {
   showChest("open");
   await log("たからばこを あけた。", 400);
   // 受け取る 人：生きている 仲間から 1人 抽選 → その 人が いっぱいなら 先頭から 順に（1～4人の どれでも 動く）
+  //   生きている 人が みんな いっぱいなら、たおれている 仲間の もちものに 先頭から 順に 入れる
   const living = state.party.filter(alive);
+  const fallen = state.party.filter(c => !alive(c));
   const lucky = pick(living);
-  const taker = [lucky, ...living.filter(c => c !== lucky)].find(c => giveItem(c, id, known));
+  const taker = [lucky, ...living.filter(c => c !== lucky), ...fallen].find(c => giveItem(c, id, known));
   if (!taker) { await log("しかし みんなの もちものが いっぱいだ…", 700); return; }
   const it = taker.items[taker.items.length - 1];
-  await log(`${taker.name}は ${itemName(it)}を てにいれた。${isEquipment(it) && !known ? "（武器屋か 盗賊が 鑑定できる）" : ""}`, 800);
+  const unknownNote = isEquipment(it) && !known ? "（武器屋か 盗賊が 鑑定できる）" : "";
+  if (alive(taker)) await log(`${taker.name}は ${itemName(it)}を てにいれた。${unknownNote}`, 800);
+  else await log(`みんなの もちものが いっぱいなので、たおれている ${taker.name}の もちものに ${itemName(it)}を 入れた。${unknownNote}`, 900);
 }
