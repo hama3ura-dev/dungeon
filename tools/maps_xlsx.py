@@ -201,7 +201,7 @@ def write_attrs(ws, m):
     for s in m["secretWalls"]:
         lines.append((f"片方だけ すり抜ける 壁：({s['x']},{s['y']}) の {dirs.get(s['dir'], s['dir'])}{'（一方通行）' if s.get('oneWay') else ''}", False))
     lines.append(("", False))
-    lines.append(("メモ（Claude Code への お願い・アイデアなど）↓", True))
+    lines.append(("メモ・追加アイデアなど ↓", True))
     # 細い 行（壁の 行）には 書かず、マスの 行に 1行ずつ 書く
     rows = [TOP + 1 + 2 * k if k < N else TOP + SIZE + 2 + (k - N) for k in range(len(lines) + 1)]
     for k, (text, bold) in enumerate(lines):
@@ -228,10 +228,10 @@ def write_help(wb, ref_url):
         ("・特別な もの は 下の 文字を 打つ（打つと 色が 付く）。大文字・小文字を 区別する（M と m は 別）", None),
         ("・1階の S（塔の 入口）は 左下 (0,0)。2階から 上の S は、下の 階の >（上り階段）と 同じ 座標に 置くと 階段が つながる", None),
         ("・宝箱の 中身・スイッチの つながり・メッセージの 文・ワープの 行き先 などは js の アトリビュートエリアに 書く", None),
-        ("  （各シートの 右に 今の 中身の 写しが ある。そこの メモ欄に お願いを 書いても よい）", None),
+        ("  （各シートの 右に 今の 中身の 写しが ある。そこの メモ欄に メモや 追加アイデアを 書いても よい）", None),
         ("", None),
-        ("使い方：このシートを 直したら Claude Code に「maps.xlsx の B1 を 1階の 地図に して」のように 頼む", None),
-        ("  （中で python tools/maps_xlsx.py import B1 を 使う。js から 書き出し直すのは python tools/maps_xlsx.py export）", None),
+        ("使い方：シートを 直したら、地図の ファイル（js/maps/b1f.js など）に 取りこむ", None),
+        ("  （取りこみは python tools/maps_xlsx.py import B1。js から 書き出し直すのは python tools/maps_xlsx.py export）", None),
         ("", None),
         ("文字", "場所", "意味"),
     ]
