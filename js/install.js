@@ -12,7 +12,7 @@ let installed = false;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; });
 addEventListener("appinstalled", () => { installed = true; deferred = null; });
 
-// サービスワーカー（何も 覚えない。インストールできる 条件の ため）。http の 公開サーバーや file:// では 使えないので 黙って やめる
+// サービスワーカー（何も 覚えない。インストールできる 条件と、開くたびに 最新の ファイルを 読む ため）。http の 公開サーバーや file:// では 使えないので 黙って やめる
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register(new URL("../sw.js", import.meta.url)).catch(() => {});
 
 /** アプリとして 開かれているか（もう アイコンから 起動している） */
