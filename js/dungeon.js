@@ -6,7 +6,7 @@ import { say } from "./ui.js";
 import { CHEST_IMG } from "./chestart.js";
 import { playSe } from "./bgm.js";
 import { FLOORS } from "./maps/index.js";
-import { TEX_GEN, OVERLAY_GEN, STAIR_GEN, BASE_KINDS, OVERLAY_KINDS, TINTED_OVERLAYS, tintColors, tinted, compose } from "./dungeontex.js";
+import { TEX_GEN, OVERLAY_GEN, DECAL_GEN, BASE_KINDS, OVERLAY_KINDS, DECAL_KINDS, TINTED_OVERLAYS, tintColors, tinted, compose } from "./dungeontex.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3, ONEWAY = 4, GATE = 5;
 // 格子戸：壁の 位置に #。鉄の 格子だけの 戸で、閉まっていても 向こうが 見える。開くと 天井へ 上がって 通れる
@@ -79,7 +79,8 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   /* ================= テクスチャ =================
      壁・床・天井・扉・鍵の 扉・レバー・文字の 板は 階ごとに 絵を 変えられる（決まりは js/dungeontex.js）。
        img/{種類}/{階の id}.webp → img/{種類}.png（全階 共通）→ コードで 描いた ドット絵 の 順に 探す。
-     扉・鍵の 扉・レバー・文字の 板は 背景 透明の 絵で、その 階の 壁の 絵に 重ねて 1枚に して 貼る */
+     扉・鍵の 扉・レバー・文字の 板は 背景 透明の 絵で、その 階の 壁の 絵に 重ねて 1枚に して 貼る。
+     格子戸・階段・エレベーター・ダメージ床・メッセージの 床も 同じ 探し方で 階ごとに 変えられる */
   let W = 1, H = 1;                                    // 今の階の広さ（床と天井の繰り返し回数）
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   function setupTex(t, kind) {
@@ -104,9 +105,17 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     ceil:  [new THREE.MeshBasicMaterial()],
   };
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2a2521 });
-  const ART_KINDS = [...BASE_KINDS, ...OVERLAY_KINDS];
+  const ART_KINDS = [...BASE_KINDS, ...OVERLAY_KINDS, ...DECAL_KINDS];
   const codeArt = {};                                  // コードで 描いた 絵（一度だけ 作る）
-  for (const [k, f] of Object.entries({ ...TEX_GEN, ...OVERLAY_GEN })) codeArt[k] = f();
+  for (const [k, f] of Object.entries({ ...TEX_GEN, ...OVERLAY_GEN, ...DECAL_GEN })) codeArt[k] = f();
+  /** 床・階段・格子戸の 絵の 設定（くり返さない。ドットは ぼかさない） */
+  function setupDecal(t) {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.magFilter = THREE.NearestFilter;
+    t.anisotropy = maxAniso;
+    t.needsUpdate = true;
+    return t;
+  }
   const codeFound = Object.fromEntries(ART_KINDS.map(k => [k, { src: codeArt[k], own: false }]));
   // 絵の ファイルを 読む（なければ null）。同じ ファイルは 一度だけ 読む
   const imgCache = new Map();
@@ -148,42 +157,38 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       const over = !o.own && TINTED_OVERLAYS.has(k) ? tinted(o.src, tc.wall) : o.src;
       tex[k] = setupTex(new THREE.Texture(compose(wall, over)), k);
     }
+    for (const k of DECAL_KINDS) { tex[k] = setupDecal(new THREE.Texture(found[k].src)); own[k] = found[k].own; }
     return { tex, own };
   }
   let curArt = null;
   function applyArt(art) {
     if (curArt) for (const t of Object.values(curArt.tex)) t.dispose();   // 前の 階の 絵は 画面の 記憶から 消す
     curArt = art;
-    for (const k of ART_KINDS) for (const mm of mats[k]) { mm.map = art.tex[k]; mm.needsUpdate = true; }
+    const decalMats = { gate: [trapMats.gate], elevator: [trapMats.elevator], damage: [trapMats.damage], message: [trapMats.message],
+                        stairs_down: [stairMats.down], stairs_up: [stairMats.top, stairMats.front] };
+    for (const k of ART_KINDS) for (const mm of mats[k] ?? decalMats[k]) { mm.map = art.tex[k]; mm.needsUpdate = true; }
   }
   /** 階に 入ったとき：その 階の 絵を 貼る。まだ 読みこみ中なら コードの 絵で 出して、読めたら 貼りかえる */
   let preloaded = false;
   function showArt(m) {
     const known = foundReady.get(m.id);
     applyArt(buildArt(m, known ?? codeFound));
-    setTint(m.wallTint ?? 0xffffff);
+    setTint(m);
     if (!known) findFloorArt(m).then(found => {
       if (map !== m) return;
       applyArt(buildArt(m, found));
-      setTint(m.wallTint ?? 0xffffff);
+      setTint(m);
     });
     if (!preloaded) { preloaded = true; for (const f of FLOORS) findFloorArt(f); }   // ほかの 階の 絵も 先に 読んでおく
   }
   const loader = new THREE.TextureLoader();
   /* 階段の 絵：下り＝床に 描いた「地下へ 降りる 石段」、上り＝天井へ 続く 石段（立体）。
-     img/stairs_down.png（床の絵）・img/stairs_up.png（上り階段の 石）が あれば それを使う */
+     絵は 階ごと（img/stairs_down/{階の id}.webp・img/stairs_up/{階の id}.webp。showArt で 貼る） */
   const stairMats = {
     down:  new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     top:   new THREE.MeshBasicMaterial(),       // 段の 上の面
     front: new THREE.MeshBasicMaterial(),       // 段の 前と 横の面（暗め）
     hole:  new THREE.MeshBasicMaterial({ color: 0x030303 }),   // 上り階段の 上の 天井の 穴
-  };
-  const stairTex = kind => {
-    const t = new THREE.CanvasTexture(STAIR_GEN[kind]());
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = THREE.NearestFilter;
-    t.anisotropy = maxAniso;
-    return t;
   };
   // 宝箱：ドット絵（js/chestart.js の 閉じた 絵・開いた 絵）を いつも こちらを 向く 板（スプライト）で 出す
   const chestTex = {};
@@ -197,33 +202,20 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   /* 床の しかけ：エレベーターの 台・ダメージ床（床に 少し 浮かせて 貼る 板）、ダークゾーンの 黒い かたまり */
   const floorDecal = () => new THREE.MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const trapMats = { elevator: floorDecal(), damage: floorDecal(), dark: new THREE.MeshBasicMaterial({ color: 0x000000 }) };
-  trapMats.elevator.map = stairTex("elevator");
-  trapMats.damage.map = stairTex("damage");
-  loader.load("img/elevator.png", t => { trapMats.elevator.map = setupTex(t, "trap"); trapMats.elevator.needsUpdate = true; }, undefined, () => {});
-  loader.load("img/damage.png", t => { trapMats.damage.map = setupTex(t, "trap"); trapMats.damage.needsUpdate = true; }, undefined, () => {});
-  // メッセージの 床：白い 線の 枠だけ（中は 透明で 床が 見える）。img/message.png（背景 透明）で 差し替え
+  // メッセージの 床：白い 線の 枠だけ（中は 透明で 床が 見える）
+  //   エレベーター・ダメージ床・メッセージの 床・格子戸の 絵は 階ごと（img/{種類}/{階の id}.webp。showArt で 貼る）
   trapMats.message = floorDecal();
-  trapMats.message.map = stairTex("message");
-  loader.load("img/message.png", t => { trapMats.message.map = setupTex(t, "trap"); trapMats.message.needsUpdate = true; }, undefined, () => {});
   const darkGeo = new THREE.BoxGeometry(1, 1, 1);
-  // 格子戸：格子の ところだけ 絵が ある 透明な 板（両面）。img/gate.png（背景 透明）で 差し替え
+  // 格子戸：格子の ところだけ 絵が ある 透明な 板（両面。背景 透明の 絵）
   trapMats.gate = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
-  trapMats.gate.map = stairTex("gate");
-  loader.load("img/gate.png", t => { trapMats.gate.map = setupTex(t, "trap"); trapMats.gate.needsUpdate = true; }, undefined, () => {});
   const gateGeo = new THREE.PlaneGeometry(1, 1);
 
-  stairMats.down.map = stairTex("down");
-  stairMats.top.map = stairMats.front.map = stairTex("up");
-  loader.load("img/stairs_down.png", t => { stairMats.down.map = setupTex(t, "stairs"); stairMats.down.needsUpdate = true; }, undefined, () => {});
-  loader.load("img/stairs_up.png", t => {
-    stairMats.top.map = stairMats.front.map = setupTex(t, "stairs");
-    stairMats.top.needsUpdate = stairMats.front.needsUpdate = true;
-  }, undefined, () => {});
 
   /** 階ごとの色味：壁・床・天井に色を掛ける（その 階 専用の 絵は 色味が 焼きこみずみ なので 掛けない）。
-   *  扉・レバー・文字の 板は 壁と 重ねる ときに 色味を 入れて あるので、東西の 面を 暗く する だけ */
-  function setTint(hex) {
-    const c = new THREE.Color(hex), white = new THREE.Color(0xffffff);
+   *  扉・レバー・文字の 板は 壁と 重ねる ときに 色味を 入れて あるので、東西の 面を 暗く する だけ。
+   *  階段は 床と 同じ 色味、ダメージ床は 各階の damageFloor.color（専用の 絵なら 焼きこみずみ） */
+  function setTint(m) {
+    const c = new THREE.Color(m.wallTint ?? 0xffffff), white = new THREE.Color(0xffffff);
     const own = curArt?.own ?? {};
     const floorC = c.clone().lerp(white, 0.5);
     mats.wall[0].color.copy(own.wall ? white : c);
@@ -238,9 +230,12 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     mats.lock[1].color.set(0xb4b0aa);
     mats.floor[0].color.copy(own.floor ? white : floorC);
     mats.ceil[0].color.copy(own.ceil ? white : c.clone().multiplyScalar(0.8));
-    stairMats.down.color.copy(floorC);
-    stairMats.top.color.copy(c).lerp(new THREE.Color(0xffffff), 0.5);
-    stairMats.front.color.copy(c).multiplyScalar(0.42);
+    const frontC = c.clone().multiplyScalar(0.42);
+    stairMats.down.color.copy(own.stairs_down ? white : floorC);
+    stairMats.top.color.copy(own.stairs_up ? white : floorC);
+    // 上り階段の 前の面：上の面より 暗い 色。専用の 絵は 上の面の 色（床の 色味）が 焼きこみずみ なので、その ぶんを 割る
+    stairMats.front.color.copy(own.stairs_up ? new THREE.Color(frontC.r / floorC.r, frontC.g / floorC.g, frontC.b / floorC.b) : frontC);
+    trapMats.damage.color.set(own.damage ? 0xffffff : m.damageFloor?.color ?? 0xc04a30);
   }
 
   /* ================= 階の読み込み ================= */
@@ -579,7 +574,6 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       level.add(c);
     }
     // 床の しかけ：E エレベーター・P ダメージ床（床の 絵）、Z ダークゾーン（黒い かたまり）
-    trapMats.damage.color.set(m.damageFloor?.color ?? 0xc04a30);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const ch = cellAt(x, y);
       if (ch === "E" || ch === "P") {

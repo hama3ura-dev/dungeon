@@ -37,9 +37,11 @@ export const TOWER_SVG = `
     <rect x="30" y="132" width="60" height="3"/><rect x="26" y="172" width="68" height="3"/></g>
 </svg>`;
 
-/* タイトルの 絵：img/title.png が あれば それを使い、なければ 上の 塔の絵（SVG）を使う
-   （差し替え方は mod.txt）。読みこみを 待つあいだは 何も 出さず、ちらつかないようにする */
-const TITLE_IMAGE = "img/title.png";
+/* タイトルの 絵：img/title.webp が あれば それを使い、なければ 上の 塔の絵（SVG）を使う
+   （差し替え方は mod.txt）。読みこみを 待つあいだは 何も 出さず、ちらつかないようにする
+   絵は 2倍の 密度 として 出す（300×550 の 絵 → 画面では 150×275。高精細な 画面で くっきり）。
+   今の img/title.webp は 上の 塔の絵を まばたきごと アニメーション WebP に した もの（tools/title/make_webp.html） */
+const TITLE_IMAGE = "img/title.webp";
 
 function useTitleImage(box) {
   let done = false;
@@ -54,6 +56,7 @@ function useTitleImage(box) {
   };
   img.onerror = show;
   setTimeout(show, 1500);             // 通信が おそいときは 塔の絵を 先に出す
+  img.srcset = `${TITLE_IMAGE} 2x`;
   img.src = TITLE_IMAGE;
 }
 

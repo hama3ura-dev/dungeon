@@ -6,12 +6,15 @@
 //   土台（BASE_KINDS）：壁・床・天井。その 階の 色味は 絵に 焼きこんで おく（ゲームでは 色を 掛けない）
 //   重ねる 絵（OVERLAY_KINDS）：扉・鍵の 扉・レバー・文字の 板。背景を 透明に した 絵で、
 //     ゲームが その 階の 壁の 絵の 上に 重ねて 1枚に する（まわりの れんがは 描かない）
+//   床・階段・格子戸（DECAL_KINDS）：そのまま 貼る（壁には 重ねない）
 //   探す 順：img/{種類}/{階の id}.webp → img/{種類}.png（全階 共通。色味を 掛ける）→ コードで 描いた 絵（色味を 掛ける）
 
 export const BASE_KINDS = ["wall", "floor", "ceil"];
 export const OVERLAY_KINDS = ["door", "lock", "switch_up", "switch_down", "wall_msg"];
 // 重ねる 絵の うち、階の 色味が かかる もの（レバーの 鉄の 板・文字の 板）。扉は 木の 色の まま
 export const TINTED_OVERLAYS = new Set(["switch_up", "switch_down", "wall_msg"]);
+//   床・階段・格子戸（DECAL_KINDS、この ファイルの 下）：下り階段・上り階段は 床と 同じ 色味、
+//     ダメージ床は 各階の damageFloor.color を 焼きこむ。格子戸・エレベーター・メッセージの 床は 色味なし
 
 /* ---------- 階の 色味（wallTint）から 各面の 色を 出す ----------
    three.js の 色の 計算（直線の 明るさで 掛け算・まぜる）と 同じ 結果に なるように する */
@@ -331,4 +334,17 @@ export const OVERLAY_GEN = {
     g.fillStyle = "#2a1c08"; g.fillRect(31, 40, 2, 5);               // 鍵穴
     grain(g, r, 14);
   }),
+};
+
+/** 床・階段・格子戸の 絵（階ごとに 変えられる。img/{種類}/{階の id}.webp）
+ *  gate 格子戸（背景 透明）・stairs_down 下り階段（床の 絵）・stairs_up 上り階段の 石・
+ *  elevator エレベーターの 床・damage ダメージ床・message メッセージの 床の 枠（背景 透明） */
+export const DECAL_KINDS = ["gate", "stairs_down", "stairs_up", "elevator", "damage", "message"];
+export const DECAL_GEN = {
+  gate: STAIR_GEN.gate,
+  stairs_down: STAIR_GEN.down,
+  stairs_up: STAIR_GEN.up,
+  elevator: STAIR_GEN.elevator,
+  damage: STAIR_GEN.damage,
+  message: STAIR_GEN.message,
 };

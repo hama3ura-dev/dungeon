@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>タイトルの 塔の 絵を アニメーション WebP に する（img/title.webp）</title>
+<!--
+  タイトル画面の 塔の 絵（js/title.js の TOWER_SVG）を、最上階の 目が まばたきする
+  アニメーション WebP（300×550、劣化なし、くり返し）に する ページ。
+  まばたきは css/style.css の .t-eye（2.4秒で #b9c6ff → #ff6b8a → #b9c6ff、ease-in-out）と 同じ 動き。
+
+  作り方：ブラウザで このページを 開き（python tools/serve.py → http://localhost:8770/tools/title/make_webp.html）、
+          「title.webp を 保存」を 押して img/title.webp に 置く。
+
+  しくみ：ブラウザは アニメーション WebP を 書き出せない ので、1コマずつ 劣化なしの WebP に して、
+          その 中身（VP8L）を 自分で アニメーション WebP の 入れ物（ANIM・ANMF）に つめる。
+          2コマめ からは 目の まわりの 小さな 四角 だけを 入れる（ファイルが 小さく なる）。
+-->
+<style>
+  body { margin: 16px; background: #0b0d1a; color: #ddd; font-family: sans-serif; }
+  .row { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; }
+  figure { margin: 0; text-align: center; font-size: 12px; }
+  img, svg { display: block; width: 150px; height: auto; }
+  a { color: #9fb4ff; }
+</style>
+<link rel="stylesheet" href="../../css/style.css">
+<style>body { overflow: auto; height: auto; }</style>
+</head>
+<body>
+<div class="row">
+  <figure><div id="svg"></div>今の 塔（SVG）</figure>
+  <figure><img id="out" alt="">できた WebP</figure>
+</div>
+<p id="info"></p>
+<p><a id="save" download="title.webp">title.webp を 保存</a></p>
+<script type="module">
+  import { TOWER_SVG } from "../../js/title.js";
+
+  const W = 300, H = 550;              // 画像の 大きさ（タイトル画面では 2倍 密度で 150×275 に 出す）
+  const SCALE = W / 120;               // SVG の viewBox は 120×220
+  const CYCLE = 2400, STEP = 100;      // まばたき 1回の 長さ・1コマの 長さ（ミリ秒）
+  const C0 = [0xb9, 0xc6, 0xff], C1 = [0xff, 0x6b, 0x8a];   // .t-eye の 色（ふだん・まばたきの まん中）
+  // 目の まわりの 四角（viewBox の x 55〜65・y 38〜52 を 少し 広く。WebP の 決まりで 位置は 偶数）
+  const EYE = { x: 136, y: 94, w: 28, h: 40 };
+
+  document.getElementById("svg").innerHTML = TOWER_SVG;
+
+  // CSS の ease-in-out（cubic-bezier(.42, 0, .58, 1)）
+  function ease(t) {
+    const bx = s => 3 * (1 - s) ** 2 * s * 0.42 + 3 * (1 - s) * s * s * 0.58 + s ** 3;
+    const by = s => 3 * (1 - s) * s * s + s ** 3;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (bx(m) < t) lo = m; else hi = m; }
+    return by((lo + hi) / 2);
+  }
+  /** 時刻 ms の 目の 色（0%→50% で C0→C1、50%→100% で C1→C0。各区間に ease-in-out） */
+  function eyeColor(ms) {
+    const p = (ms % CYCLE) / CYCLE;
+    const k = p < 0.5 ? ease(p / 0.5) : 1 - ease((p - 0.5) / 0.5);
+    return "#" + C0.map((a, i) => Math.round(a + (C1[i] - a) * k).toString(16).padStart(2, "0")).join("");
+  }
+
+  /** 目の 色を 決めた 塔の 絵を W×H の canvas に 描く */
+  async function drawFrame(color) {
+    const svg = TOWER_SVG.trim()
+      .replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" `)
+      .replace('fill="#b9c6ff" class="t-eye"', `fill="${color}"`);   // 目（CSS の まばたきの かわりに 色を 決める）
+    if (!svg.includes(`fill="${color}"`)) throw new Error("TOWER_SVG の 目（class=\"t-eye\"）が 見つからない");
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    c.getContext("2d").drawImage(img, 0, 0, W, H);
+    return c;
+  }
+  const crop = (src, r) => {
+    const c = document.createElement("canvas");
+    c.width = r.w; c.height = r.h;
+    c.getContext("2d").drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    return c;
+  };
+  /** canvas を 劣化なしの WebP に して、中の VP8L の 部分（チャンクの 頭も 含む）を 取り出す */
+  async function vp8l(canvas) {
+    const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 1));
+    const b = new Uint8Array(await blob.arrayBuffer());
+    const tag = i => String.fromCharCode(...b.slice(i, i + 4));
+    for (let i = 12; i < b.length;) {
+      const n = b[i + 4] | b[i + 5] << 8 | b[i + 6] << 16 | b[i + 7] << 24;
+      if (tag(i) === "VP8L") return b.slice(i, i + 8 + n + (n & 1));
+      i += 8 + n + (n & 1);
+    }
+    throw new Error("劣化なしの WebP（VP8L）に ならなかった");
+  }
+  // 小さな 書き出し道具
+  const u24 = v => [v & 255, v >> 8 & 255, v >> 16 & 255];
+  const u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24 & 255];
+  const chunk = (tag, data) => {
+    const out = [...tag].map(c => c.charCodeAt(0)).concat(u32(data.length), [...data]);
+    if (data.length & 1) out.push(0);
+    return out;
+  };
+
+  // 1コマめは 全体、2コマめから 目の まわり だけ（重ねずに 上書き）
+  const frames = [];
+  for (let t = 0; t < CYCLE; t += STEP) {
+    const full = await drawFrame(eyeColor(t));
+    const r = t === 0 ? { x: 0, y: 0, w: W, h: H } : EYE;
+    frames.push({ r, data: await vp8l(t === 0 ? full : crop(full, r)) });
+  }
+  const body = [
+    ...chunk("VP8X", [0x02 | 0x10, 0, 0, 0, ...u24(W - 1), ...u24(H - 1)]),   // アニメーション・透明 あり
+    ...chunk("ANIM", [0, 0, 0, 0, 0, 0]),                                     // 背景（透明）・くり返し 回数 0＝ずっと
+  ];
+  for (const f of frames) {
+    body.push(...chunk("ANMF", [...u24(f.r.x / 2), ...u24(f.r.y / 2), ...u24(f.r.w - 1), ...u24(f.r.h - 1),
+                                ...u24(STEP), 0x02, ...f.data]));            // 0x02：重ねずに 上書き
+  }
+  const file = new Uint8Array([..."RIFF"].map(c => c.charCodeAt(0)).concat(u32(4 + body.length), [..."WEBP"].map(c => c.charCodeAt(0)), body));
+  const url = URL.createObjectURL(new Blob([file], { type: "image/webp" }));
+  document.getElementById("out").src = url;
+  document.getElementById("save").href = url;
+  document.getElementById("info").textContent = `${frames.length}コマ（${STEP}ミリ秒ずつ・${CYCLE / 1000}秒で 1回）・${W}×${H}・${file.length.toLocaleString()} バイト`;
+  window.titleWebp = file;             // 確かめる とき 用
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

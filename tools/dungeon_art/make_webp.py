@@ -6,6 +6,7 @@
   python tools/dungeon_art/make_webp.py --force  ぜんぶ 作り直す（差し替えた 本番の 絵も 上書きする ので 注意）
 
 種類：wall 壁・floor 床・ceil 天井・door 扉・lock 鍵の 扉・switch_up / switch_down レバー・wall_msg 文字の 板
+      gate 格子戸・stairs_down / stairs_up 階段・elevator エレベーター・damage ダメージ床・message メッセージの 床
 いまの コードで 描いた ドット絵（js/dungeontex.js）を 512×512 に して、ゲームと 同じ 見た目に なるように
 色味（各階の wallTint）を 焼きこむ（扉・鍵の 扉は 背景 透明で 色味なし。ゲームが 壁の 絵に 重ねる）。
 新しい 階を 足したら、もう 一度 動かすと その 階の 分だけ 作る。

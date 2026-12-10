@@ -9,6 +9,9 @@
     壁・床・天井 …………………… その 階の 色味（wallTint）を 焼きこむ
     扉・鍵の 扉 ……………………… 背景 透明（ゲームが その 階の 壁に 重ねる）。色味は かけない
     レバー（上・下）・文字の 板 … 背景 透明。その 階の 色味を 焼きこむ
+    下り階段・上り階段 ……………… 床と 同じ 色味を 焼きこむ
+    ダメージ床 …………………………… 各階の damageFloor.color を 焼きこむ
+    格子戸・メッセージの 床 ………… 背景 透明。色味なし　／　エレベーター … 色味なし
   できた img/{種類}/{id}.webp を 本番の 絵に 上書きすれば 差し替わる。
 
   作り方：python tools/dungeon_art/make_webp.py
@@ -26,18 +29,20 @@
 <body>
 <script type="module">
   import { FLOORS } from "../../js/maps/index.js";
-  import { TEX_GEN, OVERLAY_GEN, BASE_KINDS, OVERLAY_KINDS, TINTED_OVERLAYS, tintColors, tinted } from "../../js/dungeontex.js";
+  import { TEX_GEN, OVERLAY_GEN, DECAL_GEN, BASE_KINDS, OVERLAY_KINDS, DECAL_KINDS, TINTED_OVERLAYS, tintColors, tinted } from "../../js/dungeontex.js";
 
   const SIZE = 512;          // 画像の 一辺（モンスターの 絵と 同じ）
-  const code = { ...TEX_GEN, ...OVERLAY_GEN };
+  const code = { ...TEX_GEN, ...OVERLAY_GEN, ...DECAL_GEN };
   const pres = [];
   for (const m of FLOORS) {
     const tc = tintColors(m.wallTint ?? 0xffffff);
     const h = document.createElement("h2");
     h.textContent = `${m.name}（${m.id}）`;
     document.body.append(h);
-    for (const kind of [...BASE_KINDS, ...OVERLAY_KINDS]) {
-      const tint = BASE_KINDS.includes(kind) ? tc[kind] : TINTED_OVERLAYS.has(kind) ? tc.wall : null;
+    const hex = v => "#" + v.toString(16).padStart(6, "0");
+    const decalTint = { stairs_down: tc.floor, stairs_up: tc.floor, damage: hex(m.damageFloor?.color ?? 0xc04a30) };
+    for (const kind of [...BASE_KINDS, ...OVERLAY_KINDS, ...DECAL_KINDS]) {
+      const tint = BASE_KINDS.includes(kind) ? tc[kind] : TINTED_OVERLAYS.has(kind) ? tc.wall : decalTint[kind] ?? null;
       const c = tinted(code[kind](), tint, SIZE);       // ドットを ぼかさずに 8倍に して 色味を 掛ける
       const url = c.toDataURL("image/webp", 1);         // 1 ＝ 劣化なし（ドット絵が にじまない）
       const name = `${kind}/${m.id}.webp`;
