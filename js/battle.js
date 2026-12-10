@@ -789,7 +789,10 @@ async function treasure(t, winners) {
 
   showChest("open");
   await log("たからばこを あけた。", 400);
-  const taker = state.party.filter(alive).find(c => giveItem(c, id, known));
+  // 受け取る 人：生きている 仲間から 1人 抽選 → その 人が いっぱいなら 先頭から 順に（1～4人の どれでも 動く）
+  const living = state.party.filter(alive);
+  const lucky = pick(living);
+  const taker = [lucky, ...living.filter(c => c !== lucky)].find(c => giveItem(c, id, known));
   if (!taker) { await log("しかし みんなの もちものが いっぱいだ…", 700); return; }
   const it = taker.items[taker.items.length - 1];
   await log(`${taker.name}は ${itemName(it)}を てにいれた。${isEquipment(it) && !known ? "（武器屋か 盗賊が 鑑定できる）" : ""}`, 800);
