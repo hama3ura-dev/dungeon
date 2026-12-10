@@ -887,16 +887,21 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   function closeBigMap() { big.hidden = true; bigOpen = false; }
   big.addEventListener("click", closeBigMap);         // どこを タップしても とじる（大きさの ボタンも えらんでから とじる）
 
-  /* ---------- 右上の 地図の 大きさ：大MAP（1.5倍）・小MAP（今まで）・無し。ブラウザに 覚える ---------- */
+  /* ---------- 右上の 地図の 大きさ：大MAP・小MAP（今まで）・無し。ブラウザに 覚える ---------- */
   const MM_KEY = "mygame-dungeon-minimap";
-  const MM_PX = { large: 198, small: 132 };           // 画面での 一辺（canvas は くっきり 見えるよう 2倍で 描く）
+  // 画面での 一辺（canvas は くっきり 見えるよう 2倍で 描く）。
+  //   大MAP は 左上の「X:15 Y:15　西向き」の 右に 少し すき間が 残る 大きさ（幅 375 の 画面で 212px）。
+  //   せまい 画面では 左上の 文字に かからない ように 縮む（画面の 幅 − 163px）
+  const MM_PX = { large: 212, small: 132 };
+  const MM_CSS = { large: "min(212px, calc(100% - 163px))", small: "132px" };
   let mmSize = "small";
   try { const v = localStorage.getItem(MM_KEY); if (v === "large" || v === "small" || v === "off") mmSize = v; } catch { /* 使えなければ 小MAP */ }
   function applyMinimapSize() {
     mm.hidden = mmSize === "off";
     if (!mm.hidden) {
       const px = MM_PX[mmSize];
-      mm.style.width = mm.style.height = `${px}px`;
+      mm.style.width = MM_CSS[mmSize];
+      mm.style.height = "auto";                        // 正方形の まま（canvas の 縦横の 比）
       if (mm.width !== px * 2) mm.width = mm.height = px * 2;
       if (map) drawMinimap();
     }

@@ -70,7 +70,7 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 #minimap {
   position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px;
   width: 132px; height: 132px; border: 1px solid var(--line); border-radius: 4px; background: rgba(11, 10, 9, .6);
-  cursor: pointer;                       /* タップで 大きな 地図。大きさ（132px・198px・無し）は dungeon.js の applyMinimapSize */
+  cursor: pointer;                       /* タップで 大きな 地図。大きさ（132px・212px・無し）は dungeon.js の applyMinimapSize */
 }
 #msg {
   position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
