@@ -189,6 +189,13 @@ body:not(.kbd-nav) .cmd button:hover:not(:disabled), .cmd button:focus-visible {
   background: linear-gradient(rgba(0, 0, 0, .15), rgba(0, 0, 0, .55) 55%, rgba(0, 0, 0, .85));
   animation: battle-in .35s ease-out;
 }
+/* 戦闘の 文字（メッセージ・敵の 名前・コマンド）と 下の 仲間の カードは 選択させない。
+   早送りで 素早く タップした ときに ダブルタップで 文字が 選択され、Android の 検索の 補助が 出るのを 防ぐ。
+   -webkit-touch-callout は iOS の 長押しメニュー */
+#battle-layer, #party {
+  user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 @keyframes battle-in { from { background-color: rgba(255, 255, 255, .5); } to { background-color: transparent; } }
 /* モンスターの絵の 大きさ（正方形の 絵の 1辺。WebP は 512×512 で 作って ここまで 縮める）
      --mon-px   2グループの ときの ふつうの モンスター（200px）
