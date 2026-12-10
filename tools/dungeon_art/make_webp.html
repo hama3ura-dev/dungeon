@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ダンジョンの 絵を 階ごとの WebP に する（img/{種類}/{階の id}.webp）</title>
+<!--
+  いまの コードで 描いた ドット絵（js/dungeontex.js）を、階ごとの WebP（512×512）に する ページ。
+  ゲームで 出る 見た目と 同じに なるように 作る：
+    壁・床・天井 …………………… その 階の 色味（wallTint）を 焼きこむ
+    扉・鍵の 扉 ……………………… 背景 透明（ゲームが その 階の 壁に 重ねる）。色味は かけない
+    レバー（上・下）・文字の 板 … 背景 透明。その 階の 色味を 焼きこむ
+  できた img/{種類}/{id}.webp を 本番の 絵に 上書きすれば 差し替わる。
+
+  作り方：python tools/dungeon_art/make_webp.py
+  （または ブラウザで このページを 開き、出てきた 画像の「保存」を 押して img/{種類}/ に 置く）
+-->
+<style>
+  body { margin: 16px; background: #222; color: #ddd; font-family: sans-serif; }
+  h2 { font-size: 15px; margin: 18px 0 6px; }
+  figure { display: inline-block; margin: 0 10px 10px 0; text-align: center; font-size: 11px; }
+  canvas { display: block; width: 112px; height: 112px; image-rendering: pixelated;
+           background: repeating-conic-gradient(#444 0 25%, #333 0 50%) 0 0 / 16px 16px; }
+  a { color: #9fb4ff; }
+</style>
+</head>
+<body>
+<script type="module">
+  import { FLOORS } from "../../js/maps/index.js";
+  import { TEX_GEN, OVERLAY_GEN, BASE_KINDS, OVERLAY_KINDS, TINTED_OVERLAYS, tintColors, tinted } from "../../js/dungeontex.js";
+
+  const SIZE = 512;          // 画像の 一辺（モンスターの 絵と 同じ）
+  const code = { ...TEX_GEN, ...OVERLAY_GEN };
+  const pres = [];
+  for (const m of FLOORS) {
+    const tc = tintColors(m.wallTint ?? 0xffffff);
+    const h = document.createElement("h2");
+    h.textContent = `${m.name}（${m.id}）`;
+    document.body.append(h);
+    for (const kind of [...BASE_KINDS, ...OVERLAY_KINDS]) {
+      const tint = BASE_KINDS.includes(kind) ? tc[kind] : TINTED_OVERLAYS.has(kind) ? tc.wall : null;
+      const c = tinted(code[kind](), tint, SIZE);       // ドットを ぼかさずに 8倍に して 色味を 掛ける
+      const url = c.toDataURL("image/webp", 1);         // 1 ＝ 劣化なし（ドット絵が にじまない）
+      const name = `${kind}/${m.id}.webp`;
+      const f = document.createElement("figure");
+      const a = Object.assign(document.createElement("a"), { href: url, download: `${m.id}.webp`, textContent: name });
+      f.append(c, a);
+      document.body.append(f);
+      const pre = document.createElement("pre");
+      pre.hidden = true; pre.dataset.id = name; pre.textContent = url;
+      pres.push(pre);
+    }
+  }
+  // ?dump を つけると 画像の データを 文字で 出す（make_webp.py が msedge --headless --dump-dom で 取り出す）
+  if (location.search.includes("dump")) document.body.append(...pres);
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

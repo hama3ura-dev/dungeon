@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { say } from "./ui.js";
 import { CHEST_IMG } from "./chestart.js";
 import { playSe } from "./bgm.js";
+import { FLOORS } from "./maps/index.js";
+import { TEX_GEN, OVERLAY_GEN, STAIR_GEN, BASE_KINDS, OVERLAY_KINDS, TINTED_OVERLAYS, tintColors, tinted, compose } from "./dungeontex.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3, ONEWAY = 4, GATE = 5;
 // 格子戸：壁の 位置に #。鉄の 格子だけの 戸で、閉まっていても 向こうが 見える。開くと 天井へ 上がって 通れる
@@ -75,8 +77,9 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   new ResizeObserver(resize).observe(stage);
 
   /* ================= テクスチャ =================
-     img/wall.png・img/door.png・img/floor.png・img/ceil.png があればそれを使い、
-     なければコードで描いたドット絵を使う */
+     壁・床・天井・扉・鍵の 扉・レバー・文字の 板は 階ごとに 絵を 変えられる（決まりは js/dungeontex.js）。
+       img/{種類}/{階の id}.webp → img/{種類}.png（全階 共通）→ コードで 描いた ドット絵 の 順に 探す。
+     扉・鍵の 扉・レバー・文字の 板は 背景 透明の 絵で、その 階の 壁の 絵に 重ねて 1枚に して 貼る */
   let W = 1, H = 1;                                    // 今の階の広さ（床と天井の繰り返し回数）
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   function setupTex(t, kind) {
@@ -101,26 +104,72 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     ceil:  [new THREE.MeshBasicMaterial()],
   };
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2a2521 });
-  // 扉の まわりの れんが：扉の 絵の うち 木の 扉の 枠より 外にだけ 階の 色味を 掛ける（木の 扉は そのままの 色）
-  //   枠は 絵（64×64）の x 10〜54・y 6〜下の はし。img/door.png・img/lock.png で 差し替える ときも 扉は この 中に 描く
-  const frameTint = { value: new THREE.Color(0xffffff) };
-  for (const m of [...mats.door, ...mats.lock]) {
-    m.onBeforeCompile = sh => {
-      sh.uniforms.frameTint = frameTint;
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 frameTint;")
-        .replace("#include <map_fragment>", `#include <map_fragment>
-  if (vMapUv.x < 10.0 / 64.0 || vMapUv.x > 54.0 / 64.0 || vMapUv.y > 58.0 / 64.0) diffuseColor.rgb *= frameTint;`);
-    };
+  const ART_KINDS = [...BASE_KINDS, ...OVERLAY_KINDS];
+  const codeArt = {};                                  // コードで 描いた 絵（一度だけ 作る）
+  for (const [k, f] of Object.entries({ ...TEX_GEN, ...OVERLAY_GEN })) codeArt[k] = f();
+  const codeFound = Object.fromEntries(ART_KINDS.map(k => [k, { src: codeArt[k], own: false }]));
+  // 絵の ファイルを 読む（なければ null）。同じ ファイルは 一度だけ 読む
+  const imgCache = new Map();
+  function loadImg(url) {
+    if (!imgCache.has(url)) imgCache.set(url, new Promise(res => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => res(null);
+      img.src = url;
+    }));
+    return imgCache.get(url);
   }
-  function applyTex(kind, tex) {
-    for (const m of mats[kind]) { m.map = tex; m.needsUpdate = true; }
+  /** 1つの 種類の 絵を 探す → { src, own }（own：その 階 専用の 絵。色味は 絵に 焼きこみずみ） */
+  async function findArt(kind, id) {
+    const own = await loadImg(`img/${kind}/${id}.webp`);
+    if (own) return { src: own, own: true };
+    const common = await loadImg(`img/${kind}.png`);
+    return { src: common ?? codeArt[kind], own: false };
+  }
+  // 階ごとに 見つけた 絵（読み終わった ものは foundReady に 入れて、次からは すぐ 使う）
+  const foundCache = new Map(), foundReady = new Map();
+  function findFloorArt(m) {
+    if (!foundCache.has(m.id)) foundCache.set(m.id, Promise.all(ART_KINDS.map(k => findArt(k, m.id))).then(list => {
+      const found = Object.fromEntries(ART_KINDS.map((k, i) => [k, list[i]]));
+      foundReady.set(m.id, found);
+      return found;
+    }));
+    return foundCache.get(m.id);
+  }
+  /** 見つけた 絵から その 階の テクスチャを 作る。重ねる 絵は 壁の 絵の 上に 描いて 1枚に する
+   *  専用の 絵で ない（全階 共通・コードの 絵）ときは、ここで 階の 色味を 掛けてから 重ねる */
+  function buildArt(m, found) {
+    const tc = tintColors(m.wallTint ?? 0xffffff);
+    const tex = {}, own = {};
+    for (const k of BASE_KINDS) { tex[k] = setupTex(new THREE.Texture(found[k].src), k); own[k] = found[k].own; }
+    const wall = found.wall.own ? found.wall.src : tinted(found.wall.src, tc.wall);
+    for (const k of OVERLAY_KINDS) {
+      const o = found[k];
+      const over = !o.own && TINTED_OVERLAYS.has(k) ? tinted(o.src, tc.wall) : o.src;
+      tex[k] = setupTex(new THREE.Texture(compose(wall, over)), k);
+    }
+    return { tex, own };
+  }
+  let curArt = null;
+  function applyArt(art) {
+    if (curArt) for (const t of Object.values(curArt.tex)) t.dispose();   // 前の 階の 絵は 画面の 記憶から 消す
+    curArt = art;
+    for (const k of ART_KINDS) for (const mm of mats[k]) { mm.map = art.tex[k]; mm.needsUpdate = true; }
+  }
+  /** 階に 入ったとき：その 階の 絵を 貼る。まだ 読みこみ中なら コードの 絵で 出して、読めたら 貼りかえる */
+  let preloaded = false;
+  function showArt(m) {
+    const known = foundReady.get(m.id);
+    applyArt(buildArt(m, known ?? codeFound));
+    setTint(m.wallTint ?? 0xffffff);
+    if (!known) findFloorArt(m).then(found => {
+      if (map !== m) return;
+      applyArt(buildArt(m, found));
+      setTint(m.wallTint ?? 0xffffff);
+    });
+    if (!preloaded) { preloaded = true; for (const f of FLOORS) findFloorArt(f); }   // ほかの 階の 絵も 先に 読んでおく
   }
   const loader = new THREE.TextureLoader();
-  for (const kind of Object.keys(TEX_GEN)) {
-    applyTex(kind, setupTex(new THREE.CanvasTexture(TEX_GEN[kind]()), kind));
-    loader.load(`img/${kind}.png`, tex => applyTex(kind, setupTex(tex, kind)), undefined, () => {});
-  }
   /* 階段の 絵：下り＝床に 描いた「地下へ 降りる 石段」、上り＝天井へ 続く 石段（立体）。
      img/stairs_down.png（床の絵）・img/stairs_up.png（上り階段の 石）が あれば それを使う */
   const stairMats = {
@@ -171,23 +220,25 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     stairMats.top.needsUpdate = stairMats.front.needsUpdate = true;
   }, undefined, () => {});
 
-  /** 階ごとの色味：壁・扉・床・天井に色を掛ける */
+  /** 階ごとの色味：壁・床・天井に色を掛ける（その 階 専用の 絵は 色味が 焼きこみずみ なので 掛けない）。
+   *  扉・レバー・文字の 板は 壁と 重ねる ときに 色味を 入れて あるので、東西の 面を 暗く する だけ */
   function setTint(hex) {
-    const c = new THREE.Color(hex);
-    mats.wall[0].color.copy(c);
-    mats.wall[1].color.copy(c).multiplyScalar(0.72);
-    for (const k of ["switch_up", "switch_down", "wall_msg"]) {   // スイッチ・メッセージの 壁は 壁と 同じ 色味（まわりの れんがが なじむように）
-      mats[k][0].color.copy(c);
-      mats[k][1].color.copy(c).multiplyScalar(0.72);
+    const c = new THREE.Color(hex), white = new THREE.Color(0xffffff);
+    const own = curArt?.own ?? {};
+    const floorC = c.clone().lerp(white, 0.5);
+    mats.wall[0].color.copy(own.wall ? white : c);
+    mats.wall[1].color.copy(mats.wall[0].color).multiplyScalar(0.72);
+    for (const k of ["switch_up", "switch_down", "wall_msg"]) {
+      mats[k][0].color.set(0xffffff);
+      mats[k][1].color.set(0xffffff).multiplyScalar(0.72);
     }
-    frameTint.value.copy(c);                  // 扉の まわりの れんがは 壁と 同じ 色味（木の 扉は そのまま）
     mats.door[0].color.set(0xffffff);
     mats.door[1].color.set(0xb4b0aa);
     mats.lock[0].color.set(0xffffff);
     mats.lock[1].color.set(0xb4b0aa);
-    mats.floor[0].color.copy(c).lerp(new THREE.Color(0xffffff), 0.5);
-    mats.ceil[0].color.copy(c).multiplyScalar(0.8);
-    stairMats.down.color.copy(mats.floor[0].color);
+    mats.floor[0].color.copy(own.floor ? white : floorC);
+    mats.ceil[0].color.copy(own.ceil ? white : c.clone().multiplyScalar(0.8));
+    stairMats.down.color.copy(floorC);
     stairMats.top.color.copy(c).lerp(new THREE.Color(0xffffff), 0.5);
     stairMats.front.color.copy(c).multiplyScalar(0.42);
   }
@@ -198,8 +249,8 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   let level = new THREE.Group();
   scene.add(level);
   let map = null, L = [], start = null, goal = null, goalMesh = null;
-  let locked = true;                 // この階の 鍵の かかった 扉が 閉まっているか
-  let lockMeshes = [], chestMeshes = {}, openedChests = new Set();
+  let locked = true;                 // この階の 鍵を 持っていない か（鍵の 扉を 通れるか の 判定だけに 使う）
+  let chestMeshes = {}, openedChests = new Set();
   let secret = new Map();            // すり抜ける 壁（辺の 名前 → { x, y, d, oneWay }）
   let passed = new Set();            // 通った ことの ある 一方通行の 扉・すり抜ける 壁（辺の 名前。オートマップに 出す）
   let gateMeshes = {}, gatesOpen = new Set();   // 格子戸（辺の 名前 → 板）と 開いている 格子戸
@@ -246,12 +297,9 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     playSe("door");
     updateHud();
   }
+  /** 鍵を 持っていない か（true：鍵の 扉を 通れない）。見た目は かわらない（鍵を 取っても 鍵の 扉の 絵の まま） */
   function setLocked(v) {
     locked = v;
-    for (const m of lockMeshes) {
-      const face = mats[v ? "lock" : "door"][m.userData.vertical ? 1 : 0];
-      m.material = [edgeMat, edgeMat, edgeMat, edgeMat, face, face];
-    }
     if (map) updateHud();
   }
   function setChestOpened(ch) {
@@ -447,7 +495,6 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
       if (cellAt(x, y) === "W" && !warpDefs.has(`${x},${y}`)) console.warn(`warps：(${x},${flipY(y)}) の W の 飛ぶ 先が ない`);
-    lockMeshes = [];
     gateMeshes = {};
     function addEdge(type, x, z, vertical, ch, key) {
       if (type === GATE) {
@@ -460,7 +507,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         level.add(g);
         return;
       }
-      const kind = type === DOOR ? "door" : type === LOCKED ? (locked ? "lock" : "door") : "wall";
+      const kind = type === DOOR ? "door" : type === LOCKED ? "lock" : "wall";   // 鍵の 扉は 鍵を 取っても 見た目は そのまま
       const face = mats[kind][vertical ? 1 : 0];
       // 面の 4番目（+z）は 南の マス（縦の 辺では 回すので 東の マス）を、5番目（-z）は 北（西）の マスを 向く
       let f4 = face, f5 = face;
@@ -480,7 +527,6 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       const mesh = new THREE.Mesh(wallGeo, [edgeMat, edgeMat, edgeMat, edgeMat, f4, f5]);
       mesh.position.set(x, 0, z);
       if (vertical) mesh.rotation.y = Math.PI / 2;
-      if (type === LOCKED) { mesh.userData.vertical = vertical; lockMeshes.push(mesh); }
       if (ch === "$") { mesh.userData.vertical = vertical; switchMeshes[key] = mesh; paintSwitch(key); }
       level.add(mesh);
     }
@@ -560,7 +606,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       level.add(goalMesh);
     }
 
-    setTint(m.wallTint ?? 0xffffff);
+    showArt(m);                        // その 階の 壁・床・扉などの 絵と 色味
     baseFar = m.fogFar ?? 4.2;
     applyFog();
     document.getElementById("floor").textContent = m.name;
@@ -675,7 +721,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         if (e === DOOR || e === LOCKED || e === ONEWAY) playSe("door");   // 扉を け破る「バタン」
         // 一方通行の 扉も ふつうの 扉と 同じ 文（玄室から にげて 1マス もどる ときに つじつまが 合うように、特別な 知らせは 出さない）
         if (e === DOOR || e === ONEWAY) say("扉をくぐった。");
-        if (e === LOCKED) say("鍵の あいた 扉を くぐった。");
+        if (e === LOCKED) say("鍵を 使って 扉を くぐった。");
         if (slip) say("壁を すり抜けた！", 1800);
         if (e === ONEWAY || slip) markPassed(edgeKey(px, py, md));
         px = nx; py = ny; visit(px, py);
@@ -772,7 +818,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
         if (!e) continue;
         const [x1, y1, x2, y2] = segs[d];
         const key = edgeKey(x, y, d);
-        let look = e === WALL ? "wall" : e === LOCKED && locked ? "lock" : "door";
+        let look = e === WALL ? "wall" : e === LOCKED ? "lock" : "door";   // 鍵の 扉は 鍵を 取っても 赤い 線の まま
         if (e === WALL && secret.has(key) && passed.has(key)) look = "slip";     // 通った すり抜ける 壁は 灰色の 線
         if (e === GATE) look = gatesOpen.has(key) ? "gateOpen" : "gate";         // 格子戸：青みの 鉄色の 点線（開くと うすい 点線）
         if (e === ONEWAY) {
@@ -895,268 +941,3 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   };
 }
 
-/* ================= 初期テクスチャ（コードで描くドット絵） ================= */
-function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function makeCanvas(draw) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  draw(c.getContext("2d"));
-  return c;
-}
-function grain(g, r, amt) {
-  const img = g.getImageData(0, 0, 64, 64), d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const n = (r() - 0.5) * amt;
-    d[i] += n; d[i+1] += n; d[i+2] += n;
-  }
-  g.putImageData(img, 0, 0);
-}
-function drawBricks(g, r) {
-  g.fillStyle = "#2a2521"; g.fillRect(0, 0, 64, 64);
-  for (let row = 0; row < 8; row++) {
-    const y = row * 8, off = row % 2 ? 8 : 0;
-    for (let bx = -16; bx < 64; bx += 16) {
-      const v = 92 + Math.floor(r() * 30);
-      g.fillStyle = `rgb(${v+14},${v},${v-12})`;
-      g.fillRect(bx + off + 1, y + 1, 14, 6);
-      g.fillStyle = "rgba(255,240,220,.12)"; g.fillRect(bx + off + 1, y + 1, 14, 1);
-      g.fillStyle = "rgba(0,0,0,.25)";       g.fillRect(bx + off + 1, y + 6, 14, 1);
-    }
-  }
-}
-/* 階段の 絵（128×128）。下り：絵の 下が 入り口、上へ 行くほど 深く 暗い */
-function makeCanvas128(draw) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d");
-  draw(g);
-  return c;
-}
-function grainRect(g, r, amt, x, y, w, h) {
-  const img = g.getImageData(x, y, w, h), d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const n = (r() - 0.5) * amt;
-    d[i] += n; d[i+1] += n; d[i+2] += n;
-  }
-  g.putImageData(img, x, y);
-}
-const STAIR_GEN = {
-  down: () => makeCanvas128(g => {
-    const r = rng(41);
-    // まわりの 石の ふち（石を 並べた 枠）
-    g.fillStyle = "#1c1916"; g.fillRect(0, 0, 128, 128);
-    const stone = (x, y, w, h) => {
-      const v = 96 + Math.floor(r() * 26);
-      g.fillStyle = `rgb(${v+8},${v+2},${v-8})`; g.fillRect(x + 1, y + 1, w - 2, h - 2);
-      g.fillStyle = "rgba(255,240,220,.16)"; g.fillRect(x + 1, y + 1, w - 2, 1);
-      g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x + 1, y + h - 2, w - 2, 1);
-    };
-    for (let x = 0; x < 128; x += 16) { stone(x, 0, 16, 12); stone(x, 116, 16, 12); }
-    for (let y = 12; y < 116; y += 13) { stone(0, y, 14, 13); stone(114, y, 14, 13); }
-    // 穴の 中：両側の 壁（奥ほど 狭く 暗い）
-    const top = 12, bottom = 116, left = 14, right = 114;
-    const grad = g.createLinearGradient(0, top, 0, bottom);
-    grad.addColorStop(0, "#000"); grad.addColorStop(1, "#2b2620");
-    g.fillStyle = grad; g.fillRect(left, top, right - left, bottom - top);
-    // 石段：手前（下）から 奥（上）へ、だんだん 細く 暗く なる
-    const heights = [16, 14, 12, 11, 10, 9, 8];
-    let y = bottom, inset = 2;
-    heights.forEach((hgt, k) => {
-      const v = Math.max(18, 150 - k * 20);
-      const x0 = left + inset, x1 = right - inset;
-      g.fillStyle = `rgb(${v+6},${v},${v-8})`;                     // 段の 上の面
-      g.fillRect(x0, y - hgt, x1 - x0, hgt);
-      g.fillStyle = `rgba(255,240,220,${0.22 - k * 0.03})`;         // 段の ふちの 光
-      g.fillRect(x0, y - hgt, x1 - x0, 1);
-      g.fillStyle = "rgba(0,0,0,.55)";                              // 次の 段との さかい目の 影
-      g.fillRect(x0, y - hgt - 2, x1 - x0, 2);
-      for (let j = 0; j < 2; j++) {                                 // 石の つぎ目
-        const sx = x0 + Math.floor(((j + 1) / 3 + (r() - 0.5) * 0.12) * (x1 - x0));
-        g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(sx, y - hgt, 1, hgt);
-      }
-      y -= hgt + 2;
-      inset += 4;
-    });
-    // いちばん 奥は 闇
-    const dark = g.createLinearGradient(0, top, 0, y + 4);
-    dark.addColorStop(0, "rgba(0,0,0,1)"); dark.addColorStop(1, "rgba(0,0,0,.6)");
-    g.fillStyle = dark; g.fillRect(left, top, right - left, y + 4 - top);
-    grainRect(g, r, 16, 0, 0, 128, 128);
-  }),
-  // 格子戸：鉄の 格子だけを 描く（すきまは 透明で、向こうの 通路が 見える）。img/gate.png（背景 透明）で 差し替え
-  gate: () => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d");
-    const r = rng(71);
-    const iron = (x, y, w, h, vertical) => {
-      // 丸い 鉄の 棒：まん中を 明るく、ふちを 暗く
-      const grad = vertical ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
-      grad.addColorStop(0, "#26282c"); grad.addColorStop(0.45, "#8a8f98"); grad.addColorStop(0.6, "#5d626b"); grad.addColorStop(1, "#1c1e22");
-      g.fillStyle = grad; g.fillRect(x, y, w, h);
-    };
-    iron(0, 0, 128, 7, false);                            // 上の 枠
-    iron(0, 121, 128, 7, false);                          // 下の 枠
-    iron(0, 44, 128, 5, false);                           // 横の 桟（2本）
-    iron(0, 86, 128, 5, false);
-    for (let x = 3; x < 128; x += 16) iron(x, 0, 6, 124, true);   // 縦の 棒（8本）
-    iron(0, 0, 5, 128, true); iron(123, 0, 5, 128, true);         // 左右の 枠
-    for (let x = 3; x < 128; x += 16) {                   // 下の 先を とがらせた 鋲と、交わる ところの 鋲
-      for (const y of [46, 88]) { g.fillStyle = "#9aa0aa"; g.fillRect(x + 1, y - 1, 4, 4); g.fillStyle = "#2a2c30"; g.fillRect(x + 3, y + 2, 2, 1); }
-    }
-    // 少し さびを 散らす
-    const img = g.getImageData(0, 0, 128, 128), d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (!d[i + 3]) continue;
-      const n = (r() - 0.5) * 22, rust = r() < 0.06 ? 1 : 0;
-      d[i] += n + rust * 40; d[i + 1] += n + rust * 12; d[i + 2] += n - rust * 10;
-    }
-    g.putImageData(img, 0, 0);
-    return c;
-  },
-  // メッセージの 床：白い 線の 四角い 枠だけ（中は 透明。img/message.png（背景 透明）で 差し替え）
-  message: () => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d");
-    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 5;
-    g.strokeRect(12, 12, 104, 104);
-    g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 2;   // 内がわの 細い 線
-    g.strokeRect(20, 20, 88, 88);
-    return c;
-  },
-  // エレベーターの 台：金属の 床板に 丸い 魔法陣と 上下の 矢印（img/elevator.png で 差し替え）
-  elevator: () => makeCanvas128(g => {
-    const r = rng(61);
-    g.fillStyle = "#3a3d48"; g.fillRect(0, 0, 128, 128);
-    g.fillStyle = "#5c6070"; g.fillRect(6, 6, 116, 116);
-    g.fillStyle = "#474a57";
-    for (let i = 14; i < 120; i += 12) g.fillRect(6, i, 116, 2);         // すべり止めの 筋
-    g.fillStyle = "#9aa0b4";
-    for (const [x, y] of [[12, 12], [112, 12], [12, 112], [112, 112]]) g.fillRect(x - 3, y - 3, 6, 6);   // 鋲
-    g.strokeStyle = "#8fb6ff"; g.lineWidth = 4;
-    g.beginPath(); g.arc(64, 64, 40, 0, Math.PI * 2); g.stroke();
-    g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 32, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = "#cfe0ff";                                              // 上下の 矢印
-    g.beginPath(); g.moveTo(64, 34); g.lineTo(78, 54); g.lineTo(50, 54); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(64, 94); g.lineTo(78, 74); g.lineTo(50, 74); g.closePath(); g.fill();
-    grainRect(g, r, 14, 0, 0, 128, 128);
-  }),
-  // ダメージ床：明るい 灰色の とげ・ひび（各階の damageFloor.color で 色を つける。img/damage.png で 差し替え）
-  damage: () => makeCanvas128(g => {
-    const r = rng(67);
-    g.fillStyle = "#6e6e6e"; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 40; i++) {                                        // まだらの しみ
-      const x = r() * 128, y = r() * 128, rad = 4 + r() * 12;
-      g.fillStyle = `rgba(255,255,255,${0.08 + r() * 0.18})`;
-      g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
-    }
-    for (let ty = 0; ty < 4; ty++) for (let tx = 0; tx < 4; tx++) {       // とげ（三角）
-      const cx = 16 + tx * 32 + (r() - 0.5) * 8, cy = 16 + ty * 32 + (r() - 0.5) * 8;
-      g.fillStyle = "#ffffff";
-      g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx - 7, cy + 6); g.closePath(); g.fill();
-      g.fillStyle = "rgba(0,0,0,.45)";
-      g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx + 7, cy + 6); g.lineTo(cx, cy + 6); g.closePath(); g.fill();
-    }
-    g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 2;                    // ふちの 影
-    g.strokeRect(2, 2, 124, 124);
-    grainRect(g, r, 18, 0, 0, 128, 128);
-  }),
-  up: () => makeCanvas(g => {
-    const r = rng(53);
-    g.fillStyle = "#86807a"; g.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 3; i++) {                                    // 石の つぎ目
-      const x = 10 + Math.floor(r() * 44);
-      g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x, 0, 1, 64);
-    }
-    g.fillStyle = "rgba(255,245,230,.25)"; g.fillRect(0, 0, 64, 3);   // ふちの 光
-    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 61, 64, 3);
-    grain(g, r, 26);
-  }),
-};
-
-/** 壁の スイッチ：れんがの 壁に 鉄の 板と みぞ、レバー（up：上を 向いている／down：おろした あと） */
-function drawSwitch(g, up) {
-  const r = rng(17); drawBricks(g, r);
-  g.fillStyle = "#24262a"; g.fillRect(20, 14, 24, 38);           // 鉄の 板（影）
-  g.fillStyle = "#5b6068"; g.fillRect(21, 15, 22, 36);           // 鉄の 板
-  g.fillStyle = "#7d838d"; g.fillRect(21, 15, 22, 2);            // 板の ふちの 光
-  g.fillStyle = "#9aa0aa";                                       // 四すみの 鋲
-  for (const [x, y] of [[23, 17], [39, 17], [23, 47], [39, 47]]) g.fillRect(x, y, 2, 2);
-  g.fillStyle = "#15161a"; g.fillRect(30, 20, 4, 26);            // レバーの みぞ
-  g.fillStyle = "#3a3d44"; g.fillRect(28, 31, 8, 4);             // 回る 軸
-  // レバーの 棒と 赤い にぎり（上 または 下）
-  const tip = up ? 10 : 54;
-  g.fillStyle = "#8a8f98"; g.fillRect(31, Math.min(33, tip), 2, Math.abs(33 - tip));
-  g.fillStyle = "#b0322a"; g.fillRect(28, up ? tip - 3 : tip - 2, 8, 6);
-  g.fillStyle = "#e06a58"; g.fillRect(29, up ? tip - 2 : tip - 1, 6, 1);
-  grain(g, r, 14);
-}
-
-const TEX_GEN = {
-  wall: () => makeCanvas(g => { const r = rng(7); drawBricks(g, r); grain(g, r, 18); }),
-  switch_up: () => makeCanvas(g => drawSwitch(g, true)),       // img/switch_up.png で 差し替え
-  switch_down: () => makeCanvas(g => drawSwitch(g, false)),    // img/switch_down.png で 差し替え
-  // メッセージの 壁：れんがに はめこんだ 石の 板と、刻んだ 文字の 列（img/wall_msg.png で 差し替え）
-  wall_msg: () => makeCanvas(g => {
-    const r = rng(23); drawBricks(g, r);
-    g.fillStyle = "#1e1b18"; g.fillRect(9, 12, 46, 38);            // 板の 影
-    g.fillStyle = "#a39d92"; g.fillRect(10, 13, 44, 36);           // 石の 板
-    g.fillStyle = "#c4beb2"; g.fillRect(10, 13, 44, 2);            // 上の ふちの 光
-    g.fillStyle = "#6e6860"; g.fillRect(10, 47, 44, 2);            // 下の ふちの 影
-    for (let row = 0; row < 5; row++) {                            // 刻んだ 文字（短い 線の ならび）
-      let x = 14;
-      const y = 18 + row * 6, end = row === 4 ? 36 : 50;
-      while (x < end) {
-        const w = 2 + Math.floor(r() * 4);
-        g.fillStyle = "#3a352f"; g.fillRect(x, y, w, 3);
-        g.fillStyle = "rgba(255,250,240,.25)"; g.fillRect(x, y + 3, w, 1);
-        x += w + 1 + Math.floor(r() * 2);
-      }
-    }
-    grain(g, r, 14);
-  }),
-  door: () => makeCanvas(g => {
-    const r = rng(11); drawBricks(g, r);
-    g.fillStyle = "#3a332c"; g.fillRect(10, 6, 44, 58);
-    g.fillStyle = "#6b4423"; g.fillRect(14, 10, 36, 54);
-    g.fillStyle = "#4e3018";
-    for (let x = 14; x < 50; x += 9) g.fillRect(x, 10, 1, 54);
-    g.fillStyle = "#2d2c2e"; g.fillRect(14, 18, 36, 4); g.fillRect(14, 50, 36, 4);
-    g.fillStyle = "#8a8a90";
-    for (let x = 17; x < 50; x += 8) { g.fillRect(x, 19, 2, 2); g.fillRect(x, 51, 2, 2); }
-    g.fillStyle = "#d9b45a"; g.fillRect(42, 36, 4, 4);
-    grain(g, r, 14);
-  }),
-  // 鍵の かかった 扉：ふつうの 扉に 鉄の 帯と 金の 錠前
-  lock: () => makeCanvas(g => {
-    const r = rng(13); drawBricks(g, r);
-    g.fillStyle = "#3a332c"; g.fillRect(10, 6, 44, 58);
-    g.fillStyle = "#5a3a1e"; g.fillRect(14, 10, 36, 54);
-    g.fillStyle = "#43290f";
-    for (let x = 14; x < 50; x += 9) g.fillRect(x, 10, 1, 54);
-    g.fillStyle = "#3c3b40"; g.fillRect(14, 16, 36, 5); g.fillRect(14, 30, 36, 5); g.fillRect(14, 50, 36, 5);
-    g.fillStyle = "#c9a227"; g.fillRect(25, 36, 14, 12);            // 錠前
-    g.strokeStyle = "#c9a227"; g.lineWidth = 2;
-    g.beginPath(); g.arc(32, 36, 4.5, Math.PI, 0); g.stroke();       // つる
-    g.fillStyle = "#2a1c08"; g.fillRect(31, 40, 2, 5);               // 鍵穴
-    grain(g, r, 14);
-  }),
-  floor: () => makeCanvas(g => {
-    const r = rng(23);
-    g.fillStyle = "#171412"; g.fillRect(0, 0, 64, 64);
-    for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) {
-      const v = 62 + Math.floor(r() * 16);
-      g.fillStyle = `rgb(${v+6},${v},${v-6})`;
-      g.fillRect(tx * 32 + 1, ty * 32 + 1, 30, 30);
-    }
-    grain(g, r, 22);
-  }),
-  ceil: () => makeCanvas(g => {
-    const r = rng(31);
-    g.fillStyle = "#24201c"; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#1a1714"; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
-    grain(g, r, 16);
-  }),
-};
