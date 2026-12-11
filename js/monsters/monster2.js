@@ -50,6 +50,8 @@ monsters.push({
 
 export const encounters = [
   { weight: 4, enemies: [{ id: "wolf",          count: [2, 3] }] },
+  // 1階の シャドウウルフが はぐれオオカミの 群れに まざる（ほかの 階の モンスターも id で 呼べる）
+  { weight: 1, enemies: [{ id: "wolf",          count: [2, 3] }, { id: "shadowwolf", count: [1, 1] }] },
   { weight: 3, enemies: [{ id: "spider",        count: [1, 3] }] },
   { weight: 3, enemies: [{ id: "goblinwarrior", count: [1, 2] }, { id: "wolf",   count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "ghost",         count: [1, 3] }] },

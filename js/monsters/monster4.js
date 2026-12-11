@@ -3,11 +3,20 @@
 
 export const monsters = [
   {
-    id: "bloodbat", name: "ブラッドバット", img: "img/monster/bat.svg", flee: 40,
+    id: "vampire", name: "バンパイア", img: "img/monster/bat.svg", flee: 40,
     tint: "hue-rotate(100deg) saturate(1.8)",
     level: 8, hp: [26, 34], def: 3, agi: 18, atk: [4, 9], attacks: 2,
     weak: ["thunder"],
     exp: 410, gold: [20, 40],
+  },
+  {
+    // 元は 3階（その前は 6階）の モンスター。2026-12-11 に 4階へ 移した（経験値 390 → 430）
+    id: "crystalgolem", name: "クリスタルゴーレム", img: "img/monster/golem.svg", flee: 0,
+    tint: "hue-rotate(150deg) saturate(2) brightness(1.3)", size: 1.1,
+    level: 8, hp: [50, 60], def: 4, agi: 5, atk: [6, 11], sleepResist: 100,
+    weak: ["thunder"], resist: ["ice"],
+    poisonResist: 100,
+    exp: 430, gold: [25, 55],
   },
   {
     id: "troll", name: "トロル", img: "img/monster/goblin.svg",
@@ -59,10 +68,14 @@ monsters.push({
 });
 
 export const encounters = [
-  { weight: 4, enemies: [{ id: "bloodbat",    count: [2, 3] }] },
+  // バンパイアが おおコウモリ（1階の モンスター）を 連れてくる
+  { weight: 2, enemies: [{ id: "vampire",     count: [2, 3] }, { id: "bat",      count: [2, 5] }] },
   { weight: 3, enemies: [{ id: "troll",       count: [1, 2] }] },
-  { weight: 3, enemies: [{ id: "tyranteye",     count: [1, 2] }, { id: "bloodbat", count: [1, 2] }] },
+  { weight: 2, enemies: [{ id: "crystalgolem", count: [1, 2] }] },
+  { weight: 3, enemies: [{ id: "tyranteye",     count: [1, 2] }, { id: "vampire",  count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "queenspider", count: [1, 2] }] },
-  { weight: 2, enemies: [{ id: "necromancer", count: [1, 1] }, { id: "troll",    count: [1, 1] }] },
-  { weight: 1, enemies: [{ id: "bonedragon",  count: [1, 1] }, { id: "bloodbat", count: [0, 2] }] },
+  // 2階の どくグモが じょおうグモに ついてくる（ほかの 階の モンスターも id で 呼べる）
+  { weight: 1, enemies: [{ id: "queenspider", count: [1, 1] }, { id: "spider",   count: [2, 3] }] },
+  { weight: 2, enemies: [{ id: "troll",       count: [1, 1] }, { id: "necromancer", count: [1, 1] }] },
+  { weight: 1, enemies: [{ id: "bonedragon",  count: [1, 1] }] },
 ];
