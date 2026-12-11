@@ -289,6 +289,7 @@ async function revive(p) {
     c.mp = c.maxMp;
     c.status = {};
     renderParty();
+    playSe("heal");                                     // いきかえったら 回復の 音
     p.log.textContent = `神官「……おお、${c.name}の 魂が もどってきた！」`;
   }
 }

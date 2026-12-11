@@ -21,7 +21,7 @@ export const monsters = [
   {
     id: "sorcerer", name: "まどうし", img: "img/monster/wizard.svg",
     level: 9, hp: [22, 29], def: 1, agi: 10, atk: [4, 10],
-    mp: 12, castChance: 60,
+    mp: 6, castChance: 90,
     spells: [
       { name: "ほのおのや", mp: 3, target: "one", dmg: [15, 27] },
       { name: "ねむりのきり", mp: 3, target: "all", status: "sleep", statusChance: 35 },

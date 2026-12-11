@@ -19,6 +19,8 @@
 //          武器屋で 売っている 物は 下の SHOP_STOCK
 //   jobs   装備できる職業（省略すると全職業）
 //   ranged 飛び道具（true なら 後列からも「たたかう」が できる）
+//   spellRate 魔法使いの 攻撃呪文の ダメージ 倍率（杖。js/inventory.js の spellRate）
+//   spellStep 鍛えるごとに spellRate に 足す 値（+1〜+3）
 //   twoHanded 両手もちの 武器（true なら 盾を 装備できない。装備すると 盾は はずれる。js/inventory.js の shieldBlocker）
 //   element 武器の 属性 "fire" 火 / "ice" 氷 / "thunder" 雷 / "holy" 聖（モンスターの 弱点なら ダメージ 1.5倍。js/rules.js の ELEMENTS）
 //   use    道具を使ったときの処理  async (ctx, 使った人, 対象) => { ... }
@@ -36,9 +38,9 @@ export const ITEMS = {
   dagger:         { name: "ダガー",           type: "weapon", min: 1, max: 6,   price: 30,   jobs: ["fighter", "thief", "mage"] },
   club:           { name: "こんぼう",         type: "weapon", min: 2, max: 4,   price: 15 },
   mace:           { name: "メイス",           type: "weapon", min: 2, max: 6,  price: 50,   jobs: ["fighter", "priest"] },
-  magestaff:      { name: "まどうしのつえ",   type: "weapon", min: 3, max: 6,   price: 300,  jobs: ["mage"] },                       // ★
+  magestaff:      { name: "まどうしのつえ",   type: "weapon", min: 3, max: 6,   price: 300,  jobs: ["mage"], spellRate: 1.2, spellStep: 0.1 },                       // ★
   shortsword:     { name: "ショートソード",   type: "weapon", min: 2, max: 7,  price: 60,   jobs: ["fighter", "thief"] },
-  runestaff:      { name: "ルーンのつえ",     type: "weapon", min: 4, max: 7,   price: 500,  jobs: ["mage"] },                       // ★
+  runestaff:      { name: "ルーンのつえ",     type: "weapon", min: 4, max: 7,   price: 500,  jobs: ["mage"], spellRate: 1.5, spellStep: 0.15 },                       // ★
   thunderstaff:   { name: "いかずちのつえ",   type: "weapon", min: 3, max: 7,  price: 3500, jobs: ["priest", "mage"],              // ★ 特別
                     battleUse: {
                       name: "いかずちの あらし", desc: "敵全体に 雷の ダメージ（MPを 使わない）",
@@ -46,7 +48,7 @@ export const ITEMS = {
                     } },
   rapier:         { name: "レイピア",         type: "weapon", min: 3, max: 8,  price: 120,  jobs: ["fighter", "thief"], hit: 5 },
   handaxe:        { name: "ハンドアックス",   type: "weapon", min: 2, max: 9,  price: 100,  jobs: ["fighter"] },
-  starstaff:      { name: "ほしのつえ",       type: "weapon", min: 5, max: 8,   price: 1000, jobs: ["mage"] },                       // ★
+  starstaff:      { name: "ほしのつえ",       type: "weapon", min: 5, max: 8,   price: 1000, jobs: ["mage"], spellRate: 1.9, spellStep: 0.2 },                       // ★
   longsword:      { name: "ロングソード",     type: "weapon", min: 3, max: 9,  price: 150,  jobs: ["fighter"] },
   warhammer:      { name: "ウォーハンマー",   type: "weapon", min: 3, max: 10, price: 220,  jobs: ["fighter", "priest"] },
   sagestaff:      { name: "けんじゃのつえ",   type: "weapon", min: 4, max: 9,  price: 2400, jobs: ["priest", "mage"], mpRegen: 1 }, // ★ 特別：歩くと MP 回復

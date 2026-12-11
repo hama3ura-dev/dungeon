@@ -258,7 +258,7 @@ export function campCtx(lines) {
     },
     inflict: async () => {},
     async cure(t, status) {
-      if (t.status[status]) { delete t.status[status]; lines.push(status === "sleep" ? `${t.name}は目をさました。` : `${t.name}の毒が消えた。`); }
+      if (t.status[status]) { delete t.status[status]; lines.healed = true; lines.push(status === "sleep" ? `${t.name}は目をさました。` : `${t.name}の毒が消えた。`); }
       else lines.push(`${t.name}には効き目がなかった。`);
     },
     buffDef: async () => {},

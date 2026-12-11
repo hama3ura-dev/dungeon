@@ -40,7 +40,7 @@ export function itemDesc(it) {
   const d = ITEMS[it.id];
   if (it.known === false) return "効果は 鑑定するまで わからない";
   const p = it.plus ?? 0;
-  if (d.type === "weapon") return [`攻撃 ${d.min + p}-${d.max + p}`, d.twoHanded ? "両手もち（盾は 持てない）" : "", d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
+  if (d.type === "weapon") return [`攻撃 ${d.min + p}-${d.max + p}`, d.spellRate ? `呪文の ダメージ ${itemSpellRate(it)}倍` : "", d.twoHanded ? "両手もち（盾は 持てない）" : "", d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
   if (d.type === "armor" || d.type === "shield") return [`防御 +${d.def + p}`, ...extraDesc(d)].filter(Boolean).join("　");
   if (d.type === "accessory") return [d.def ? `防御 +${d.def}` : "", ...extraDesc(d)].filter(Boolean).join("　");
   return d.desc ?? "";
@@ -67,6 +67,19 @@ export const canWearNow = (c, it) => canEquip(c, it) && !shieldBlocker(c, it);
 export function shieldToDrop(c, it) {
   if (!isTwoHanded(it) || it.eq) return null;
   return c.items.find(o => o.eq && ITEMS[o.id].type === "shield") ?? null;
+}
+
+/** 杖の 呪文の 倍率（鍛えた ぶんも 入れる。小数 2けたで まるめる）。倍率の ない 物は 1 */
+export function itemSpellRate(it) {
+  const d = ITEMS[it.id];
+  if (!d.spellRate) return 1;
+  return Math.round((d.spellRate + (it.plus ?? 0) * (d.spellStep ?? 0)) * 100) / 100;
+}
+
+/** 魔法使いの 攻撃呪文の ダメージ 倍率（装備中の 武器。js/spells/mage.js が 使う） */
+export function spellRate(c) {
+  const w = c.items?.find(i => i.eq && ITEMS[i.id].type === "weapon");
+  return w && w.known !== false ? itemSpellRate(w) : 1;
 }
 
 /** 飛び道具を 装備しているか（後列からも 攻撃できる） */

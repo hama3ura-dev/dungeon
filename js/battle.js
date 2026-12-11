@@ -611,6 +611,7 @@ const battleCtx = {
     if (!alive(t) || !t.status[status]) { await log(`${t.name}には ききめがなかった。`); return; }
     delete t.status[status];
     refresh();
+    playSe("heal");                                   // どく・ねむりが なおったら 回復の 音
     await log(status === "sleep" ? `${t.name}は めを さました。` : `${t.name}の どくが きえた。`);
   },
   async buffDef(t, n) {

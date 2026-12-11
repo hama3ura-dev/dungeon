@@ -3,6 +3,10 @@
 //   short … 戦闘・キャンプの 呪文ボタンに 出す 短い 説明（スマホで 1行に 入る 長さ。無ければ desc）
 import { rand, mod } from "../util.js";
 import { RULES } from "../rules.js";
+import { spellRate } from "../inventory.js";
+
+/** 攻撃呪文の ダメージ：呪文の 幅 ＋ 知恵の ボーナス、それに 杖の 倍率（js/items/index.js の spellRate）を かけて 切り捨て */
+const power = (caster, base) => Math.floor((base + Math.max(0, mod(caster.int))) * spellRate(caster));
 
 export default [
   {
@@ -12,7 +16,7 @@ export default [
     target: "enemyOne",
     desc: "敵1体に炎のダメージ",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(4, 9) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(4, 9)), this.element);
     },
   },
   {
@@ -45,7 +49,7 @@ export default [
     desc: "敵1グループ全体に冷気のダメージ",
     short: "敵1グループに冷気",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(5, 12) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(5, 12)), this.element);
     },
   },
   {
@@ -67,7 +71,7 @@ export default [
     desc: "敵1体に 雷を 落とす（雷）",
     short: "敵1体に雷",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(14, 22) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(14, 22)), this.element);
     },
   },
   {
@@ -89,7 +93,7 @@ export default [
     desc: "敵1グループを 炎の うずで つつむ（火）",
     short: "敵1グループに炎",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(14, 24) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(14, 24)), this.element);
     },
   },
   {
@@ -122,7 +126,7 @@ export default [
     desc: "敵全体を 爆発の 炎で 焼きつくす（火）",
     short: "敵全体に炎",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(12, 22) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(12, 22)), this.element);
     },
   },
   {
@@ -133,7 +137,7 @@ export default [
     desc: "敵1体を 大きな 氷の やりで つらぬく（氷）",
     short: "敵1体に氷のやり",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(30, 45) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(30, 45)), this.element);
     },
   },
   {
@@ -155,7 +159,7 @@ export default [
     desc: "敵1グループに 雷の 雨を ふらせる（雷）",
     short: "敵1グループに雷雨",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(28, 42) + Math.max(0, mod(caster.int)), this.element);
+      for (const t of targets) await ctx.damage(t, power(caster, rand(28, 42)), this.element);
     },
   },
   {
@@ -166,7 +170,7 @@ export default [
     desc: "空から 星を ふらせ、敵全体を うつ（属性なし。どの 敵にも ふつうに 効く）",
     short: "敵全体に星を降らす",
     async effect(ctx, caster, targets) {
-      for (const t of targets) await ctx.damage(t, rand(30, 48) + Math.max(0, mod(caster.int)));
+      for (const t of targets) await ctx.damage(t, power(caster, rand(30, 48)));
     },
   },
 ];
