@@ -232,7 +232,7 @@ async function commandPhase(opts) {
     const spells = spellsFor(c).filter(s => s.mp <= c.mp);
     const tools = c.items.filter(it => isBattleUsable(it) && !ITEMS[it.id].campOnly);   // 道具 ＋ 装備中の いかずちのつえ など（きかんのまきものは のぞく）
 
-    // 2列に 左から 順に ならぶ：左の 列に たたかう・ぼうぎょ・にげる、右の 列に じゅもん・どうぐ（・もどる）
+    // 2列に 左から 順に ならぶ：左の 列に たたかう・ぼうぎょ・にげる、右の 列に じゅもん・どうぐ・（1人目は AUTO ／ 2人目からは もどる）
     const options = [
       { label: "たたかう", value: "fight", disabled: !canFight,
         note: canFight ? (isFront ? "" : "飛び道具で") : "後列からは 届かない" },
@@ -242,11 +242,13 @@ async function commandPhase(opts) {
       { label: "にげる",   value: "flee", disabled: !!opts.noFlee, note: opts.noFlee ? "にげられない！" : "" },
     ];
     if (i > 0) options.push({ label: "もどる", value: BACK });
+    else options.push({ label: "AUTO", value: "auto", cls: "auto", note: "この ターンは みんな こうげき" });
 
     // はじめの カーソル：たたかう。届かない（後列）ときは ぼうぎょ（Enter を 押して いくだけで 1ターン すすむ ように）
     const cmd = await choose(ui.cmd, `${c.name}は どうする？`, options, { focus: canFight ? "fight" : "defend" });
 
     if (cmd === BACK) { i--; plan.pop(); continue; }
+    if (cmd === "auto") return autoPlan(actors);
     if (cmd === "flee") return [{ type: "flee", actor: c }];
     if (cmd === "defend") { plan.push({ type: "defend", actor: c }); i++; continue; }
 
@@ -288,6 +290,17 @@ async function commandPhase(opts) {
     }
   }
   return plan;
+}
+
+/**
+ * AUTO：この ターンだけ、みんなの 行動を まとめて 決める（次の ターンは また 1人目の メニューから 選べる）。
+ * 攻撃が 届く 人（前列・飛び道具）は いちばん 左の グループを たたかう、届かない 人は ぼうぎょ。呪文・道具は 使わない
+ */
+function autoPlan(actors) {
+  const left = aliveGroups()[0];
+  return actors.map(c => (frontRow(state.party).includes(c) || hasRanged(c)) && left
+    ? { type: "fight", actor: c, group: left }
+    : { type: "defend", actor: c });
 }
 
 /**

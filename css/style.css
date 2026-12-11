@@ -181,6 +181,9 @@ body:not(.kbd-nav) .cmd button:hover:not(:disabled), .cmd button:focus-visible {
 .cmd button:disabled .n { color: #5d554a; }
 /* 武器屋：お金は 足りるが 買う 人が 装備できない 品（名前を 青く） */
 .cmd button.cant-equip .l { color: #6fa8ff; }
+/* 戦闘の AUTO（1人目の メニュー）：ほかの ボタンと 見分けが つく くらいの おちついた 青緑 */
+.cmd button.auto:not(:hover):not(:focus-visible) { border-color: #3f5d55; }   /* カーソルが あるときは ほかと 同じ だいだい色 */
+.cmd button.auto .l { color: #8fc4b3; }
 
 /* ---------- 戦闘画面（#main 全体に重ねる） ---------- */
 #battle-layer {
