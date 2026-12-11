@@ -132,6 +132,7 @@ function skillLines(d) {
   if (d.attacks > 1) out.push(`1ターンに ${d.attacks}回 攻撃する`);
   if (d.hitBonus) out.push("攻撃が 当たりやすい");
   if (d.poison) out.push(`攻撃で 毒に する（${d.poison}%）`);
+  if (d.drain) out.push(`吸血：攻撃の ${d.drain}% で 血を すい、与えた ダメージの ぶん 回復する`);
   if (d.spell) out.push(`${d.spell.name}：${effectText(d.spell)}`);
   for (const s of d.spells ?? []) out.push(`呪文 ${s.name}：${effectText(s)}`);
   if (d.sleepResist >= 100) out.push("眠らない");

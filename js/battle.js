@@ -126,7 +126,7 @@ function makeMonster(def) {
     str: def.str ?? 10, agi: def.agi, luk: def.luk ?? 5, int: def.int ?? 8, pie: def.pie ?? 8,
     weapon: { min: def.atk[0], max: def.atk[1] },
     attacks: def.attacks ?? 1, hitBonus: def.hitBonus ?? 0,
-    poison: def.poison ?? 0, sleepResist: def.sleepResist ?? 0, poisonResist: def.poisonResist ?? 0,
+    poison: def.poison ?? 0, drain: def.drain ?? 0, sleepResist: def.sleepResist ?? 0, poisonResist: def.poisonResist ?? 0,
     silenceResist: def.silenceResist ?? 0,
     spell: def.spell ?? null,
     spells: def.spells ?? null, castChance: def.castChance ?? 50,   // 呪文（いくつも 持てる。MPを 使う）
@@ -416,7 +416,9 @@ function spellTargets(spell, target) {
 }
 
 async function attack(att, tgt) {
-  await log(`${att.name}の こうげき！`, 380);
+  // 吸血（モンスターの drain%）：その 攻撃で 与えた ダメージの ぶん、自分の HPが 回復する
+  const drain = att.isEnemy && att.drain && chance(att.drain);
+  await log(drain ? `${att.name}は ${tgt.name}に かみついた！` : `${att.name}の こうげき！`, 380);
   const times = RULES.attacks(att);
   for (let n = 0; n < times && alive(tgt); n++) {
     if (!chance(RULES.hitChance(att, tgt))) {
@@ -429,7 +431,12 @@ async function attack(att, tgt) {
       await log("かいしんの いちげき！", 400);
     }
     if (tgt.defending) dmg = Math.max(1, Math.floor(dmg / 2));
+    const before = tgt.hp;
     await hurt(tgt, dmg, att.isEnemy ? null : att.weapon.element);   // 属性の ある 武器（ほのおのつるぎ など）
+    if (drain) {                                      // 実際に 減った ぶん（HPより 多くは すえない）だけ 回復
+      const got = Math.min(before - tgt.hp, att.maxHp - att.hp);
+      if (got > 0) { att.hp += got; await log(`${att.name}は ちを すって HPが ${got} かいふくした！`); }
+    }
     if (att.poison && alive(tgt) && chance(att.poison)) {
       if (guarded(tgt, "poison")) { await guardLog(tgt); continue; }
       tgt.status.poison = true;

@@ -6,6 +6,7 @@ export const monsters = [
     id: "vampire", name: "バンパイア", img: "img/monster/bat.svg", flee: 40,
     tint: "hue-rotate(100deg) saturate(1.8)",
     level: 8, hp: [26, 34], def: 3, agi: 18, atk: [4, 9], attacks: 2,
+    drain: 80,                                     // 打撃の 80% が 吸血（与えた ダメージの ぶん 回復）、20% が ふつうの 攻撃
     weak: ["thunder"],
     exp: 410, gold: [20, 40],
   },
