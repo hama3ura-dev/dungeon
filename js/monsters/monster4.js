@@ -17,7 +17,7 @@ export const monsters = [
     exp: 450, gold: [25, 50],
   },
   {
-    id: "evileye", name: "ふしぎなめだま", img: "img/monster/eye.svg",
+    id: "tyranteye", name: "ふしぎなめだま", img: "img/monster/eye.svg",
     level: 9, hp: [30, 38], def: 4, agi: 12, atk: [3, 7],
     spell: { name: "ねむりのまなざし", chance: 35, target: "one", status: "sleep", statusChance: 60 },
     weak: ["thunder"],
@@ -61,7 +61,7 @@ monsters.push({
 export const encounters = [
   { weight: 4, enemies: [{ id: "bloodbat",    count: [2, 3] }] },
   { weight: 3, enemies: [{ id: "troll",       count: [1, 2] }] },
-  { weight: 3, enemies: [{ id: "evileye",     count: [1, 2] }, { id: "bloodbat", count: [1, 2] }] },
+  { weight: 3, enemies: [{ id: "tyranteye",     count: [1, 2] }, { id: "bloodbat", count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "queenspider", count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "necromancer", count: [1, 1] }, { id: "troll",    count: [1, 1] }] },
   { weight: 1, enemies: [{ id: "bonedragon",  count: [1, 1] }, { id: "bloodbat", count: [0, 2] }] },

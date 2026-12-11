@@ -40,7 +40,7 @@ export const monsters = [
 
 // 元は6階のモンスター。2階に合わせて弱くした（この階では一番強い）
 monsters.push({
-  id: "tyranteye", name: "イビルアイ", img: "img/monster/eye.svg",
+  id: "evileye", name: "イビルアイ", img: "img/monster/eye.svg",
   tint: "hue-rotate(140deg) saturate(1.8)",
   level: 5, hp: [20, 26], def: 2, agi: 12, atk: [3, 6],
   spell: { name: "ねむりのひかり", chance: 30, target: "all", status: "sleep", statusChance: 35 },
@@ -54,5 +54,5 @@ export const encounters = [
   { weight: 3, enemies: [{ id: "goblinwarrior", count: [1, 2] }, { id: "wolf",   count: [1, 2] }] },
   { weight: 2, enemies: [{ id: "ghost",         count: [1, 3] }] },
   { weight: 2, enemies: [{ id: "zombie",        count: [1, 2] }, { id: "spider", count: [1, 1] }] },
-  { weight: 1, enemies: [{ id: "tyranteye",     count: [1, 2] }] },
+  { weight: 1, enemies: [{ id: "evileye",     count: [1, 2] }] },
 ];
