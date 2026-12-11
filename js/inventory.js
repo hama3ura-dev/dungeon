@@ -1,5 +1,6 @@
 // 持ち物と装備の処理
 // キャラクターの items は [{ id: "dagger", known: true, eq: false }, ...] の形で持つ
+// 武器屋で 鍛えた 品は plus（1〜MAX_PLUS）を 持つ（武器は 攻撃の 最小・最大が +plus、鎧・盾は 防御が +plus）
 
 import { ITEMS } from "./items/index.js";
 
@@ -8,6 +9,18 @@ export const MAX_ITEMS = 8;
 export const SHOP_MARKUP = 2;
 const FISTS = { name: "素手", min: 1, max: 2 };
 const EQUIP_TYPES = ["weapon", "armor", "shield", "accessory"];
+
+/** 鍛える：いちばん 上の ＋の 数と、1段ごとの 値段（定価の 何倍か。＋1 が 3倍、＋2 が 9倍、＋3 が 18倍） */
+export const MAX_PLUS = 3;
+const FORGE_RATE = [3, 9, 18];
+const FORGE_TYPES = ["weapon", "armor", "shield"];
+/** 鍛えられる 種類か（武器・鎧・盾。装飾品は 鍛えない） */
+export const isForgeable = it => FORGE_TYPES.includes(ITEMS[it.id].type);
+/** 次の ＋1 に かかる 値段。もう 鍛えられなければ 0 */
+export function forgeFee(it) {
+  const n = it.plus ?? 0;
+  return n < MAX_PLUS ? ITEMS[it.id].price * FORGE_RATE[n] : 0;
+}
 
 export const itemDef = it => ITEMS[it.id];
 export const isEquipment = it => EQUIP_TYPES.includes(ITEMS[it.id].type);
@@ -18,15 +31,17 @@ export const isBattleUsable = it => isTool(it) || (it.eq && it.known !== false &
 /** 表示用の名前（未鑑定なら「？ぶき」など） */
 export function itemName(it) {
   const d = ITEMS[it.id];
-  return it.known === false ? d.unknownName : d.name;
+  if (it.known === false) return d.unknownName;
+  return it.plus ? `${d.name}+${it.plus}` : d.name;
 }
 
 /** 性能の説明（未鑑定なら「？」） */
 export function itemDesc(it) {
   const d = ITEMS[it.id];
   if (it.known === false) return "効果は 鑑定するまで わからない";
-  if (d.type === "weapon") return [`攻撃 ${d.min}-${d.max}`, d.twoHanded ? "両手もち（盾は 持てない）" : "", d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
-  if (d.type === "armor" || d.type === "shield") return [`防御 +${d.def}`, ...extraDesc(d)].filter(Boolean).join("　");
+  const p = it.plus ?? 0;
+  if (d.type === "weapon") return [`攻撃 ${d.min + p}-${d.max + p}`, d.twoHanded ? "両手もち（盾は 持てない）" : "", d.ranged ? "飛び道具（後列から攻撃できる）" : "", ...extraDesc(d)].filter(Boolean).join("　");
+  if (d.type === "armor" || d.type === "shield") return [`防御 +${d.def + p}`, ...extraDesc(d)].filter(Boolean).join("　");
   if (d.type === "accessory") return [d.def ? `防御 +${d.def}` : "", ...extraDesc(d)].filter(Boolean).join("　");
   return d.desc ?? "";
 }
@@ -84,8 +99,10 @@ export function recalc(c) {
   c.items ??= [];
   const eq = c.items.filter(i => i.eq).map(i => ITEMS[i.id]);
   const w = c.items.find(i => i.eq && ITEMS[i.id].type === "weapon");
-  c.weapon = w ? { name: itemName(w), min: ITEMS[w.id].min, max: ITEMS[w.id].max, element: ITEMS[w.id].element ?? null } : { ...FISTS };
-  c.def = eq.reduce((s, d) => s + (d.def ?? 0), 0);
+  const wp = w?.plus ?? 0;                          // 鍛えた 武器は 最小・最大とも +plus
+  c.weapon = w ? { name: itemName(w), min: ITEMS[w.id].min + wp, max: ITEMS[w.id].max + wp, element: ITEMS[w.id].element ?? null } : { ...FISTS };
+  c.def = eq.reduce((s, d) => s + (d.def ?? 0), 0)
+    + c.items.reduce((s, i) => s + (i.eq && ITEMS[i.id].type !== "weapon" ? i.plus ?? 0 : 0), 0);   // 鍛えた 鎧・盾は 防御 +plus
   c.hitBonus = eq.reduce((s, d) => s + (d.hit ?? 0), 0);
   c.critBonus = eq.reduce((s, d) => s + (d.crit ?? 0), 0);
   c.fleeBonus = eq.reduce((s, d) => s + (d.flee ?? 0), 0);

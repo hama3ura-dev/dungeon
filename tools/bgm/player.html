@@ -64,7 +64,7 @@
 <ul id="list"></ul>
 
 <h2>効果音</h2>
-<p class="note">押すたびに 鳴ります。BGM を 鳴らしたまま 押すと 重ねて 聞けます（キーボードの 数字でも 鳴る）。設計図は js/sounds.js。</p>
+<p class="note">押すたびに 鳴ります。BGM を 鳴らしたまま 押すと 重ねて 聞けます（キーボードの 数字でも 鳴る。10番めは 0、11番めから先は ボタンで）。設計図は js/sounds.js。</p>
 <div class="se" id="se"></div>
 
 <script type="module">
@@ -141,10 +141,13 @@
     spell:   ["呪文", "ぴろぴろと ふるえて 上がる"],
     heal:    ["回復", "HP が 回復する"],
     victory: ["戦闘勝利", "勝ったときの 短い ファンファーレ"],
-    levelup: ["レベルアップ", "宿屋で 1人でも レベルが 上がった ときの ファンファーレ"],
+    levelup: ["レベルアップ", "宿屋で 1人でも レベルが 上がった とき・寺院の 祈りで 能力が 上がった ときの ファンファーレ"],
     flee:    ["逃げた", "ザッ ザッ ザッ と 走り去る 足音"],
+    enemyflee: ["敵が 逃げた", "ザザッ と 2歩、逃げた 足音より 少し 高い。モンスターが 1体 にげる たびに 鳴る"],
     door:    ["扉", "け破る バ・タン！"],
     stairs:  ["階段・塔に 入る", "石の 段を ザッ ザッ と 踏む 低い 足音"],
+    breath:  ["ブレス", "ごふぉぉー。ドラゴンなどの「〜いき」の 特技"],
+    forge:   ["鍛える", "金床を 打つ カーン・カカーン（武器屋で ＋1 に した とき）"],
   };
   const seBox = document.getElementById("se");
   const seIds = Object.keys(SOUNDS);
@@ -163,7 +166,7 @@
     seBox.append(b);
   });
   addEventListener("keydown", e => {
-    const i = Number(e.key) - 1;
+    const i = e.key === "0" ? 9 : Number(e.key) - 1;   // 10番めは 0 キー
     if (seIds[i]) se(seIds[i], seBox.children[i]);
   });
   addEventListener("pagehide", () => play(null));       // ページを 閉じたら 止める

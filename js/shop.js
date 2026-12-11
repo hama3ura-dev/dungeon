@@ -1,4 +1,4 @@
-// 武器屋：買う・売る・鑑定する・装備する
+// 武器屋：買う・売る・鑑定する・鍛える・装備する
 
 import { state } from "./state.js";
 import { JOBS } from "./jobs.js";
@@ -6,9 +6,11 @@ import { ITEMS, SHOP_STOCK } from "./items/index.js";
 import {
   giveItem, removeItem, recalc, sellPrice, buyPrice, identifyFee, itemName, itemDesc,
   canEquip, canWearNow, shieldToDrop, toggleEquip, isEquipment, MAX_ITEMS,
+  isForgeable, forgeFee, MAX_PLUS,
 } from "./inventory.js";
 import { choose, BACK, confirmWindow, messageWindow, setCardTap, interruptChoose, fixAvatars, renderParty } from "./ui.js";
 import { charHeaderHtml, itemsHtml, equipMenu } from "./itemmenu.js";
+import { playSe } from "./bgm.js";
 
 // 「買う」の 種類（SHOP_STOCK を この 順に 分けて 見せる）
 const BUY_KINDS = [
@@ -71,11 +73,13 @@ async function shopping(p, c) {
     draw();
     const full = c.items.length >= MAX_ITEMS;
     const unknown = c.items.filter(i => i.known === false);
+    const forgeable = c.items.filter(isForgeable);
 
     const cmd = await choose(p.cmd, `${c.name}の 買い物`, [
       { label: "買う",     value: "buy",      disabled: full, note: full ? "持ち物が いっぱい" : "" },
       { label: "売る",     value: "sell",     disabled: !c.items.some(i => sellPrice(i) > 0) },
       { label: "鑑定する", value: "identify", disabled: !unknown.length, note: unknown.length ? `未鑑定 ${unknown.length}個` : "" },
+      { label: "鍛える",   value: "forge",    disabled: !forgeable.length },
       { label: "そうび",   value: "equip",    disabled: !c.items.some(isEquipment) },
       { label: "もどる",   value: BACK },
     ]);
@@ -171,6 +175,30 @@ async function shopping(p, c) {
       delete it.fail;                       // 盗賊が 鑑定に 失敗した 記録（menu.js）
       recalc(c);
       p.log.textContent = `店主「ふむ……こいつは『${itemName(it)}』だな。${itemDesc(it)}」`;
+    }
+
+    /* ---------- 鍛える（武器・鎧・盾を ＋1 ずつ、＋3 まで。値段は 定価の 3倍 → 9倍 → 18倍） ---------- */
+    if (cmd === "forge") {
+      const noteOf = i => i.known === false ? "鑑定してから"
+        : (i.plus ?? 0) >= MAX_PLUS ? "これ以上 鍛えられない"
+        : `+${(i.plus ?? 0) + 1} に ${forgeFee(i)}G`;
+      const it = await choose(p.cmd, `どれを 鍛える？（所持金 ${state.gold} G）`, [
+        ...forgeable.map(i => ({ label: itemName(i), value: i, note: noteOf(i),
+          disabled: i.known === false || !forgeFee(i) || state.gold < forgeFee(i) })),
+        { label: "もどる", value: BACK },
+      ]);
+      if (it === BACK) continue;
+      const fee = forgeFee(it), next = (it.plus ?? 0) + 1;
+      p.log.textContent = `店主「${itemName(it)}か。${fee} G で +${next} に してやろう」`;
+      if (!await confirmWindow(`${itemName(it)}を ${fee} G で +${next} に 鍛えますか？`)) {
+        p.log.textContent = "店主「そうかい。また 来な」";
+        continue;
+      }
+      state.gold -= fee;
+      it.plus = next;
+      recalc(c);
+      playSe("forge");                    // カーン、カーン
+      p.log.textContent = `店主「カーン、カーン……できたぜ。『${itemName(it)}』だ。${itemDesc(it)}」`;
     }
 
     /* ---------- 装備 ---------- */

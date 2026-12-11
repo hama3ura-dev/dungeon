@@ -361,6 +361,7 @@ async function run(a) {
     const g = groupOf(c);
     g.members.splice(g.members.indexOf(c), 1);
     refresh();
+    playSe("enemyflee");
     await log(`${c.name}は にげだした！`, 500);
     return;
   }
@@ -449,7 +450,7 @@ async function attack(att, tgt) {
     await hurt(tgt, dmg, att.isEnemy ? null : att.weapon.element);   // 属性の ある 武器（ほのおのつるぎ など）
     if (drain) {                                      // 実際に 減った ぶん（HPより 多くは すえない）だけ 回復
       const got = Math.min(before - tgt.hp, att.maxHp - att.hp);
-      if (got > 0) { att.hp += got; await log(`${att.name}は ちを すって HPが ${got} かいふくした！`); }
+      if (got > 0) { att.hp += got; playSe("heal"); await log(`${att.name}は ちを すって HPが ${got} かいふくした！`); }
     }
     if (att.poison && alive(tgt) && chance(att.poison)) {
       if (guarded(tgt, "poison")) { await guardLog(tgt); continue; }
@@ -463,10 +464,16 @@ async function attack(att, tgt) {
 /** モンスターの特技（ブレスや呪文）。防御力は無視、「ぼうぎょ」中は半分。前列・後列どちらにも届く */
 async function enemySpell(c) {
   const s = c.spell;
-  playSe("spell");
+  playSe(s.se ?? (s.name.endsWith("いき") ? "breath" : "spell"));   // 「〜いき」の 特技は ブレスの 音。se で 音を 決める ことも できる
   await log(`${c.name}は ${s.name}を はなった！`, 500);
   const living = state.party.filter(alive);
-  await hitParty(s, s.target === "all" ? living : [pick(living)]);
+  const targets = s.target === "all" ? living : [pick(living)];
+  const before = targets.reduce((n, t) => n + t.hp, 0);
+  await hitParty(s, targets);
+  if (s.drain && alive(c)) {                         // 吸い取る 特技（ファントムの いのちをすう）：実際に 減った ぶんだけ 回復
+    const got = Math.min(before - targets.reduce((n, t) => n + Math.max(0, t.hp), 0), c.maxHp - c.hp);
+    if (got > 0) { c.hp += got; refresh(); playSe("heal"); await log(`${c.name}は いのちを すって HPが ${got} かいふくした！`); }
+  }
 }
 
 /** 特技・呪文の 効き目を 味方に（ダメージ・眠り・毒） */

@@ -6,7 +6,7 @@ export const monsters = [
     id: "phantom", name: "ファントム", img: "img/monster/ghost.svg", flee: 0,
     tint: "hue-rotate(250deg) saturate(1.6)",
     level: 16, hp: [44, 55], def: 4, agi: 15, atk: [10, 20], sleepResist: 100,
-    spell: { name: "いのちをすう", chance: 30, target: "one", dmg: [17, 27] },
+    spell: { name: "いのちをすう", chance: 50, target: "one", dmg: [17, 27], drain: true },   // 防御を 無視、前列・後列 どちらも。与えた ダメージの ぶん 回復
     weak: ["holy"],
     poisonResist: 100,
     exp: 695, gold: [40, 80],

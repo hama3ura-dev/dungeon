@@ -52,6 +52,14 @@ def rng(v):
     return v if isinstance(v, list) else [v, v]
 
 
+def skill_text(m):
+    """特技の 欄：spell（攻撃の かわりに 使う 特技）と、吸血（drain）など 打撃に つく 特技"""
+    parts = [spell_text(m["spell"])] if m.get("spell") else []
+    if m.get("drain"):
+        parts.append(f"吸血（打撃の {m['drain']}%。与えた ダメージの ぶん HP 回復）")
+    return "\n".join(parts) or None
+
+
 def spell_text(s):
     """特技（spell）・呪文（spells の 1つ）を 1行の 文に"""
     parts = [f"{s['name']}（{TARGET.get(s.get('target'), s.get('target', ''))}"]
@@ -63,6 +71,8 @@ def spell_text(s):
         parts.append(f"回復 {s['heal'][0]}〜{s['heal'][1]}")
     if "buffDef" in s:
         parts.append(f"防御 +{s['buffDef']}")
+    if s.get("drain"):
+        parts.append("与えた ダメージの ぶん 回復")
     if "mp" in s:
         parts.append(f"MP {s['mp']}")
     if "chance" in s:
@@ -138,7 +148,7 @@ def monster_sheet(wb, d):
                 ("・".join(ELEM.get(e, e) for e in m.get("weak", [])) or None, True),
                 ("・".join(ELEM.get(e, e) for e in m.get("resist", [])) or None, True),
                 (m.get("sleepResist") or None, True), (m.get("poisonResist") or None, True), (m.get("silenceResist") or None, True),
-                (spell_text(m["spell"]) if m.get("spell") else None, False),
+                (skill_text(m), False),
                 (m.get("mp") or None, True), ((m.get("castChance", 50) if m.get("spells") else None), True),
                 ("\n".join(spell_text(s) for s in m.get("spells", [])) or None, False),
                 (m.get("exp", 0), True), (gold[0], True), (gold[1], True), (m.get("size") or None, True), (m.get("img"), False),

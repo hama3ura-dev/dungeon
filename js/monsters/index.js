@@ -32,7 +32,8 @@
 //   resist   （任意）効きにくい 属性。ダメージ 0.5倍（属性は "fire" 火 / "ice" 氷 / "thunder" 雷 / "holy" 聖）
 //   spell    （任意）特技。chance% の確率で、攻撃の代わりに使う
 //            { name, chance, target: "one" | "all", dmg: [最小, 最大], status: "sleep" | "poison", statusChance }
-//            dmg は防御力を無視する（「ぼうぎょ」中なら半分）
+//            dmg は防御力を無視する（「ぼうぎょ」中なら半分）。前列・後列 どちらにも 届く
+//            drain: true で 与えた ダメージの ぶん 自分の HPが 回復する（ファントムの いのちをすう）
 //   spells   （任意）呪文。いくつも 持てて、MPを 使う。castChance% の ターンに 役に 立つ ものから 1つ 唱える
 //            [{ name, mp, target, dmg: [最小, 最大] | status: "sleep" | "poison", statusChance | heal: [最小, 最大] | buffDef: 数, weight }]
 //            target："one" 味方1人 / "all" 味方全員 / "ally" 一番 弱った モンスター / "allyAll" モンスター全員 / "self" 自分

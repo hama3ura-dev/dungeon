@@ -23,6 +23,20 @@ function warble(n, from, to) {
   });
 }
 
+/** 金床を 金づちで 打つ「カーン」1回：t 秒から、k は 音量の 倍率、ring は 響きの 長さの 倍率（小さいと 短い「カ」）。
+    金属の ひびき（整数倍で ない 高い 音を いくつか 重ね、高い 音ほど 早く 消える）＋ 打った 瞬間の「カッ」 */
+function anvil(t, k, ring = 1) {
+  return [
+    { wave: "noise", t, dur: 0.02, vol: 0.5 * k, a: 0.001, r: 0.03, filter: { type: "highpass", hz: 2500 } },
+    { wave: "sine", t, dur: 0.02, hz: 1180, vol: 0.16 * k, a: 0.002, r: 1.2 * ring },
+    { wave: "sine", t, dur: 0.02, hz: 2970, vol: 0.09 * k, a: 0.002, r: 0.85 * ring },
+    { wave: "sine", t, dur: 0.02, hz: 4710, vol: 0.06 * k, a: 0.002, r: 0.5 * ring },
+    { wave: "sine", t, dur: 0.02, hz: 6830, vol: 0.035 * k, a: 0.002, r: 0.3 * ring },
+    { wave: "sine", t, dur: 0.02, hz: 1192, vol: 0.06 * k, a: 0.002, r: 1.2 * ring },      // 少し ずらした 音を 重ねて うなり（ワーン）を 出す
+    { wave: "triangle", t, dur: 0.03, hz: 300, to: 160, vol: 0.12 * k, a: 0.001, r: 0.05 },   // 打った 重み
+  ];
+}
+
 export const SOUNDS = {
   /* 攻撃：剣を 振る「シュッ」＋ 当たった「ガッ」 */
   attack: [
@@ -93,6 +107,12 @@ export const SOUNDS = {
     { wave: "noise", t: 0.34, dur: 0.07, vol: 0.3,  a: 0.004, r: 0.06, filter: { type: "bandpass", hz: 1200, to: 450 } },
   ],
 
+  /* 敵が 逃げた：「ザザッ」と 2歩（flee の 足音を 少し 高く・つめて。音量は flee と 同じ）。モンスターが 1体 にげる たびに 鳴る */
+  enemyflee: [
+    { wave: "noise", t: 0,    dur: 0.09, vol: 0.6,  a: 0.004, r: 0.07, filter: { type: "bandpass", hz: 2400, to: 900 } },
+    { wave: "noise", t: 0.11, dur: 0.09, vol: 0.45, a: 0.004, r: 0.07, filter: { type: "bandpass", hz: 2100, to: 750 } },
+  ],
+
   /* 扉：け破る「バ・タン！」。けりの 衝撃 → 扉が 壁に ぶつかる 重い 音 */
   door: [
     // バ：けった 瞬間の 衝撃
@@ -111,4 +131,20 @@ export const SOUNDS = {
     // 石の 階段の ひびき（さいごに 少しだけ）
     { wave: "sine", t: 0.62, dur: 0.25, note: "A3", vol: 0.05, r: 0.2 },
   ],
+
+  /* ブレス：「ごふぉぉー」。名前が「いき」で 終わる モンスターの 特技（ひのいき・ほのおのいき・どくのいき・しのいき）で 鳴る
+     ご：のどの 奥の 低い うなり → ふぉぉー：ふき出す 炎の 風（こもった 音から だんだん 開いて、長く のびて 消える） */
+  breath: [
+    // ご
+    { wave: "saw", t: 0, dur: 0.22, hz: 110, to: 70, vol: 0.18, a: 0.01, r: 0.08 },
+    { wave: "noise", t: 0, dur: 0.18, vol: 0.45, a: 0.01, r: 0.08, filter: { type: "lowpass", hz: 500, to: 250 } },
+    // ふぉぉー
+    { wave: "noise", t: 0.12, dur: 1.0, vol: 0.7, a: 0.12, r: 0.45, filter: { type: "lowpass", hz: 400, to: 2600 } },
+    { wave: "noise", t: 0.18, dur: 0.95, vol: 0.35, a: 0.15, r: 0.4, filter: { type: "bandpass", hz: 700, to: 1400 } },
+    { wave: "triangle", t: 0.12, dur: 1.0, hz: 75, to: 48, vol: 0.3, a: 0.08, r: 0.45 },
+  ],
+
+  /* 鍛える：金床を 打つ「カーン・カカーン」（武器屋で ＋1 に した とき）。ひびきは 約1.2秒 のこる
+     カーン → 間 → カ（小さく 短い）→ カーン（すぐ あとに 強く） */
+  forge: [...anvil(0, 1), ...anvil(0.5, 0.65, 0.25), ...anvil(0.64, 1)],
 };

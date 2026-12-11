@@ -64,7 +64,7 @@ export async function runTown(message = "", opts = {}) {
     const where = await choose(p.cmd, "どこへ 行く？", [
       { label: "酒場",   value: "tavern", icon: townIcon("tavern"), note: "仲間の召喚・編成", disabled: first },
       { label: "宿屋",   value: "inn",    icon: townIcon("inn"),    note: "回復・レベルアップ", disabled: first },
-      { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・装備", disabled: first },
+      { label: "武器屋", value: "shop",   icon: townIcon("shop"),   note: "売買・鑑定・鍛える・装備", disabled: first },
       { label: "寺院",   value: "temple", icon: townIcon("temple"), note: "蘇生・転職", disabled: first },
       { label: "お城",   value: "castle", icon: townIcon("castle"), note: "王に 会う" },
       { label: "塔へ",   value: "dungeon", icon: townIcon("tower"), disabled: first || !ready,
@@ -204,8 +204,9 @@ function levelInfoHtml(chars) {
 /* ================= 寺院 ================= */
 const reviveCost = c => c.level * 100;
 const jobChangeCost = c => c.level * 200;
-/** 祈り：能力値を 1つ +1。何回でも 同じ 値段（クリア後の お遊び。お金の 使い道） */
-const PRAYER_COST = 10000;
+/** 祈り：能力値を 1つ +1。値段は 1人ごとに 祈った 回数で 上がる（1回め 1000 G → 2回め 2000 G → …）。回数は c.prayers */
+const PRAYER_STEP = 1000;
+const prayerCost = c => PRAYER_STEP * ((c.prayers ?? 0) + 1);
 
 async function temple(p) {
   p.setTitle("寺院《白き灯》");
@@ -213,11 +214,11 @@ async function temple(p) {
     p.greet("神官「迷える 魂を 呼び戻しに 来たのか。それとも 新たな 道を 歩むか」");
     p.body.innerHTML = `<p>蘇生：戦闘不能の 仲間を いきかえらせる（レベル × 100 G）<br>
       転職：職業を 変える（レベル × 200 G）<br>
-      祈り：能力値を 1つ +1 する（${PRAYER_COST} G。何度でも）</p><p class="gold">所持金 ${state.gold} G</p>`;
+      祈り：能力値を 1つ +1 する（1人 1回め ${PRAYER_STEP} G、祈るたびに ${PRAYER_STEP} G ずつ 上がる）</p><p class="gold">所持金 ${state.gold} G</p>`;
     const what = await choose(p.cmd, "何を する？", [
       { label: "いきかえらせる", value: "revive", note: "戦闘不能の 仲間" },
       { label: "転職する", value: "job", note: "レベル × 200 G。装備は すべて はずれる" },
-      { label: "祈りを ささげる", value: "pray", note: `${PRAYER_COST} G で 能力値を 1つ +1` },
+      { label: "祈りを ささげる", value: "pray", note: `${PRAYER_STEP} G から。能力値を 1つ +1` },
       { label: "寺院を出る", value: BACK },
     ]);
     if (what === BACK) return;
@@ -227,35 +228,38 @@ async function temple(p) {
   }
 }
 
-/* 祈り：1万 G で 能力値を 1つ +1（何回でも）。HP・MP は 今は 変わらず、体力・知恵・信仰心は これからの レベルアップで 効く */
+/* 祈り：能力値を 1つ +1（何回でも。値段は 1人ごとに 1000 G → 2000 G → …）。HP・MP は 今は 変わらず、体力・知恵・信仰心は これからの レベルアップで 効く */
 async function pray(p) {
   while (true) {
     const people = state.roster.filter(alive);           // パーティーの 仲間も 酒場で 待つ 人も
-    const body = () => p.body.innerHTML = `<p>お布施 ${PRAYER_COST} G で、能力値を 1つ +1 する。何度でも 祈れる。</p>
+    const body = () => p.body.innerHTML = `<p>お布施で、能力値を 1つ +1 する。何度でも 祈れるが、お布施は 1人ごとに 祈るたびに ${PRAYER_STEP} G ずつ 上がる。</p>
       <p class="muted">体力・知恵・信仰心は、これからの レベルアップで 増える HP・MP に 効く（今の HP・MP は 変わらない）</p>
       <p class="gold">所持金 ${state.gold} G</p>`;
     body();
     const c = await choose(p.cmd, people.length ? "だれが 祈る？" : "祈れる 仲間が いない", [
-      ...people.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < PRAYER_COST,
-                            note: `${JOBS[c.job].name} Lv${c.level}　${Object.keys(STAT_NAME).map(k => `${STAT_NAME[k][0]}${c[k]}`).join(" ")}` })),
+      ...people.map(c => ({ label: c.name, value: c, char: c, disabled: state.gold < prayerCost(c),
+                            note: `${prayerCost(c)} G　${JOBS[c.job].name} Lv${c.level}　${Object.keys(STAT_NAME).map(k => `${STAT_NAME[k][0]}${c[k]}`).join(" ")}` })),
       { label: "もどる", value: BACK },
     ], { glow: false });
     if (c === BACK) return;
 
     while (true) {
-      const k = await choose(p.cmd, `${c.name}は 何を 願う？（所持金 ${state.gold} G）`, [
-        ...Object.keys(STAT_NAME).map(k => ({ label: STAT_NAME[k], value: k, disabled: state.gold < PRAYER_COST,
+      const cost = prayerCost(c);
+      const k = await choose(p.cmd, `${c.name}は 何を 願う？（お布施 ${cost} G・所持金 ${state.gold} G）`, [
+        ...Object.keys(STAT_NAME).map(k => ({ label: STAT_NAME[k], value: k, disabled: state.gold < cost,
                                               note: `${c[k]} → ${c[k] + 1}　${STAT_HINT[k]}` })),
         { label: "もどる", value: BACK },
       ]);
       if (k === BACK) break;
-      if (!(await yesNo(p.cmd, `${PRAYER_COST} G で ${c.name}の ${STAT_NAME[k]}を ${c[k]} から ${c[k] + 1} に する？`))) continue;
-      state.gold -= PRAYER_COST;
+      if (!(await yesNo(p.cmd, `${cost} G で ${c.name}の ${STAT_NAME[k]}を ${c[k]} から ${c[k] + 1} に する？`))) continue;
+      state.gold -= cost;
+      c.prayers = (c.prayers ?? 0) + 1;
       c[k]++;
+      playSe("levelup");                                 // 宿屋の レベルアップと 同じ ファンファーレ
       renderParty();
       body();                                            // 所持金を 書き直す
       p.log.textContent = `神官「${c.name}よ、祈りは 届いた」　${c.name}の ${STAT_NAME[k]}が ${c[k]} に なった！`;
-      if (state.gold < PRAYER_COST) break;
+      if (state.gold < prayerCost(c)) break;
     }
   }
 }

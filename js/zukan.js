@@ -149,6 +149,7 @@ function effectText(s) {
   if (status) parts.push(s.dmg ? status : `${who.replace(/に$/, "を")} ${status}`);   // 全員を 眠らせる
   if (s.heal) parts.push(`${who} ${range(s.heal)} 回復`);
   if (s.buffDef) parts.push(`${who} 守りを 上げる`);
+  if (s.drain) parts.push("与えた ダメージの ぶん 回復する");
   return parts.join("、") || "なにかを する";
 }
 
