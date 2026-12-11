@@ -1,37 +1,37 @@
 // 塔 1階のモンスター（弱い順）と出現テーブル
-// 目安のレベル：1〜3
+// 目安のレベル：1〜5（仲間の レベル。1つの 階で 4レベル 上がる つもり）
 
 export const monsters = [
   {
     id: "slime", name: "にゃんぷっぷ", img: "img/monster/slime.svg",
-    level: 1, hp: [4, 8], def: 0, agi: 6, atk: [1, 3],
+    level: 2, hp: [5, 10], def: 0, agi: 6, atk: [1, 4],
     weak: ["thunder"],
-    exp: 20, gold: [1, 4],
+    exp: 30, gold: [1, 4],
   },
   {
     id: "bat", name: "おおコウモリ", img: "img/monster/bat.svg", flee: 40,
-    level: 1, hp: [3, 6], def: 0, agi: 16, atk: [1, 3],
+    level: 2, hp: [4, 7], def: 0, agi: 16, atk: [1, 4],
     weak: ["thunder"],
-    exp: 25, gold: [0, 2],
+    exp: 30, gold: [0, 2],
   },
   {
     id: "mushroom", name: "どくキノコ", img: "img/monster/mushroom.svg", flee: 0,
-    level: 2, hp: [6, 10], def: 1, agi: 5, atk: [1, 3], poison: 35,
+    level: 3, hp: [7, 12], def: 1, agi: 5, atk: [1, 4], poison: 35,
     weak: ["fire"],
     poisonResist: 50,
-    exp: 40, gold: [2, 6],
+    exp: 50, gold: [2, 6],
   },
   {
     id: "goblin", name: "ゴブリン", img: "img/monster/goblin.svg", flee: 40,
-    level: 2, hp: [7, 12], def: 1, agi: 9, atk: [2, 5],
-    exp: 45, gold: [3, 10],
+    level: 3, hp: [8, 14], def: 1, agi: 9, atk: [2, 6],
+    exp: 55, gold: [3, 10],
   },
   {
     id: "skeleton", name: "がいこつけんし", img: "img/monster/skeleton.svg", flee: 0,
-    level: 3, hp: [12, 18], def: 2, agi: 8, atk: [3, 7], hitBonus: 5, sleepResist: 100,
+    level: 4, hp: [14, 22], def: 2, agi: 8, atk: [4, 8], hitBonus: 5, sleepResist: 100,
     weak: ["holy"],
     poisonResist: 100,
-    exp: 85, gold: [8, 20],
+    exp: 105, gold: [8, 20],
   },
 ];
 
@@ -39,9 +39,9 @@ export const monsters = [
 monsters.push({
   id: "shadowwolf", name: "シャドウウルフ", img: "img/monster/wolf.svg", flee: 40,
   tint: "brightness(.55) saturate(.4) hue-rotate(220deg)",
-  level: 3, hp: [12, 16], def: 1, agi: 15, atk: [1, 4], attacks: 2,
+  level: 4, hp: [14, 19], def: 1, agi: 15, atk: [1, 5], attacks: 2,
   weak: ["holy"],
-  exp: 95, gold: [10, 22],
+  exp: 120, gold: [10, 22],
 });
 
 // 出現の 重み（合計 10）：にゃんぷっぷ 30%・コウモリ 20%・ゴブリン 20%・ゴブリン＋キノコ 10%・がいこつけんし 10%・シャドウウルフ 10%

@@ -75,27 +75,33 @@ export default {
   encounterRate: 0.03,
   encounters,
   treasureRate: 0.4,
+  treasureItem: 0.5,          // 中身が 品に なる 確率（のこりは ゴールド）
+  treasureGold: [100, 300],     // ゴールドの ときの 金額
   treasure: [
     { weight: 3,   id: "herb" },
     { weight: 3,   id: "highherb" },
     { weight: 2,   id: "antidote" },
-    { weight: 1,   id: "battleaxe" },
-    { weight: 1,   id: "magestaff" },
-    { weight: 1,   id: "mithril" },
-    { weight: 1,   id: "kite" },
-    { weight: 0.6, id: "holymace" },
-    { weight: 0.6, id: "elvencloak" },
-    { weight: 0.8, id: "crossbow" },     // 飛び道具
-    { weight: 0.5, id: "wakebell" },     // 装飾品（宝箱だけ）
-    { weight: 0.4, id: "thiefgloves" },  // 装飾品（宝箱だけ）
-    { weight: 1,   id: "silvercup" },       // 換金品
-    { weight: 0.5, id: "runestaff" },       // 宝箱だけ
-    { weight: 0.5, id: "morningstar" },     // 宝箱だけ
-    { weight: 0.5, id: "longbow" },         // 飛び道具
+    { weight: 0.6, id: "longsword" },
+    { weight: 1,   id: "warhammer" },
+    { weight: 0.8, id: "crossbow" },        // 飛び道具
+    { weight: 0.6, id: "runestaff" },       // 宝箱だけ
+    { weight: 0.8, id: "battleaxe" },       // 宝箱だけ
+    { weight: 0.6, id: "bastardsword" },    // 宝箱だけ
+    { weight: 0.6, id: "morningstar" },     // 宝箱だけ
+    { weight: 0.5, id: "holymace" },        // 宝箱だけ
     { weight: 0.4, id: "assassindagger" },  // 宝箱だけ
+    { weight: 0.4, id: "longbow" },         // 飛び道具（宝箱だけ）
+    { weight: 0.8, id: "chain" },
+    { weight: 1,   id: "scalemail" },
+    { weight: 0.6, id: "elvencloak" },      // 宝箱だけ
     { weight: 0.4, id: "holyrobe" },        // 宝箱だけ
     { weight: 0.4, id: "breastplate" },     // 宝箱だけ
+    { weight: 1,   id: "kite" },
+    { weight: 0.5, id: "wakebell" },        // 装飾品（宝箱だけ）
+    { weight: 0.4, id: "thiefgloves" },     // 装飾品（宝箱だけ）
+    { weight: 1,   id: "silvercup" },       // 換金品
     { weight: 0.4, id: "lantern" },         // 特別な 力（宝箱だけ）
     { weight: 0.3, id: "wardcharm" },       // 特別な 力（宝箱だけ）
+    { weight: 0.3, id: "warpscroll" },      // 帰り道（どの 階でも 低い 確率で 出る）
   ],
 };

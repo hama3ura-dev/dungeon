@@ -119,21 +119,27 @@ export default {
   encounterRate: 0.03,         // 1歩ごとに敵と出会う確率（全階 3%。2026-12-09：戦闘が 多すぎたので 10% から 下げた）
   encounters,                  // 出現テーブルは monsters/monster1.js
 
-  // 戦闘に勝ったとき宝箱が出る確率と中身（武器・鎧・盾・装飾品は未鑑定で出る）
+  // 戦闘に勝ったとき宝箱が出る確率と中身（武器・鎧・盾・装飾品は未鑑定で出る）。中身は 品か ゴールド
   treasureRate: 0.35,
+  treasureItem: 0.5,          // 中身が 品に なる 確率（のこりは ゴールド）
+  treasureGold: [15, 60],     // ゴールドの ときの 金額
   treasure: [
     { weight: 5,   id: "herb" },
     { weight: 2,   id: "antidote" },
-    { weight: 2,   id: "shortsword" },
-    { weight: 1,   id: "longsword" },
-    { weight: 2,   id: "leather" },
-    { weight: 1,   id: "chain" },
-    { weight: 2,   id: "buckler" },
-    { weight: 0.8, id: "kite" },
-    { weight: 0.6, id: "magestaff" },
-    { weight: 0.6, id: "battleaxe" },
-    { weight: 0.4, id: "mithril" },
-    { weight: 1,   id: "shortbow" },     // 飛び道具
+    { weight: 1,   id: "staff" },           // 武器屋の 武器
+    { weight: 1,   id: "dagger" },
+    { weight: 1,   id: "club" },
+    { weight: 1,   id: "mace" },
+    { weight: 1.5, id: "shortsword" },
+    { weight: 0.8, id: "shortbow" },        // 飛び道具
+    { weight: 0.6, id: "sling" },           // 飛び道具
+    { weight: 1,   id: "clothes" },         // 武器屋の 防具
+    { weight: 1,   id: "robe" },
+    { weight: 0.8, id: "travelgarb" },
+    { weight: 1.5, id: "leather" },
+    { weight: 1,   id: "woodshield" },
+    { weight: 1.5, id: "buckler" },
     { weight: 1,   id: "amber" },           // 換金品
+    { weight: 0.3, id: "warpscroll" },      // 帰り道（どの 階でも 低い 確率で 出る）
   ],
 };

@@ -33,12 +33,12 @@ import { rand } from "../util.js";
 export const ITEMS = {
   /* ---------- 武器（弱い 順）。★ は 宝箱でしか 手に入らない ---------- */
   staff:          { name: "つえ",             type: "weapon", min: 1, max: 4,  price: 20 },
-  dagger:         { name: "ダガー",           type: "weapon", min: 1, max: 5,  price: 30,   jobs: ["fighter", "thief", "mage"] },
-  club:           { name: "こんぼう",         type: "weapon", min: 1, max: 5,  price: 15 },
+  dagger:         { name: "ダガー",           type: "weapon", min: 1, max: 6,   price: 30,   jobs: ["fighter", "thief", "mage"] },
+  club:           { name: "こんぼう",         type: "weapon", min: 2, max: 4,   price: 15 },
   mace:           { name: "メイス",           type: "weapon", min: 2, max: 6,  price: 50,   jobs: ["fighter", "priest"] },
-  magestaff:      { name: "まどうしのつえ",   type: "weapon", min: 2, max: 6,  price: 300,  jobs: ["mage"] },                       // ★
+  magestaff:      { name: "まどうしのつえ",   type: "weapon", min: 3, max: 6,   price: 300,  jobs: ["mage"] },                       // ★
   shortsword:     { name: "ショートソード",   type: "weapon", min: 2, max: 7,  price: 60,   jobs: ["fighter", "thief"] },
-  runestaff:      { name: "ルーンのつえ",     type: "weapon", min: 3, max: 7,  price: 500,  jobs: ["mage"] },                       // ★
+  runestaff:      { name: "ルーンのつえ",     type: "weapon", min: 4, max: 7,   price: 500,  jobs: ["mage"] },                       // ★
   thunderstaff:   { name: "いかずちのつえ",   type: "weapon", min: 3, max: 7,  price: 3500, jobs: ["priest", "mage"],              // ★ 特別
                     battleUse: {
                       name: "いかずちの あらし", desc: "敵全体に 雷の ダメージ（MPを 使わない）",
@@ -46,7 +46,7 @@ export const ITEMS = {
                     } },
   rapier:         { name: "レイピア",         type: "weapon", min: 3, max: 8,  price: 120,  jobs: ["fighter", "thief"], hit: 5 },
   handaxe:        { name: "ハンドアックス",   type: "weapon", min: 2, max: 9,  price: 100,  jobs: ["fighter"] },
-  starstaff:      { name: "ほしのつえ",       type: "weapon", min: 3, max: 8,  price: 1000, jobs: ["mage"] },                       // ★
+  starstaff:      { name: "ほしのつえ",       type: "weapon", min: 5, max: 8,   price: 1000, jobs: ["mage"] },                       // ★
   longsword:      { name: "ロングソード",     type: "weapon", min: 3, max: 9,  price: 150,  jobs: ["fighter"] },
   warhammer:      { name: "ウォーハンマー",   type: "weapon", min: 3, max: 10, price: 220,  jobs: ["fighter", "priest"] },
   sagestaff:      { name: "けんじゃのつえ",   type: "weapon", min: 4, max: 9,  price: 2400, jobs: ["priest", "mage"], mpRegen: 1 }, // ★ 特別：歩くと MP 回復
@@ -55,12 +55,12 @@ export const ITEMS = {
   morningstar:    { name: "モーニングスター", type: "weapon", min: 4, max: 11, price: 700,  jobs: ["fighter", "priest"] },             // ★
   battleaxe:      { name: "バトルアックス",   type: "weapon", min: 4, max: 12, price: 450,  jobs: ["fighter"], twoHanded: true },                    // ★
   bastardsword:   { name: "バスタードソード", type: "weapon", min: 5, max: 11, price: 650,  jobs: ["fighter"] },                    // ★
-  mithrilsword:   { name: "ミスリルソード",   type: "weapon", min: 5, max: 12, price: 1500, jobs: ["fighter", "thief"] },           // ★
-  icesword:       { name: "こおりのやいば",   type: "weapon", min: 6, max: 13, price: 2200, jobs: ["fighter", "thief"], element: "ice" },     // ★
-  thunderspear:   { name: "いかずちのやり",   type: "weapon", min: 7, max: 14, price: 2600, jobs: ["fighter"], element: "thunder", twoHanded: true },          // ★
-  flamesword:     { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 16, price: 4000, jobs: ["fighter"], element: "fire" },             // ★
-  lightsword:     { name: "ひかりのつるぎ",   type: "weapon", min: 9, max: 17, price: 5000, jobs: ["fighter"], element: "holy" },             // ★
-  greataxe:       { name: "グレートアックス", type: "weapon", min: 9, max: 18, price: 4500, jobs: ["fighter"], twoHanded: true },                    // ★
+  mithrilsword:   { name: "ミスリルソード",   type: "weapon", min: 6, max: 12, price: 1500, jobs: ["fighter", "thief"] },           // ★
+  icesword:       { name: "こおりのやいば",   type: "weapon", min: 6, max: 14, price: 2200, jobs: ["fighter", "thief"], element: "ice" },     // ★
+  thunderspear:   { name: "いかずちのやり",   type: "weapon", min: 8, max: 15, price: 2600, jobs: ["fighter"], element: "thunder", twoHanded: true },          // ★
+  flamesword:     { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 17, price: 4000, jobs: ["fighter"], element: "fire" },             // ★
+  lightsword:     { name: "ひかりのつるぎ",   type: "weapon", min: 10, max: 18, price: 5000, jobs: ["fighter"], element: "holy" },             // ★
+  greataxe:       { name: "グレートアックス", type: "weapon", min: 10, max: 20, price: 4500, jobs: ["fighter"], twoHanded: true },                    // ★
 
   // 飛び道具（ranged: true）：後列からでも「たたかう」が できる。そのぶん 同じ値段の 剣より 弱め（弱い 順）
   // 弓・クロスボウは 両手もち（盾を 持てない）。スリング・なげナイフは 片手
@@ -70,32 +70,32 @@ export const ITEMS = {
   crossbow:   { name: "クロスボウ",     type: "weapon", min: 3, max: 8,  price: 400,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },
   longbow:    { name: "ロングボウ",     type: "weapon", min: 4, max: 9,  price: 700,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
   elvenbow:   { name: "エルフのゆみ",   type: "weapon", min: 5, max: 11, price: 1800, ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
-  phoenixbow: { name: "ほうおうのゆみ", type: "weapon", min: 7, max: 14, price: 4200, ranged: true, jobs: ["fighter", "thief"], element: "fire", twoHanded: true },    // ★
+  phoenixbow: { name: "ほうおうのゆみ", type: "weapon", min: 8, max: 15, price: 4200, ranged: true, jobs: ["fighter", "thief"], element: "fire", twoHanded: true },    // ★
 
   /* ---------- 鎧（弱い 順） ---------- */
   clothes:     { name: "ぬののふく",         type: "armor", def: 1, price: 15 },
-  robe:        { name: "ローブ",             type: "armor", def: 1, price: 25,   jobs: ["priest", "mage"] },
-  travelgarb:  { name: "たびびとのふく",     type: "armor", def: 2, price: 90 },
-  leather:     { name: "かわのよろい",       type: "armor", def: 2, price: 60,   jobs: ["fighter", "thief", "priest"] },
-  magerobe:    { name: "まどうしのローブ",   type: "armor", def: 2, price: 150,  jobs: ["priest", "mage"] },
-  chain:       { name: "くさりかたびら",     type: "armor", def: 3, price: 180,  jobs: ["fighter", "priest"] },
-  elvencloak:  { name: "エルフのマント",     type: "armor", def: 3, price: 800 },                                       // ★
-  scalemail:   { name: "スケイルメイル",     type: "armor", def: 4, price: 400,  jobs: ["fighter", "priest"] },
-  holyrobe:    { name: "せいじゃのころも",   type: "armor", def: 4, price: 1200, jobs: ["priest", "mage"] },            // ★
-  mithril:     { name: "ミスリルのよろい",   type: "armor", def: 5, price: 700,  jobs: ["fighter", "thief", "priest"] },  // ★
-  breastplate: { name: "ブレストプレート",   type: "armor", def: 5, price: 900,  jobs: ["fighter", "thief"] },          // ★
-  shadowgarb:  { name: "やみのころも",       type: "armor", def: 5, price: 1500, jobs: ["thief"], crit: 5 },             // ★
-  regenmail:   { name: "いやしのよろい",     type: "armor", def: 5, price: 3500, jobs: ["fighter", "thief", "priest"], regen: 1 },   // ★ 特別：歩くと 回復
-  platemail:   { name: "プレートアーマー",   type: "armor", def: 6, price: 2000, jobs: ["fighter", "priest"] },          // ★
-  dragonmail:  { name: "ドラゴンメイル",     type: "armor", def: 8, price: 5000, jobs: ["fighter", "priest"], regen: 1 },  // ★ 特別：歩くと HP 回復
+  robe:        { name: "ローブ",             type: "armor", def: 2, price: 40,   jobs: ["priest", "mage"] },
+  travelgarb:  { name: "たびびとのふく",     type: "armor", def: 2, price: 90, flee: 10 },
+  leather:     { name: "かわのよろい",       type: "armor", def: 3, price: 80,   jobs: ["fighter", "thief", "priest"] },
+  magerobe:    { name: "まどうしのローブ",   type: "armor", def: 4, price: 300,  jobs: ["priest", "mage"] },
+  elvencloak:  { name: "エルフのマント",     type: "armor", def: 4, price: 800, flee: 15 },                                       // ★
+  chain:       { name: "くさりかたびら",     type: "armor", def: 5, price: 250,  jobs: ["fighter", "priest"] },
+  scalemail:   { name: "スケイルメイル",     type: "armor", def: 6, price: 500,  jobs: ["fighter", "priest"] },
+  holyrobe:    { name: "せいじゃのころも",   type: "armor", def: 6, price: 1200, jobs: ["priest", "mage"], guard: ["poison"] },   // ★
+  shadowgarb:  { name: "やみのころも",       type: "armor", def: 6, price: 1500, jobs: ["thief"], crit: 8 },             // ★
+  breastplate: { name: "ブレストプレート",   type: "armor", def: 7, price: 900,  jobs: ["fighter", "thief"] },          // ★
+  regenmail:   { name: "いやしのよろい",     type: "armor", def: 7, price: 3500, jobs: ["fighter", "thief", "priest"], regen: 1 },   // ★ 特別：歩くと 回復
+  mithril:     { name: "ミスリルのよろい",   type: "armor", def: 8, price: 1500, jobs: ["fighter", "thief", "priest"] },  // ★
+  platemail:   { name: "プレートアーマー",   type: "armor", def: 9, price: 2500, jobs: ["fighter", "priest"] },          // ★
+  dragonmail:  { name: "ドラゴンメイル",     type: "armor", def: 10, price: 5000, jobs: ["fighter", "priest"], regen: 1 },  // ★ 特別：歩くと HP 回復
 
   /* ---------- 盾（弱い 順） ---------- */
-  buckler:       { name: "ちいさなたて",     type: "shield", def: 1, price: 40,   jobs: ["fighter", "thief", "priest"] },
   woodshield:    { name: "きのたて",         type: "shield", def: 1, price: 20 },
-  kite:          { name: "カイトシールド",   type: "shield", def: 2, price: 220,  jobs: ["fighter", "priest"] },
-  tower:         { name: "タワーシールド",   type: "shield", def: 3, price: 1200, jobs: ["fighter", "priest"] },              // ★
+  buckler:       { name: "ちいさなたて",     type: "shield", def: 2, price: 60,   jobs: ["fighter", "thief", "priest"] },
+  kite:          { name: "カイトシールド",   type: "shield", def: 3, price: 300,  jobs: ["fighter", "priest"] },
   mirrorshield:  { name: "かがみのたて",     type: "shield", def: 3, price: 2500, jobs: ["fighter", "thief", "priest"], guard: ["sleep"] },   // ★ 特別：眠らない
-  mithrilshield: { name: "ミスリルのたて",   type: "shield", def: 4, price: 1800, jobs: ["fighter", "thief", "priest"] },    // ★
+  tower:         { name: "タワーシールド",   type: "shield", def: 4, price: 1200, jobs: ["fighter", "priest"] },              // ★
+  mithrilshield: { name: "ミスリルのたて",   type: "shield", def: 4, price: 1800, jobs: ["fighter", "thief", "priest"], hit: 5 },    // ★
   dragonshield:  { name: "ドラゴンシールド", type: "shield", def: 5, price: 4000, jobs: ["fighter", "priest"] },              // ★
 
   /* ---------- 装飾品（だれでも 1つ 装備できる） ---------- */

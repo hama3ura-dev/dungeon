@@ -72,24 +72,31 @@ export default {
   encounterRate: 0.03,
   encounters,
   treasureRate: 0.38,
+  treasureItem: 0.5,          // 中身が 品に なる 確率（のこりは ゴールド）
+  treasureGold: [40, 150],     // ゴールドの ときの 金額
   treasure: [
     { weight: 5,   id: "herb" },
     { weight: 3,   id: "antidote" },
     { weight: 1,   id: "highherb" },
+    { weight: 1,   id: "shortsword" },
+    { weight: 0.8, id: "rapier" },
+    { weight: 0.8, id: "handaxe" },
     { weight: 1,   id: "longsword" },
+    { weight: 0.8, id: "knives" },          // 飛び道具
+    { weight: 0.6, id: "shortbow" },        // 飛び道具
+    { weight: 0.8, id: "magestaff" },       // 宝箱だけ
+    { weight: 0.4, id: "runestaff" },       // 宝箱だけ
+    { weight: 1,   id: "leather" },
+    { weight: 0.6, id: "travelgarb" },
+    { weight: 0.8, id: "magerobe" },
     { weight: 1,   id: "chain" },
-    { weight: 1,   id: "kite" },
-    { weight: 0.8, id: "magestaff" },
-    { weight: 0.6, id: "battleaxe" },
-    { weight: 0.4, id: "mithril" },
-    { weight: 0.8, id: "knives" },       // 飛び道具
-    { weight: 0.5, id: "windpendant" },  // 装飾品
-    { weight: 0.4, id: "wakebell" },     // 装飾品（宝箱だけ）
+    { weight: 1,   id: "buckler" },
+    { weight: 0.6, id: "kite" },
+    { weight: 0.5, id: "windpendant" },     // 装飾品
+    { weight: 0.4, id: "wakebell" },        // 装飾品（宝箱だけ）
     { weight: 1,   id: "amber" },           // 換金品
     { weight: 0.6, id: "silvercup" },       // 換金品
-    { weight: 0.5, id: "runestaff" },       // 宝箱だけ
-    { weight: 0.5, id: "bastardsword" },    // 宝箱だけ
-    { weight: 0.4, id: "breastplate" },     // 宝箱だけ
     { weight: 0.3, id: "lantern" },         // 特別な 力（宝箱だけ）
+    { weight: 0.3, id: "warpscroll" },      // 帰り道（どの 階でも 低い 確率で 出る）
   ],
 };

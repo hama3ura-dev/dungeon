@@ -79,32 +79,41 @@ export default {
   encounterRate: 0.03,
   encounters,
   treasureRate: 0.42,
+  treasureItem: 0.5,          // 中身が 品に なる 確率（のこりは ゴールド）
+  treasureGold: [200, 600],     // ゴールドの ときの 金額
   treasure: [
     { weight: 4,   id: "highherb" },
     { weight: 2,   id: "antidote" },
-    { weight: 1.2, id: "mithril" },
-    { weight: 1,   id: "holymace" },
-    { weight: 1,   id: "starstaff" },
-    { weight: 1,   id: "elvencloak" },
-    { weight: 0.6, id: "mithrilsword" },
-    { weight: 0.6, id: "tower" },
-    { weight: 0.5, id: "platemail" },
-    { weight: 0.6, id: "elvenbow" },     // 飛び道具（宝箱だけ）
-    { weight: 0.5, id: "thiefgloves" },  // 装飾品（宝箱だけ）
-    { weight: 0.3, id: "dragonscale" },  // 装飾品（宝箱だけ）
-    { weight: 1,   id: "silvercup" },       // 換金品
-    { weight: 0.5, id: "goldcrown" },       // 換金品
+    { weight: 0.8, id: "holymace" },        // 宝箱だけ
+    { weight: 0.6, id: "morningstar" },     // 宝箱だけ
+    { weight: 1,   id: "starstaff" },       // 宝箱だけ
+    { weight: 0.8, id: "mithrilsword" },    // 宝箱だけ
     { weight: 0.5, id: "sagestaff" },       // 宝箱だけ
     { weight: 0.5, id: "icesword" },        // 宝箱だけ
     { weight: 0.4, id: "thunderspear" },    // 宝箱だけ
     { weight: 0.4, id: "assassindagger" },  // 宝箱だけ
+    { weight: 0.6, id: "elvenbow" },        // 飛び道具（宝箱だけ）
+    { weight: 0.6, id: "elvencloak" },      // 宝箱だけ
+    { weight: 0.6, id: "breastplate" },     // 宝箱だけ
+    { weight: 1,   id: "mithril" },         // 宝箱だけ
+    { weight: 0.5, id: "holyrobe" },        // 宝箱だけ
     { weight: 0.4, id: "shadowgarb" },      // 宝箱だけ
-    { weight: 0.4, id: "holyrobe" },        // 宝箱だけ
-    { weight: 0.4, id: "mithrilshield" },   // 宝箱だけ
+    { weight: 0.8, id: "tower" },           // 宝箱だけ
+    { weight: 0.5, id: "mithrilshield" },   // 宝箱だけ
+    { weight: 0.5, id: "thiefgloves" },     // 装飾品（宝箱だけ）
+    { weight: 0.3, id: "dragonscale" },     // 装飾品（宝箱だけ）
+    { weight: 0.3, id: "protectring" },     // 装飾品
+    { weight: 0.3, id: "hitbangle" },       // 装飾品
+    { weight: 0.3, id: "poisoncharm" },     // 装飾品
+    { weight: 0.3, id: "windpendant" },     // 装飾品
+    { weight: 0.3, id: "wakebell" },        // 装飾品（宝箱だけ）
+    { weight: 1,   id: "silvercup" },       // 換金品
+    { weight: 0.5, id: "goldcrown" },       // 換金品
     { weight: 0.3, id: "thunderstaff" },    // 特別な 力（宝箱だけ）
     { weight: 0.3, id: "regenmail" },       // 特別な 力（宝箱だけ）
     { weight: 0.3, id: "mirrorshield" },    // 特別な 力（宝箱だけ）
     { weight: 0.3, id: "lantern" },         // 特別な 力（宝箱だけ）
     { weight: 0.3, id: "wardcharm" },       // 特別な 力（宝箱だけ）
+    { weight: 0.3, id: "warpscroll" },      // 帰り道（どの 階でも 低い 確率で 出る）
   ],
 };

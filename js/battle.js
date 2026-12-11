@@ -22,7 +22,8 @@ let groups = [];          // [{ def, members: [モンスター, ...] }]
  * 戦闘を開始する。
  * @param encounter [{ id: "slime", count: 3 }, ...]
  * @param opts.intro    最初に出すメッセージ（ボス戦など）
- * @param opts.treasure { rate: 0.35, table: [{ id, weight }, ...] } 勝ったときの宝箱
+ * @param opts.treasure { rate: 0.35, table: [{ id, weight }, ...], item: 0.5, gold: [最小, 最大] } 勝ったときの宝箱
+ *                       （item の 確率で 表の 品、のこりは ゴールド）
  * @param opts.noFlee   true なら逃げられない
  * @param opts.room     true なら 玄室の 戦闘（モンスターが みんな にげても 宝箱は 残る）
  * @param opts.intro が ある 戦闘（ボス・宝箱の 番人）では、モンスターは にげない
@@ -750,6 +751,8 @@ async function springTrap(trap, who, floor) {
 /** 宝箱：わなを しらべる・はずす・あける・立ち去る。武器・鎧・盾・装飾品は未鑑定で手に入る */
 async function treasure(t, winners) {
   if (!t || !chance(t.rate * 100)) return;
+  // 中身は 品か お金。item の 確率で 表から 1つ、のこりは その 階の ゴールド（品が 増えすぎない ように）
+  const gold = t.gold && !chance((t.item ?? 1) * 100) ? rand(t.gold[0], t.gold[1]) : 0;
   const { id } = pickWeighted(t.table);
   const known = !["weapon", "armor", "shield", "accessory"].includes(ITEMS[id].type);
   const floor = t.floor ?? 1;
@@ -825,6 +828,11 @@ async function treasure(t, winners) {
 
   showChest("open");
   await log("たからばこを あけた。", 400);
+  if (gold) {
+    state.gold += gold;
+    await log(`${gold} ゴールドが はいっていた！`, 800);
+    return;
+  }
   // 受け取る 人：生きている 仲間から 1人 抽選 → その 人が いっぱいなら 先頭から 順に（1～4人の どれでも 動く）
   //   生きている 人が みんな いっぱいなら、たおれている 仲間の もちものに 先頭から 順に 入れる
   const living = state.party.filter(alive);
