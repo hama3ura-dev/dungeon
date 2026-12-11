@@ -572,6 +572,39 @@ body:not(.kbd-nav) .t-menu button:hover:not(:disabled), .t-menu button:focus-vis
 .t-menu.t-menu-yesno { grid-template-columns: 1fr 1fr; margin-top: 12px; }
 .t-install-note { margin: 0 0 6px; max-width: 260px; font-size: 12px; line-height: 1.5; color: var(--ash); min-height: 0; }
 .t-install-note:empty { display: none; }
+/* ---------- モンスター図鑑（#game 全体に 重ねる。下の パーティー表示も おおう。js/zukan.js） ---------- */
+#zukan-layer {
+  position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: center;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#141a4a 0%, #0b0a09 100%);
+}
+#zukan-layer[hidden] { display: none; }
+#zukan-layer .m-panel { height: 100%; }
+.zk-panel > .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.zk-panel > .cmd { flex: none; max-height: 55%; }   /* 詳しい 画面が 長くても ボタンの 欄は 縮めない（中身の 欄が スクロール） */
+.zk-count { margin: 0; color: var(--ash); font-size: 13px; }
+.zk-grid { margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; }
+.zk-thumb { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.zk-thumb figure { margin: 0; width: 100%; max-width: 88px; }
+.zk-thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.zk-thumb span { width: 100%; font-size: 11px; text-align: center; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-art { margin: 0 auto; display: flex; justify-content: center; }
+.zk-art img { width: min(40vw, 150px); height: min(40vw, 150px); object-fit: contain; }
+.zk-unseen { filter: brightness(0) drop-shadow(0 0 6px rgba(159, 180, 255, .5)); }
+.zk-name { margin: 4px 0 0; text-align: center; font-size: 18px; color: var(--torch); }
+.zk-hint { margin: 6px 0 0; text-align: center; color: var(--ash); font-size: 13px; }
+.zk-stats { margin: 8px auto 0; border-collapse: collapse; font-size: 14px; }
+.zk-stats th { padding: 1px 14px 1px 0; text-align: left; font-weight: 400; color: var(--ash); white-space: nowrap; }
+.zk-stats td { padding: 1px 0; color: var(--bone); font-variant-numeric: tabular-nums; }
+.zk-sub { margin: 10px 0 2px; color: var(--torch); font-size: 13px; }
+.zk-skills { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.6; }
+.zk-el { margin: 0; font-size: 13px; }
+/* 右下の バージョン表記（数字は js/config.js の PROGRAM_VERSION） */
+.t-version {
+  position: absolute; margin: 0; pointer-events: none;
+  right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  font-size: 11px; color: var(--ash); opacity: .8;
+}
 
 /* 横幅がとても狭い端末 */
 @media (max-width: 350px) {

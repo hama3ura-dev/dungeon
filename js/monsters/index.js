@@ -55,6 +55,10 @@ import * as boss from "./boss.js";
 /** 階ごとの出現テーブル（FLOOR_ENCOUNTERS[0] が1階） */
 export const FLOOR_ENCOUNTERS = [floor1, floor2, floor3, floor4, floor5].map(f => f.encounters);
 
+/** 階ごとの モンスター（図鑑の 並び。FLOOR_MONSTERS[0] が 1階）と、ボス（BOSSES[0] が 1階の ボス） */
+export const FLOOR_MONSTERS = [floor1, floor2, floor3, floor4, floor5].map(f => f.monsters);
+export const BOSSES = boss.monsters;
+
 /** すべてのモンスターを id で引けるようにしたもの */
 export const MONSTERS = Object.fromEntries(
   [floor1, floor2, floor3, floor4, floor5, boss]

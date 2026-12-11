@@ -9,6 +9,7 @@ import { recalc } from "./inventory.js";
 import { tavern } from "./tavern.js";
 import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
+import { openZukan, zukanOpen, zukanNote } from "./zukan.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm, playBgm, playSe, wantedBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
@@ -111,6 +112,7 @@ function currentGoal() {
 
 /** 酒場に いる 間だけ 酒場の 曲に する（出たら 街の 曲に もどす） */
 async function inTavern(p, opts) {
+  state.flags.tavern = true;                        // 酒場に 入った（お城の モンスター図鑑が 開く）
   playBgm("tavern");
   try {
     await tavern(p, opts);
@@ -368,6 +370,7 @@ async function castle(p, note = "") {
 
   state.flags.metKing = true;                       // 王の 依頼を 聞いた（街の 目的が 次へ 進む）
   let detail = false;                               // 「しょうさい」：灰色の 説明を 出す
+  let back = null;                                  // 図鑑から もどった ときの カーソル
   while (true) {
     const reports = availableReports();
     // しょうさいを 開いた ときは 王の セリフを 出さず、説明だけ（白い 文字）
@@ -389,10 +392,14 @@ async function castle(p, note = "") {
           : state.party.length < MAX_PARTY && !state.flags.reported?.start ? "4人 そろったら 報告できる" : "今は 報告できる ことが ない" },
       ...(dailyOpen() ? [{ label: "今日の 冒険を 報告する", value: "daily", disabled: dailyDone(),
         note: dailyDone() ? "今日は 報告ずみ（明日 また 報告できる）" : `1日1回　褒美 ${dailyReward()} G` }] : []),
+      // モンスター図鑑：はじめて 酒場に 入るまでは 選べない（js/zukan.js）
+      { label: "モンスター図鑑", value: "zukan", disabled: !zukanOpen(), note: zukanNote() },
       { label: detail ? "しょうさいを とじる" : "しょうさい", value: "detail", note: "塔の ことと 褒美の 説明" },
       { label: "お城を出る", value: BACK },
-    ], { focus: reports.length ? "report" : dailyOpen() && !dailyDone() ? "daily" : BACK });
+    ], { focus: back ?? (reports.length ? "report" : dailyOpen() && !dailyDone() ? "daily" : BACK) });
+    back = null;
     if (cmd === BACK) return;
+    if (cmd === "zukan") { await openZukan(); back = "zukan"; continue; }   // もどったら カーソルは 図鑑の ボタンに
     if (cmd === "detail") { detail = !detail; continue; }
     if (cmd === "daily") { await report(p, dailyReport()); continue; }
 

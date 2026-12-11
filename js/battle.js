@@ -24,8 +24,10 @@ let groups = [];          // [{ def, members: [モンスター, ...] }]
  * @param opts.intro    最初に出すメッセージ（ボス戦など）
  * @param opts.treasure { rate: 0.35, table: [{ id, weight }, ...] } 勝ったときの宝箱
  * @param opts.noFlee   true なら逃げられない
+ * @param opts.room     true なら 玄室の 戦闘（モンスターが みんな にげても 宝箱は 残る）
  * @param opts.intro が ある 戦闘（ボス・宝箱の 番人）では、モンスターは にげない
- * @returns "win" | "fled" | "lost"（モンスターが みんな にげた ときも "win"。経験値・ゴールド・宝箱は なし）
+ * @returns "win" | "fled" | "lost"（モンスターが みんな にげた ときも "win"。経験値・ゴールドは 倒した 分だけ。
+ *          宝箱は 玄室（opts.room）なら 残る、通路では なし）
  */
 export async function startBattle(encounter, opts = {}) {
   chestShown = false;
@@ -34,6 +36,7 @@ export async function startBattle(encounter, opts = {}) {
     def: MONSTERS[e.id],
     members: Array.from({ length: e.count }, () => makeMonster(MONSTERS[e.id])),
   }));
+  for (const g of groups) zukanEntry(g.def.id).seen = true;   // 図鑑：出会った（にげても 残る）
 
   layer.innerHTML = `
     <div class="b-enemies"></div>
@@ -517,6 +520,13 @@ function knownElements(id) {
   return [k.weak.length ? `弱点：${names(k.weak)}` : "", k.resist.length ? `効きにくい：${names(k.resist)}` : ""].filter(Boolean).join("　");
 }
 
+/** 図鑑の 記録（state.flags.zukan["slime"] = { seen: true, kills: 3 }）。キーは モンスターの id なので、
+    名前を 変えても 記録は 残る。パーティーに 関係なく ゲーム全体で 1つ。セーブに 残る（js/zukan.js が 画面に 出す） */
+function zukanEntry(id) {
+  state.flags.zukan ??= {};
+  return (state.flags.zukan[id] ??= { seen: true, kills: 0 });
+}
+
 /** ダメージを 与える。element（"fire" など）が あれば 弱点 ×1.5・効きにくい ×0.5（js/rules.js の ELEMENT_RATE） */
 async function hurt(tgt, n, element = null) {
   const rate = elementRate(tgt, element);
@@ -525,7 +535,9 @@ async function hurt(tgt, n, element = null) {
     learnElement(tgt, element, rate > 100 ? "weak" : "resist");
     await log(rate > 100 ? "よく きいた！" : "あまり きかない…", 300);
   }
+  const wasAlive = tgt.hp > 0;
   tgt.hp = Math.max(0, tgt.hp - n);
+  if (tgt.isEnemy && wasAlive && tgt.hp === 0 && tgt.id) zukanEntry(tgt.id).kills++;   // 図鑑：倒した
   playSe(tgt.isEnemy ? "attack" : "damage");          // 敵に 当てた「ガッ」／ 味方が 受けた「ドスッ」
   flash(tgt);
   refresh();
@@ -619,7 +631,7 @@ async function endOfRound() {
 
 function check() {
   if (!state.party.some(alive)) return "lost";
-  if (!allEnemies().some(alive)) return allEnemies().length ? "win" : "gone";   // gone：みんな にげた
+  if (!allEnemies().some(alive)) return allEnemies().length ? "win" : "gone";   // gone：1匹も 倒さずに みんな にげた
   return null;
 }
 
@@ -629,10 +641,14 @@ async function finish(result, opts) {
   // 勝ったあとの 宝箱の 画面に「ぼうぎょ」が 出ないよう、ここで 先に 消す
   for (const c of state.party) c.defending = false;
   refresh();
-  if (result === "gone") {                           // モンスターが みんな にげた：経験値・ゴールド・宝箱は なし
+  if (result === "gone") {                           // 1匹も 倒さずに みんな にげた：経験値・ゴールドは なし
     await log("モンスターは みんな にげていった。", 800);
     result = "win";                                  // 街・塔の 側では 勝ちと 同じ（玄室も 片づいた ことに なる）
-  } else if (result === "win") {
+    if (opts.room) {                                 // 玄室：宝箱だけ 置いていく
+      await treasure(opts.treasure, state.party.filter(alive));
+      if (!state.party.some(alive)) result = "lost";   // わなで 全滅することも ある
+    }
+  } else if (result === "win") {                     // 倒した 分の 経験値・ゴールド（にげた モンスターは 数えない）
     const exp = allEnemies().reduce((s, m) => s + m.exp, 0);
     const gold = allEnemies().reduce((s, m) => s + m.gold, 0);
     const winners = state.party.filter(alive);

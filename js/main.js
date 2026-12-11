@@ -498,7 +498,7 @@ async function encounter(map, room, from) {
     .filter(e => e.count > 0);
   const floor = FLOORS.indexOf(map) + 1;              // わなの 強さに 使う
   const rate = room ? 1 : map.treasureRate;
-  const result = await fight(enemies, { treasure: { rate, table: map.treasure, floor } });
+  const result = await fight(enemies, { room: !!room, treasure: { rate, table: map.treasure, floor } });
   if (result === "lost") return;
   if (result === "win" && room) { markRoomCleared(`${map.id}:${room}`); autoSave(); }   // 片づけた ことを セーブにも
   if (result === "fled" && room && from?.map === map.id && from.x != null) {

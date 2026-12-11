@@ -4,6 +4,7 @@
 import { hasSave, deleteSave } from "./state.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
 import { iconLabel, isStandalone, makeIcon } from "./install.js";
+import { PROGRAM_VERSION } from "./config.js";
 
 const bgmLabel = () => `♪ BGM：${bgmEnabled() ? "ON" : "OFF"}`;
 
@@ -91,7 +92,8 @@ export function runTitle() {
       <p class="t-note">${iconLabel()}</p>
       <p class="t-install-note" role="status"></p>`}
       <button type="button" class="t-bgm" aria-pressed="${bgmEnabled()}">${bgmLabel()}</button>
-    </div>`;
+    </div>
+    <p class="t-version">program ver ${PROGRAM_VERSION}</p>`;
   layer.hidden = false;
   useTitleImage(layer.querySelector(".t-art"));
   // ロゴ（img/logo.png。作り方は tools/logo/）が 読めないときは 文字の タイトルに もどす
