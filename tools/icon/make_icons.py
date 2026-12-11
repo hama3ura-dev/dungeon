@@ -11,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+# Edge の ヘッドレスが 何も 返さない PC が あるので、そのときは Chrome で 作る
+BROWSERS = [EDGE, r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
 
 def main():
@@ -21,9 +23,13 @@ def main():
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/tools/icon/icon.html?dump"
-    with tempfile.TemporaryDirectory() as prof:
-        r = subprocess.run([EDGE, "--headless=new", f"--user-data-dir={prof}", "--virtual-time-budget=8000", "--dump-dom", url],
-                           capture_output=True, encoding="utf-8", errors="replace", timeout=120)
+    for exe in [b for b in BROWSERS if Path(b).exists()]:
+        # ブラウザが 一時フォルダを つかんだまま のことが あるので、消せなくても 止めない
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as prof:
+            r = subprocess.run([exe, "--headless=new", f"--user-data-dir={prof}", "--virtual-time-budget=8000", "--dump-dom", url],
+                               capture_output=True, encoding="utf-8", errors="replace", timeout=120)
+        if 'id="icon-512"' in r.stdout:
+            break
     httpd.shutdown()
     for size in (512, 192):
         m = re.search(rf'<pre id="icon-{size}"[^>]*>data:image/png;base64,([^<]+)</pre>', r.stdout)
