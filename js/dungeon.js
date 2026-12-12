@@ -6,6 +6,7 @@ import { say } from "./ui.js";
 import { CHEST_IMG } from "./chestart.js";
 import { playSe } from "./bgm.js";
 import { FLOORS } from "./maps/index.js";
+import { state } from "./state.js";
 import { TEX_GEN, OVERLAY_GEN, DECAL_GEN, BASE_KINDS, OVERLAY_KINDS, DECAL_KINDS, TINTED_OVERLAYS, tintColors, tinted, compose } from "./dungeontex.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3, ONEWAY = 4, GATE = 5;
@@ -250,7 +251,10 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   let passed = new Set();            // 通った ことの ある 一方通行の 扉・すり抜ける 壁（辺の 名前。オートマップに 出す）
   let gateMeshes = {}, gatesOpen = new Set();   // 格子戸（辺の 名前 → 板）と 開いている 格子戸
   let switchDefs = new Map(), switchMeshes = {}, switchesOn = new Set();   // 壁の スイッチ（辺の 名前 → 決まり）・板・おろした スイッチ
-  let msgWalls = new Map(), msgFloors = new Map();   // メッセージの 壁（辺の 名前 → { 4: 文, 5: 文 }）・床（"x,y" → 文）
+  let msgWalls = new Map(), msgFloors = new Map();   // メッセージの 壁（辺の 名前 → { 4: 書いた もの, 5: … }）・床（"x,y" → 書いた もの）
+  // 出す 文：その階の ボスを たおして いて afterBoss が 書いて あれば afterBoss、なければ text
+  const msgText = s => s == null ? undefined
+    : s.afterBoss != null && state.flags.bosses?.[map.id] ? s.afterBoss : (s.text ?? "");
   let warpDefs = new Map();          // ワープ（"x,y" → 各階の warps の 1行）
   const GATE_UP = 0.96;              // 開いた 格子戸の 高さ（天井の 中へ 上がり、下の はしだけ 少し 見える）
   // 壁の 板の 面4 は 南（縦の 辺では 東）の マスを 向く。マス から 見て 北・西の 壁なら 面4、南・東の 壁なら 面5
@@ -470,14 +474,14 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     for (const s of m.messages ?? []) {
       if (s.dir == null) {
         if (cellAt(s.x, flipY(s.y)) !== "M") { console.warn("messages：地図の M が ない マス", s); continue; }
-        msgFloors.set(`${s.x},${flipY(s.y)}`, s.text ?? "");
+        msgFloors.set(`${s.x},${flipY(s.y)}`, s);
         continue;
       }
       const d = DIR_KEY[s.dir];
       if (d === undefined || edgeChar(s.x, flipY(s.y), d) !== "m") { console.warn("messages：地図の m が ない 場所", s); continue; }
       const k = edgeKey(s.x, flipY(s.y), d);
       if (!msgWalls.has(k)) msgWalls.set(k, {});
-      msgWalls.get(k)[faceOf(d)] = s.text ?? "";
+      msgWalls.get(k)[faceOf(d)] = s;
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
       if (cellAt(x, y) === "M" && !msgFloors.has(`${x},${y}`)) console.warn(`messages：(${x},${flipY(y)}) の M の 文が ない`);
@@ -729,7 +733,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
    */
   function readWall(d) {
     const mk = edgeChar(px, py, d) === "m" ? edgeKey(px, py, d) : null;
-    const msg = mk && msgWalls.get(mk)?.[faceOf(d)];
+    const msg = mk ? msgText(msgWalls.get(mk)?.[faceOf(d)]) : undefined;
     if (msg == null) return false;
     onMessage?.({ map: map.id, text: msg });
     markPassed(`m:${mk}:${faceOf(d)}`);
@@ -961,7 +965,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     retreat,            // 前の マスへ 下がる（できごとは 起こさない）
     setSight,           // 景色が 何マス 先まで 余分に 見えるか（ほしあかりのランタン）
     cellAt: (x, y) => cellAt(x, flipY(y)),
-    floorMessage: (x, y) => msgFloors.get(`${x},${flipY(y)}`),   // メッセージの 床（M）の 文（各階の messages）
+    floorMessage: (x, y) => msgText(msgFloors.get(`${x},${flipY(y)}`)),   // メッセージの 床（M）の 文（各階の messages）
     warpAt: (x, y) => warpDefs.get(`${x},${flipY(y)}`),          // ワープ（W）の 決まり（各階の warps）
     // 同じ 階の 中で 飛ぶ（ワープ）。飛んだ 先の マスは 地図に 残る。先の マスの できごとは 起こさない
     warp(x, y, d) { setPos({ x, y, dir: d }); },
