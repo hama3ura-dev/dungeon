@@ -73,7 +73,7 @@ export default {
       ({ x, y, to: { map: "b1f", x: 0, y: 0 }, text: "足もとの 床が 光った！\n塔の 入口まで 戻されて しまった……" })),
   ],
   chests: {
-    a: { key: true, text: "赤茶けた 重い 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
+    a: { key: true, keyName: "赤茶けた重い鍵", text: "赤茶けた 重い 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
     b: { item: "tower", text: "大きな 盾が 立てかけて あった。" },
   },
   encounterRate: 0.03,

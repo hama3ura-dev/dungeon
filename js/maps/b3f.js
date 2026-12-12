@@ -61,7 +61,7 @@ export default {
   ],
   // 宝箱：d〜j は どれも ぎんのさかずき（同じ 文字に すると 1つ 開けた だけで 全部 空に なるので 分けてある）
   chests: {
-    a: { key: true, text: "苔の ついた 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
+    a: { key: true, keyName: "苔のついた鍵", text: "苔の ついた 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
     b: { item: "holymace", text: "清らかな 光を はなつ メイスが 入っていた。" },
     c: { item: "warpscroll" },
     d: { item: "silvercup" },

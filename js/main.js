@@ -211,8 +211,9 @@ function footEvent(map, x, y, dir, from) {
 /* ================= 宝箱と 鍵 =================
    各階の chests に 中身を書く（地図の a〜z の マス）。
    開けた 宝箱は state.flags.chests["b1f:a"]、手に入れた 鍵は state.flags.keys["b1f"] に 記録する。
-   その階の ボスを 倒していれば 鍵も 開いている あつかい（上の階から 降りてきたとき 閉じこめられないように） */
-const hasKey = map => !!(state.flags.keys?.[map.id] || state.flags.bosses?.[map.id]);
+   鍵は その階の 鍵の かかった 扉（L）を 通る 権利。宝箱で 拾った ときだけ 手に入る（ボスを 倒しても 手に入らない）。
+   どの 階も ボスと 上り階段は 鍵の 扉の 先なので、上の 階へ 行けた パーティーは その階の 鍵を 持っている */
+const hasKey = map => !!state.flags.keys?.[map.id];
 const openedChests = map => Object.keys(state.flags.chests ?? {})
   .filter(k => k.startsWith(map.id + ":")).map(k => k.slice(map.id.length + 1));
 

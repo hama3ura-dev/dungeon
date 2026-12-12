@@ -64,7 +64,7 @@ export default {
   secretWalls: [
   ],
   chests: {
-    a: { key: true, text: "青く さびた 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
+    a: { key: true, keyName: "青くさびた鍵", text: "青く さびた 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
     b: { item: "mithril", text: "銀色に 光る よろいが ねむっていた。" },
     c: { item: "wakebell" },
     d: { item: "longsword" },

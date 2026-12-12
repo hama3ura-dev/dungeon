@@ -107,14 +107,14 @@ export default {
     { x: 5, y: 15, to: { x: 15, y: 2 } },
   ],
 
-  // 宝箱（地図の a〜z の マス）。key: その階の 鍵 / item: アイテム / gold: お金 / enemies: 番人
+  // 宝箱（地図の a〜z の マス）。key: その階の 鍵（keyName：キャンプの「だいじなもの」に 出す 名前） / item: アイテム / gold: お金 / enemies: 番人
   //   find: 見つけたときの 文 / text: 開けたときの 文 / intro: 番人が 出たときの 文
   chests: {
     a: { item: "chain" },
     b: { item: "longsword", text: "使いこまれた 剣が しまわれていた。" },
     c: { item: "amber" },
     d: { item: "warpscroll" },
-    e: { key: true, text: "さびた 鉄の 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
+    e: { key: true, keyName: "さびた鉄の鍵", text: "さびた 鉄の 鍵を 見つけた！\n上り階段の 部屋の 扉が 開くように なった。" },
   },
 
   encounterRate: 0.03,         // 1歩ごとに敵と出会う確率（全階 3%。2026-12-09：戦闘が 多すぎたので 10% から 下げた）
