@@ -74,6 +74,11 @@
     <div id="bigmap" hidden>
       <div class="bm-title"></div>
       <canvas aria-label="ダンジョンの 地図"></canvas>
+      <!-- 階を めくる：開いた ときは 今 いる 階。[下] は 1階で、[上] は 行った ことの ある 一番 上の 階で 出ない -->
+      <div class="bm-floor">
+        <button type="button" class="down">下</button>
+        <button type="button" class="up">上</button>
+      </div>
       <div class="bm-legend">
         <span><i class="me"></i>じぶん</span><span><i class="up"></i>上り階段</span><span><i class="down"></i>下り階段</span>
         <span><i class="chest"></i>宝箱</span><span><i class="door"></i>扉</span><span><i class="lock"></i>鍵の 扉</span>
@@ -85,7 +90,7 @@
         <button type="button" data-size="small">小MAP</button>
         <button type="button" data-size="off">無し</button>
       </div>
-      <p class="bm-note">右上の 地図の 大きさを えらぶ ／ 地図を タップで とじる（Space / Enter）</p>
+      <p class="bm-note">[下] [上] で 階を めくる ／ 右上の 地図の 大きさを えらぶ ／ 地図を タップで とじる（Space / Enter）</p>
     </div>
 
     <!-- ダンジョンの操作ボタン -->

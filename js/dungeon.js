@@ -872,7 +872,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       g.lineTo(mx + Math.sin(a - 2.3) * ar, my - Math.cos(a - 2.3) * ar);
       g.closePath(); g.fill();
     }
-    if (inDark) return;                                // ダークゾーンの 中では 自分の 位置も 出さない
+    if (inDark || hideMe) return;                      // ダークゾーンの 中・ほかの 階を 見ている ときは 自分の 位置を 出さない
     const cx = ox + (px + 0.5) * cs, cy = oy + (py + 0.5) * cs, r = Math.max(3, cs * 0.34);
     const a = dir * Math.PI / 2;
     g.fillStyle = "#ff6b4a";
@@ -887,19 +887,79 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   /* ---------- 大きな 地図（地図ボタン・Space・M キー）。画面いっぱいに 広げて 見る ---------- */
   const big = document.getElementById("bigmap");
   const bc = big.querySelector("canvas"), bg = bc.getContext("2d");
-  let bigOpen = false;
+  const floorDown = big.querySelector(".bm-floor .down"), floorUp = big.querySelector(".bm-floor .up");
+  let bigOpen = false, viewIdx = 0, hideMe = false;
   function openBigMap() {
     if (!map) return;
     big.hidden = false;
     bigOpen = true;
     queued = null;
-    big.querySelector(".bm-title").textContent = map.name;
-    // 入る 大きさ（凡例・大きさの ボタン・説明の ぶんを 引く）。くっきり 見えるよう 画面の 解像度で 描く
-    const room = Math.max(120, Math.min(big.clientWidth - 20, big.clientHeight - 160));
+    viewIdx = Math.max(0, FLOORS.findIndex(f => f.id === map.id));   // 開いた ときは 今 いる 階
+    // 入る 大きさ（凡例・階を めくる ボタン・大きさの ボタン・説明の ぶんを 引く）。くっきり 見えるよう 画面の 解像度で 描く
+    const room = Math.max(120, Math.min(big.clientWidth - 20, big.clientHeight - 210));
     const dpr = Math.min(devicePixelRatio || 1, 3);
     bc.style.width = bc.style.height = `${room}px`;
+    big.querySelector(".bm-floor").style.width = `${room}px`;   // [下] [上] を 地図の 左右の はしに
     bc.width = bc.height = Math.round(room * dpr);
-    drawMap(bg, bc.width, true);
+    drawBigFloor();
+  }
+  /** 大きな 地図に viewIdx の 階を 描く。[下] は 1階で、[上] は 行った ことの ある 一番 上の 階（state.flags.deepest）で 出さない */
+  function drawBigFloor() {
+    const f = FLOORS[viewIdx], here = f.id === map.id;
+    big.querySelector(".bm-title").textContent = here ? f.name : `${f.name}（見ているだけ）`;
+    if (here) drawMap(bg, bc.width, true);
+    else drawOtherFloor(f);
+    const top = Math.min(FLOORS.length, Math.max(state.flags.deepest ?? 1, FLOORS.findIndex(x => x.id === map.id) + 1));
+    floorDown.style.visibility = viewIdx > 0 ? "visible" : "hidden";
+    floorUp.style.visibility = viewIdx + 1 < top ? "visible" : "hidden";
+  }
+  // [下] [上]：階を めくる（押しても 地図は とじない）
+  for (const [btn, step] of [[floorDown, -1], [floorUp, 1]]) {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      if (btn.style.visibility === "hidden") return;
+      viewIdx = Math.min(FLOORS.length - 1, Math.max(0, viewIdx + step));
+      drawBigFloor();
+    });
+  }
+  /**
+   * ほかの 階の 地図を 描く：今の 階の 中身を 一時的に その階に 入れかえて drawMap で 描き、もとに もどす（3Dは さわらない）。
+   * 歩いた マス・開けた 宝箱・通った 辺・格子戸・スイッチは セーブ（state.visited・state.flags）から
+   */
+  function drawOtherFloor(m) {
+    const keep = { map, W, H, L, seen, openedChests, passed, gatesOpen, switchesOn, switchDefs, secret };
+    try {
+      map = m;
+      H = (m.layout.length - 1) / 2;
+      W = (m.layout[0].length - 1) / 2;
+      L = m.layout.map(l => l.padEnd(2 * W + 1, " "));
+      sealRock();
+      const fl = state.flags;
+      seen = new Set(state.visited?.[m.id] ?? []);
+      openedChests = new Set(Object.keys(fl.chests ?? {}).filter(k => k.startsWith(m.id + ":")).map(k => k.slice(m.id.length + 1)));
+      passed = new Set(fl.passed?.[m.id] ?? []);
+      gatesOpen = new Set(fl.gates?.[m.id] ?? []);
+      switchesOn = new Set(fl.switches?.[m.id] ?? []);
+      switchDefs = new Map();
+      for (const s of m.switches ?? []) {
+        const d = DIR_KEY[s.dir];
+        if (d !== undefined) switchDefs.set(edgeKey(s.x, flipY(s.y), d), { face4: d === 0 || d === 3 });
+      }
+      secret = new Map();
+      for (let yy = 0; yy <= H; yy++) for (let x = 0; x < W; x++)
+        if (L[2*yy][2*x+1] === "H") secret.set(`h:${x}:${yy}`, { oneWay: false });
+      for (let y = 0; y < H; y++) for (let xx = 0; xx <= W; xx++)
+        if (L[2*y+1][2*xx] === "H") secret.set(`v:${xx}:${y}`, { oneWay: false });
+      for (const s of m.secretWalls ?? []) {
+        const d = DIR_KEY[s.dir];
+        if (d !== undefined) secret.set(edgeKey(s.x, flipY(s.y), d), { oneWay: !!s.oneWay });
+      }
+      hideMe = true;
+      drawMap(bg, bc.width, true);
+    } finally {
+      hideMe = false;
+      ({ map, W, H, L, seen, openedChests, passed, gatesOpen, switchesOn, switchDefs, secret } = keep);
+    }
   }
   function closeBigMap() { big.hidden = true; bigOpen = false; }
   big.addEventListener("click", closeBigMap);         // どこを タップしても とじる（大きさの ボタンも えらんでから とじる）
