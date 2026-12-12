@@ -14,6 +14,7 @@ import { esc } from "./util.js";
 import { bgmEnabled, setBgm, playBgm, playSe, wantedBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
 import { FLOORS } from "./maps/index.js";
+import { runEnding } from "./ending.js";
 import {
   availableReports, postText, nextReward, homeServer, shareUrl, FIRST_REWARD,
   bossesBeaten, dailyReport, dailyReward, dailyOpen, dailyDone, markDaily,
@@ -355,23 +356,8 @@ async function castle(p, note = "") {
   p.setTitle("お城");
   p.log.textContent = note;
 
-  // 藍の 暴走を 止めて 知らせに来た → ゲームクリア
-  if (state.flags.aiStopped && !state.flags.cleared) {
-    state.flags.cleared = true;
-    state.gold += 1000;
-    renderParty();
-    const leader = state.party.find(alive) ?? state.party[0];
-    p.body.innerHTML = `
-      <div class="ending">
-        <p class="ending-title">GAME CLEAR</p>
-        <p>王「おお……塔の てっぺんの 藍が 正気に もどったか！<br>
-        タイムラインにも 平和が もどった。褒美として 1000 G を 取らせよう」</p>
-        <p class="muted">${leader ? esc(leader.name) + "たちの" : "そなたらの"} 名は、タイムラインで 長く 語り継がれることだろう。<br>
-        このあとも 塔での 冒険を 続けられます（お城を 出ると オートセーブ）。</p>
-      </div>`;
-    await choose(p.cmd, "", [{ label: "王の前を 下がる", value: BACK }]);
-    return;
-  }
+  // 藍を 止めた 報告は すんだのに まだ クリアの 画面を 見ていない（報告の あとに 閉じた など）→ ここで エンディング
+  if (endingDue()) return startEnding();
 
   state.flags.metKing = true;                       // 王の 依頼を 聞いた（街の 目的が 次へ 進む）
   let detail = false;                               // 「しょうさい」：灰色の 説明を 出す
@@ -439,6 +425,9 @@ function progressWords(reports) {
     return say("おお、4人 そろったか！ 頼もしい 顔ぶれじゃ。<br>さっそく わしに 報告し、Misskey で 皆にも 知らせるが よい");
   }
   const n = bossesBeaten(), last = FLOORS.length;
+  // 藍を 止めて もどった（この 報告の あとに クリア画面）
+  if (f.aiStopped || n >= last) return say("おお……その 顔つき、まさか 塔の てっぺんの 藍を 止めて まいったのか！")
+    + say("さあ、わしに 報告せよ。Misskey で 皆に 知らせ、タイムラインに 平和が もどった ことを 伝えるのじゃ");
   const tell = reports.some(r => r.id.startsWith("boss:")) ? say("その 手柄、わしに 報告せよ。Misskey で 皆に 知らせれば 褒美を 取らせよう") : "";
   if (n === 0) return say("準備は よいか。Misskeyの塔へ 向かい、まずは 1階の ボスを 倒して 参れ")
     + say("階段の 部屋には 鍵が かかっておる。鍵は その階の どこかの 宝箱に あるはずじゃ");
@@ -499,4 +488,19 @@ async function report(p, r) {
     p.log.textContent = `王「よくぞ 知らせてくれた！ 褒美として ${reward} G を 取らせよう」`;
   }
   renderParty();
+  if (endingDue()) startEnding();      // 藍を 止めた 報告（boss:b5f）を した → クリア画面と スタッフロール
+}
+
+/* ================= ゲームクリア ================= */
+const ENDING_REWARD = 1000;
+/** 藍を 止めて、その 報告（Misskey への 投稿）も すんだのに まだ クリアして いない */
+const endingDue = () => state.flags.aiStopped && state.flags.reported?.["boss:b5f"] && !state.flags.cleared;
+/** クリアの 記録と 褒美 → セーブ → エンディング（もどって こない：タイトルに もどる） */
+function startEnding() {
+  state.flags.cleared = true;
+  state.gold += ENDING_REWARD;
+  renderParty();
+  save();
+  runEnding({ reward: ENDING_REWARD });
+  return new Promise(() => {});        // 町の 画面は ここで 止めておく
 }
