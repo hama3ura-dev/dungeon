@@ -62,6 +62,15 @@
   .msg.ok { color: #9be39b; }
   .msg.err { color: #ff8a80; }
   p.foot { color: var(--ash); font-size: 12px; margin: 0; }
+  details.flags { margin-top: 8px; }
+  details.flags summary { color: var(--torch); font-size: 13px; cursor: pointer; }
+  table.fl { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 13px; }
+  table.fl th, table.fl td { border-bottom: 1px solid var(--line); padding: 2px 4px; text-align: left; vertical-align: top; }
+  table.fl th { color: var(--torch); font-weight: normal; white-space: nowrap; }
+  table.fl td.c { text-align: center; }
+  .flwrap td, .flwrap th { white-space: nowrap; }
+  .flwrap { overflow-x: auto; }
+  .fl .no { color: var(--ash); }
   p.foot a { color: var(--ash); }
 </style>
 </head>
@@ -106,6 +115,7 @@
 
 <script type="module">
 import { JOBS } from "./js/jobs.js";
+import { FLOORS } from "./js/maps/index.js";
 
 const SAVE_KEY = "mygame-dungeon-save-v2";          // js/state.js と 同じ
 const BACKUP_KEY = SAVE_KEY + "-text-backup";        // 上書きする 前の セーブ
@@ -227,7 +237,45 @@ function summary(json) {
        + `<dt>いる 所</dt><dd>${where}</dd>`
        + `<dt>倒した ボス</dt><dd>${bosses}${d.flags?.cleared ? "（クリア済み）" : ""}</dd>`
        + `</dl></div>`
-       + `<span class="dim">セーブの 大きさ ${(json.length / 1024).toFixed(1)} KB</span>`;
+       + `<span class="dim">セーブの 大きさ ${(json.length / 1024).toFixed(1)} KB</span>`
+       + flagsHtml(d);
+}
+
+/* 進みぐあい（セーブの flags。見るだけ）：階ごとの 表（到達・鍵・ボス・宝箱・スイッチ・歩いた マス）と そのほかの 記録 */
+function flagsHtml(d) {
+  const f = d.flags || {};
+  const yes = (v, text = "○") => v ? text : `<span class="no">－</span>`;
+  const rows = FLOORS.map((m, i) => {
+    const keyDef = Object.values(m.chests ?? {}).find(c => c.key);
+    const chests = Object.keys(m.chests ?? {});
+    const opened = chests.filter(ch => f.chests?.[`${m.id}:${ch}`]);
+    const sw = (m.switches ?? []).length;
+    return `<tr><th>${esc(m.name)}</th>`
+      + `<td class="c">${yes(i + 1 <= (f.deepest ?? 1))}</td>`
+      + `<td>${keyDef ? yes(f.keys?.[m.id], esc(keyDef.keyName ?? "鍵")) : ""}</td>`
+      + `<td>${m.boss ? yes(f.bosses?.[m.id], esc(m.boss.name)) : ""}</td>`
+      + `<td>${opened.length}/${chests.length}${opened.length ? ` <span class="no">${opened.join(" ")}</span>` : ""}</td>`
+      + `<td class="c">${sw ? `${(f.switches?.[m.id] ?? []).length}/${sw}` : ""}</td>`
+      + `<td class="c">${(d.visited?.[m.id] ?? []).length}</td></tr>`;
+  }).join("");
+  const zukan = Object.values(f.zukan ?? {});
+  const reported = Object.keys(f.reported ?? {});
+  const other = [
+    ["いちばん 上の 階", `${f.deepest ?? 1}階（エレベーターで 行ける 階）`],
+    ["藍", f.aiStopped ? "止めた" : "まだ"],
+    ["クリア", f.cleared ? "クリア済み" : "まだ"],
+    ["王の 依頼", f.metKing ? "聞いた" : "まだ"],
+    ["酒場", f.tavern ? "入った（図鑑が 開く）" : "まだ"],
+    ["王への 報告", reported.length ? esc(reported.join("・")) : "まだ"],
+    ["今日の 冒険の 報告", f.daily ? esc(f.daily) : "まだ"],
+    ["図鑑", `見た ${zukan.filter(z => z.seen).length}種・倒した ${zukan.reduce((s, z) => s + (z.kills ?? 0), 0)}体`],
+    ["属性を 覚えた 敵", `${Object.keys(f.elements ?? {}).length}種`],
+    ["ほしあかり", f.starlight ? "効いている" : "－"],
+  ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+  return `<details class="flags"><summary>進みぐあい（フラグ）を 見る</summary>`
+    + `<div class="flwrap"><table class="fl"><thead><tr><th>階</th><th>到達</th><th>鍵</th><th>ボス</th><th>宝箱</th><th>スイッチ</th><th>歩いた マス</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + `<table class="fl"><tbody>${other}</tbody></table>`
+    + `<span class="dim">宝箱の 英字は 開けた 宝箱（地図の a〜z）。「－」は まだ</span></details>`;
 }
 
 function showNow() {
