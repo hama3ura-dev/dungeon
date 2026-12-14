@@ -6,6 +6,7 @@ import { JOBS } from "./state.js";
 
 const FLEE_THIEF = 20;   // 盗賊が いると 逃げやすく なる（%）
 const FLEE_RETRY = 15;   // 逃げるのに 失敗する たびに 次が 逃げやすく なる（%）
+const ATTACK_EVERY = { fighter: 5, thief: 10, priest: 12 };   // 何レベルごとに 攻撃回数が 1回 増えるか（書いて いない 職業は ずっと 1回）
 
 export const RULES = {
   /** 物理攻撃の命中率（%） */
@@ -27,10 +28,15 @@ export const RULES = {
     return clamp(2 + Math.floor(att.luk / 4) + (att.job === "thief" ? 5 : 0) + (att.critBonus ?? 0), 1, 40);
   },
 
-  /** 1ターンの攻撃回数：戦士はレベル4ごとに1回増える */
+  /**
+   * 1ターンの攻撃回数：レベルが 上がると 増える（飛び道具でも 同じ）
+   *   戦士 5レベルごと（Lv5 で 2回）・盗賊 10レベルごと（Lv10 で 2回）・僧侶 12レベルごと（Lv12 で 2回）・魔法使い 1回
+   *   2026-12-14 に 戦士を 4ごと → 5ごと にし、盗賊・僧侶も 増える ように した（戦士の 強い 武器も 上げた）
+   */
   attacks(att) {
     if (att.isEnemy) return att.attacks ?? 1;
-    return att.job === "fighter" ? 1 + Math.floor(att.level / 4) : 1;
+    const every = ATTACK_EVERY[att.job];
+    return every ? 1 + Math.floor(att.level / every) : 1;
   },
 
   /** 行動順：素早さ + 乱数。大きい順に動く */

@@ -191,6 +191,10 @@ body:not(.kbd-nav) .cmd button:hover:not(:disabled), .cmd button:focus-visible {
 .cmd button:disabled .n { color: #5d554a; }
 /* 武器屋：お金は 足りるが 買う 人が 装備できない 品（名前を 青く） */
 .cmd button.cant-equip .l { color: #6fa8ff; }
+/* もどせない 操作（酒場の ステータス画面の「消す」）：赤く */
+.cmd button.danger:not(:disabled) { border-color: rgba(224, 87, 74, .6); }
+.cmd button.danger:not(:disabled) .l, .cmd button.danger:not(:disabled) .n { color: var(--blood); }
+body:not(.kbd-nav) .cmd button.danger:hover:not(:disabled), .cmd button.danger:focus-visible { border-color: var(--blood); background: rgba(224, 87, 74, .16); }
 /* 戦闘の AUTO（1人目の メニュー）：ほかの ボタンと 見分けが つく くらいの おちついた 青緑 */
 .cmd button.auto:not(:hover):not(:focus-visible) { border-color: #3f5d55; }   /* カーソルが あるときは ほかと 同じ だいだい色 */
 .cmd button.auto .l { color: #8fc4b3; }

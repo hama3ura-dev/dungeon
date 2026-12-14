@@ -75,7 +75,7 @@ export async function openStatus(c, list, opts = {}) {
           inParty
             ? { label: "はずす", value: "leave", note: "酒場で 待つ" }
             : { label: "入れる", value: "join", disabled: full, note: full ? `満員 ${state.party.length}/${MAX_PARTY}` : `パーティーへ ${state.party.length}/${MAX_PARTY}` },
-          { label: "消す", value: "delete", note: "もどせない" },
+          { label: "消す", value: "delete", note: "もどせない", cls: "danger" },   // 赤く（もどせない 操作）
         ] : []),
         { label: "とじる", value: BACK, note: "Esc" },
       ], { signal: idle.signal });

@@ -83,14 +83,14 @@ export default {
     { weight: 2,   id: "antidote" },
     { weight: 0.6, id: "longsword" },
     { weight: 1,   id: "warhammer" },
-    { weight: 0.8, id: "crossbow" },        // 飛び道具
+    { weight: 0.8, id: "longbow" },         // 飛び道具
     { weight: 0.6, id: "runestaff" },       // 宝箱だけ
     { weight: 0.8, id: "battleaxe" },       // 宝箱だけ
     { weight: 0.6, id: "bastardsword" },    // 宝箱だけ
     { weight: 0.6, id: "morningstar" },     // 宝箱だけ
     { weight: 0.5, id: "holymace" },        // 宝箱だけ
     { weight: 0.4, id: "assassindagger" },  // 宝箱だけ
-    { weight: 0.4, id: "longbow" },         // 飛び道具（宝箱だけ）
+    { weight: 0.4, id: "crossbow" },        // 飛び道具（宝箱だけ）
     { weight: 0.8, id: "chain" },
     { weight: 1,   id: "scalemail" },
     { weight: 0.6, id: "elvencloak" },      // 宝箱だけ

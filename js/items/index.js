@@ -55,24 +55,26 @@ export const ITEMS = {
   assassindagger: { name: "アサシンダガー",   type: "weapon", min: 4, max: 9,  price: 800,  jobs: ["thief"], crit: 10 },            // ★
   holymace:       { name: "せいなるメイス",   type: "weapon", min: 4, max: 10, price: 1100, jobs: ["fighter", "priest"], element: "holy" },   // ★
   morningstar:    { name: "モーニングスター", type: "weapon", min: 4, max: 11, price: 700,  jobs: ["fighter", "priest"] },             // ★
-  battleaxe:      { name: "バトルアックス",   type: "weapon", min: 4, max: 12, price: 450,  jobs: ["fighter"], twoHanded: true },                    // ★
-  bastardsword:   { name: "バスタードソード", type: "weapon", min: 5, max: 11, price: 650,  jobs: ["fighter"] },                    // ★
+  battleaxe:      { name: "バトルアックス",   type: "weapon", min: 6, max: 16, price: 450,  jobs: ["fighter"], twoHanded: true },                    // ★
+  bastardsword:   { name: "バスタードソード", type: "weapon", min: 6, max: 14, price: 650,  jobs: ["fighter"] },                    // ★
   mithrilsword:   { name: "ミスリルソード",   type: "weapon", min: 6, max: 12, price: 1500, jobs: ["fighter", "thief"] },           // ★
   icesword:       { name: "こおりのやいば",   type: "weapon", min: 6, max: 14, price: 2200, jobs: ["fighter", "thief"], element: "ice" },     // ★
-  thunderspear:   { name: "いかずちのやり",   type: "weapon", min: 8, max: 15, price: 2600, jobs: ["fighter"], element: "thunder", twoHanded: true },          // ★
-  flamesword:     { name: "ほのおのつるぎ",   type: "weapon", min: 8, max: 17, price: 4000, jobs: ["fighter"], element: "fire" },             // ★
-  lightsword:     { name: "ひかりのつるぎ",   type: "weapon", min: 10, max: 18, price: 5000, jobs: ["fighter"], element: "holy" },             // ★
-  greataxe:       { name: "グレートアックス", type: "weapon", min: 10, max: 20, price: 4500, jobs: ["fighter"], twoHanded: true },                    // ★
+  thunderspear:   { name: "いかずちのやり",   type: "weapon", min: 11, max: 21, price: 2600, jobs: ["fighter"], element: "thunder", twoHanded: true },          // ★
+  flamesword:     { name: "ほのおのつるぎ",   type: "weapon", min: 14, max: 26, price: 4000, jobs: ["fighter"], element: "fire" },             // ★
+  lightsword:     { name: "ひかりのつるぎ",   type: "weapon", min: 17, max: 31, price: 5000, jobs: ["fighter"], element: "holy" },             // ★
+  greataxe:       { name: "グレートアックス", type: "weapon", min: 20, max: 40, price: 4500, jobs: ["fighter"], twoHanded: true },                    // ★
 
-  // 飛び道具（ranged: true）：後列からでも「たたかう」が できる。そのぶん 同じ値段の 剣より 弱め（弱い 順）
+  // 飛び道具（ranged: true）：後列からでも「たたかう」が できる（弱い 順）
+  //   2026-12-14 に 見直し：盗賊が 後半 弱かったので、ほうおうのゆみを 2倍（8-15 → 16-30）に して 間を 約1.4倍ずつ 上げた。スリングは そのまま。
+  //   クロスボウを ロングボウより 上に し、ロングボウを 武器屋へ・クロスボウを 宝箱だけ（3階）に 入れかえた
   // 弓・クロスボウは 両手もち（盾を 持てない）。スリング・なげナイフは 片手
   sling:      { name: "スリング",       type: "weapon", min: 1, max: 3,  price: 25,   ranged: true },
-  shortbow:   { name: "ショートボウ",   type: "weapon", min: 2, max: 5,  price: 90,   ranged: true, jobs: ["fighter", "thief"], twoHanded: true },
-  knives:     { name: "なげナイフ",     type: "weapon", min: 2, max: 6,  price: 140,  ranged: true, jobs: ["thief"] },
-  crossbow:   { name: "クロスボウ",     type: "weapon", min: 3, max: 8,  price: 400,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },
-  longbow:    { name: "ロングボウ",     type: "weapon", min: 4, max: 9,  price: 700,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
-  elvenbow:   { name: "エルフのゆみ",   type: "weapon", min: 5, max: 11, price: 1800, ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
-  phoenixbow: { name: "ほうおうのゆみ", type: "weapon", min: 8, max: 15, price: 4200, ranged: true, jobs: ["fighter", "thief"], element: "fire", twoHanded: true },    // ★
+  shortbow:   { name: "ショートボウ",   type: "weapon", min: 2, max: 6,  price: 100,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },
+  knives:     { name: "なげナイフ",     type: "weapon", min: 3, max: 8,  price: 180,  ranged: true, jobs: ["thief"] },
+  longbow:    { name: "ロングボウ",     type: "weapon", min: 5, max: 11, price: 800,  ranged: true, jobs: ["fighter", "thief"], twoHanded: true },
+  crossbow:   { name: "クロスボウ",     type: "weapon", min: 8, max: 15, price: 1500, ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
+  elvenbow:   { name: "エルフのゆみ",   type: "weapon", min: 12, max: 21, price: 2600, ranged: true, jobs: ["fighter", "thief"], twoHanded: true },                      // ★
+  phoenixbow: { name: "ほうおうのゆみ", type: "weapon", min: 16, max: 30, price: 5000, ranged: true, jobs: ["fighter", "thief"], element: "fire", twoHanded: true },    // ★
 
   /* ---------- 鎧（弱い 順） ---------- */
   clothes:     { name: "ぬののふく",         type: "armor", def: 1, price: 15 },
@@ -151,7 +153,7 @@ for (const [id, d] of Object.entries(ITEMS)) {
 // 武器屋の品ぞろえ（宝箱でしか手に入らない物は入れない）
 export const SHOP_STOCK = [
   "staff", "dagger", "club", "mace", "shortsword", "rapier", "handaxe", "longsword", "warhammer",
-  "sling", "shortbow", "knives", "crossbow",
+  "sling", "shortbow", "knives", "longbow",
   "clothes", "robe", "travelgarb", "leather", "magerobe", "chain", "scalemail",
   "buckler", "woodshield", "kite",
   "protectring", "hitbangle", "poisoncharm", "windpendant",
