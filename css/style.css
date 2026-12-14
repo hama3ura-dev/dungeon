@@ -601,7 +601,9 @@ body:not(.kbd-nav) .t-menu button:hover:not(:disabled), .t-menu button:focus-vis
 .zk-panel > .cmd { flex: none; max-height: 55%; }   /* 詳しい 画面が 長くても ボタンの 欄は 縮めない（中身の 欄が スクロール） */
 .zk-count { margin: 0; color: var(--ash); font-size: 13px; }
 .zk-grid { margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; }
-.zk-thumb { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.zk-thumb { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+/* 絵を タップすると 詳しい 画面（js/zukan.js） */
+body:not(.kbd-nav) .zk-thumb:hover, .zk-thumb:focus-visible { border-color: var(--torch); background: rgba(231, 166, 80, .10); outline: none; }
 .zk-thumb figure { margin: 0; width: 100%; max-width: 88px; }
 .zk-thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
 .zk-thumb span { width: 100%; font-size: 11px; text-align: center; color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

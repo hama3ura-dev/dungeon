@@ -43,9 +43,17 @@ export async function openZukan() {
       p.setTitle(`モンスター図鑑　${pg.floor}階`);
       // その 階の 絵を 並べる（出会って いない ものは 黒い 影）
       p.body.innerHTML = `<p class="zk-count">出会った モンスター ${seenCount()}／${ALL.length}　倒した ${ALL.filter(e => record(e.def.id)?.kills).length}</p>
-        <div class="zk-grid">${pg.list.map(e => `<div class="zk-thumb">
+        <div class="zk-grid">${pg.list.map(e => `<div class="zk-thumb" role="button" tabindex="0" aria-label="${esc(nameOf(e))} の くわしい 画面">
           <figure class="${record(e.def.id)?.seen ? "" : "zk-unseen"}"><img alt=""></figure><span>${esc(nameOf(e))}</span></div>`).join("")}</div>`;
       p.body.querySelectorAll(".zk-thumb img").forEach((img, k) => setMonsterArt(img, pg.list[k].def));
+      // 絵を タップ（Enter・Space）しても、下の ボタンと 同じく 詳しい 画面を 開く
+      const ac = new AbortController();
+      p.body.querySelectorAll(".zk-thumb").forEach((el, k) => {
+        el.addEventListener("click", () => ac.abort(pg.list[k]));
+        el.addEventListener("keydown", ev => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); ac.abort(pg.list[k]); }
+        });
+      });
       const pick = await choose(p.cmd, "", [
         { label: "← 前の階", value: "prev", note: `${PAGES[(page + PAGES.length - 1) % PAGES.length].floor}階` },
         { label: "次の階 →", value: "next", note: `${PAGES[(page + 1) % PAGES.length].floor}階` },
@@ -57,7 +65,7 @@ export async function openZukan() {
           };
         }),
         { label: "もどる", value: BACK },
-      ], { focus });
+      ], { focus, signal: ac.signal });
       if (pick === BACK) return;
       if (pick === "prev" || pick === "next") {
         page = (page + (pick === "next" ? 1 : PAGES.length - 1)) % PAGES.length;
