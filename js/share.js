@@ -19,6 +19,7 @@ import { state, MAX_PARTY } from "./state.js";
 import { JOBS } from "./jobs.js";
 import { FLOORS } from "./maps/index.js";
 import { currentAuth } from "./miauth.js";
+import { referrerHint } from "./sns.js";
 
 export const GAME_TITLE = "Misskeyの塔 ～藍ちゃんを止めろ～";
 export const GAME_URL = "https://hama3ura-dev.github.io/dungeon/";
@@ -117,12 +118,19 @@ export function nextReward() {
   return FIRST_REWARD * 2 ** n;
 }
 
-/** 投稿に 使う サーバー：Misskey で ログイン中なら そのサーバー、主人公が いれば その サーバー */
+/**
+ * 投稿に 使う サーバー。上から 順に 見る（2026-12-14 に 決めた）
+ *   1. Misskey で ログイン中なら その サーバー（トークンと いっしょに 保存した host）
+ *   2. 主人公が いれば その サーバー
+ *   3. Misskey の リンクから 来たなら その サーバー（リファラー。本人の サーバーとは かぎらない）
+ *   4. どれも なければ null → Misskey Hub の 共有画面（サーバーを 選んでから 投稿）
+ */
 export function homeServer() {
   const auth = currentAuth();
   if (auth?.host) return auth.host;
   const hero = state.roster.find(c => c.hero);
-  return hero?.id?.includes("@") ? hero.id.split("@").pop() : null;
+  if (hero?.id?.includes("@")) return hero.id.split("@").pop();
+  return referrerHint()?.host ?? null;
 }
 
 /** Misskey の 投稿画面の URL。server を 省くと Misskey Hub（サーバーを 選んでから 投稿できる） */

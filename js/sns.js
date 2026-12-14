@@ -4,6 +4,8 @@
 //   https://misskey.io/@lulu@example.jp ← 別のサーバーのユーザー
 //
 // ・名前とアイコンは Misskey の公開API（users/show）から取得する（ログイン不要）
+//   別のサーバーの人は、まず 本人の サーバー（example.jp）に 聞き、だめなら URL の サーバー（misskey.io）に 聞く
+//   （URL の サーバーが その人を まだ 知らず「見つからない」と 返す ことが あるため）
 // ・能力値と職業は「ユーザー名@サーバー」を SHA-256 でハッシュして決める
 //   → 同じ人は、いつ・どの端末で召喚しても同じ能力値・職業になる
 
@@ -65,8 +67,20 @@ export function referrerHint() {
 /** https:// の URL だけ 通す（それ以外は ""） */
 const httpsOnly = v => typeof v === "string" && v.startsWith("https://") ? v : "";
 
-/** Misskey の公開APIで名前とアイコン・バナー画像を取得する */
-export async function fetchMisskeyProfile({ server, username, host }, { timeout = 8000 } = {}) {
+/** Misskey の公開APIで名前とアイコン・バナー画像を取得する
+ *  別のサーバーの人（host あり）は 本人の サーバー → URL の サーバー の 順に 聞く */
+export async function fetchMisskeyProfile({ server, username, host }, opts = {}) {
+  if (!host) return askUsersShow(server, username, null, opts);
+  try {
+    return await askUsersShow(host, username, null, opts);         // 本人の サーバー
+  } catch (homeErr) {
+    try { return await askUsersShow(server, username, host, opts); }  // URL の サーバー（Bパターン）
+    catch { throw homeErr; }
+  }
+}
+
+/** 1つの サーバーの users/show に 聞く */
+async function askUsersShow(server, username, host, { timeout = 8000 } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {

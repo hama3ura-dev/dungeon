@@ -9,7 +9,10 @@
 //   5. fetchFollowers()：フォロワーの一覧を取る
 //
 // 許可は読み取りだけ（read:account, read:following）。投稿などは できない。
-// アクセストークンは sessionStorage（このタブを閉じると消える）にだけ置き、ほかへは送らない。
+// アクセストークンは このブラウザの localStorage にだけ置き、ほかへは送らない。
+//   ゲームを閉じても 残るので、次からは ログインし直さずに フォロワーから 召喚できる
+//   （負荷の 高い サーバーで 何度も トークンを 取ると ブロックされる ため。2026-12-14）。
+//   消すのは「ログアウト」・「別の アカウントで ログイン」、または サーバーが 401/403 を 返した とき。
 
 import { state, restore } from "./state.js";
 
@@ -22,6 +25,12 @@ const ss = {
   get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { sessionStorage.removeItem(k); } catch {} },
+};
+// ログイン中の 情報（AUTH_KEY）だけは ゲームを 閉じても 残す
+const ls = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 
 /** サーバー名を整える（https:// や / を取る）。形が変なら null */
@@ -69,15 +78,22 @@ export async function completeLogin() {
   const res = await post(pending.host, `miauth/${pending.session}/check`, {});
   if (!res?.ok || !res.token || !res.user) throw new Error("Misskey で 許可されませんでした。");
   const auth = { host: pending.host, token: res.token, user: res.user };
-  ss.set(AUTH_KEY, auth);
+  if (!ls.set(AUTH_KEY, auth)) ss.set(AUTH_KEY, auth);   // localStorage が 使えなければ このタブの 中だけ
   return auth;
 }
 
 /** ログイン中なら { host, token, user }、そうでなければ null */
-export const currentAuth = () => ss.get(AUTH_KEY);
+export function currentAuth() {
+  const auth = ls.get(AUTH_KEY);
+  if (auth?.token) return auth;
+  // 前の 版は sessionStorage に 置いていた。残っていれば localStorage へ 移す
+  const old = ss.get(AUTH_KEY);
+  if (old?.token && ls.set(AUTH_KEY, old)) ss.del(AUTH_KEY);
+  return old?.token ? old : null;
+}
 
 /** ログアウト（このブラウザから トークンを 消す） */
-export function logout() { ss.del(AUTH_KEY); }
+export function logout() { ls.del(AUTH_KEY); ss.del(AUTH_KEY); }
 
 /**
  * 5. フォロワーを取る（新しい順）。続きは untilId に 最後の id を渡す

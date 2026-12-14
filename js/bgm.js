@@ -41,6 +41,9 @@ export function setBgm(on) {
   else unlock();
 }
 
+/** 音が オンなのに、まだ 画面に さわって いないので 鳴らせない（ページを 読み込み直した 直後など） */
+export const audioLocked = () => enabled && ctx?.state !== "running";
+
 /** 今 鳴らしたい 曲の 名前（止めて いる ときは null） */
 export const wantedBgm = () => want;
 

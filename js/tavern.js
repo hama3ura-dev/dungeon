@@ -15,6 +15,7 @@ import { detailTable } from "./menu.js";
 import { reorderParty } from "./party.js";
 import { choose, BACK, avatar, fixAvatars, renderParty, place } from "./ui.js";
 import { openStatus } from "./status.js";
+import { audioLocked } from "./bgm.js";
 import { esc, mod } from "./util.js";
 
 /**
@@ -189,6 +190,12 @@ async function afterLogin(p) {
   draw(p);
   p.log.textContent = await addHero(auth);
   draw(p);
+  // Misskey から もどると ページを 読み込み直すので、画面に さわるまで BGM が 鳴らない。
+  // 1回 ボタンを 押して もらい、その タップで 酒場の 曲を 鳴らす（js/bgm.js の unlock）
+  if (audioLocked()) {
+    const full = state.roster.length >= MAX_ROSTER;
+    await choose(p.cmd, "", [{ label: full ? "つづける" : "フォロワーを えらぶ", value: true }]);
+  }
   if (state.roster.length < MAX_ROSTER) await pickFollowers(p, auth);
 }
 
