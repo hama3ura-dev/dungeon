@@ -139,7 +139,10 @@ body[data-mode="battle"] .hud, body[data-mode="battle"] #minimap { display: none
 }
 #console .side button { width: 100%; height: var(--pad-h); font-size: 16px; touch-action: manipulation; }
 .pad { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.pad button { height: var(--pad-h); font-size: 30px; line-height: 1; touch-action: none; }
+.pad button { position: relative; height: var(--pad-h); font-size: 30px; line-height: 1; touch-action: none; }
+/* ボタンの 右下の 小さな 文字：上が キーボード（W A S D Q E）、下が テンキーの 番号 */
+.pad .numkey { position: absolute; right: 5px; bottom: 3px; font-size: 10px; line-height: 1.15; text-align: right; opacity: .55; pointer-events: none; }
+.pad .numkey span { display: block; }
 /* 横移動ボタンの 絵（矢印と 動きの 線） */
 .pad .strafe { display: block; width: 42px; height: 32px; margin: auto; pointer-events: none; }
 .pad .strafe path { fill: currentColor; }

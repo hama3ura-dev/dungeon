@@ -648,6 +648,13 @@ const KEYMAP = {
   ArrowRight: "right", d: "right", D: "right",
   q: "sl", Q: "sl", e: "sr", E: "sr",
 };
+// テンキー（e.code で 見るので NumLock が オフでも 同じ）。並びは 画面の 移動ボタンと 同じ
+//   7 左へ横移動　8 前進　9 右へ横移動
+//   4 左を向く　　2 後退　6 右を向く
+const NUMPAD = {
+  Numpad8: "fwd", Numpad2: "back", Numpad4: "left", Numpad6: "right",
+  Numpad7: "sl", Numpad9: "sr",
+};
 // Enter：キャンプ　Space（または M）：大きな 地図。地図は Space・Enter・M・Esc で とじる
 addEventListener("keydown", e => {
   if (mode !== "dungeon") return;                  // 街・戦闘・メニューは各画面が自分でキーを処理する
@@ -657,7 +664,7 @@ addEventListener("keydown", e => {
   if (space || e.key === "m" || e.key === "M") { dungeon.toggleMap(); return; }      // 大きな 地図を 開く・とじる
   if (dungeon.mapOpen()) { if (e.key === "Escape" || enter) dungeon.closeMap(); return; }   // 地図を 見ている 間は 動かない
   if (enter || e.key === "c" || e.key === "C") { e.preventDefault(); camp(); return; }
-  const a = KEYMAP[e.key];
+  const a = NUMPAD[e.code] ?? KEYMAP[e.key];
   if (!a) return;
   e.preventDefault();
   dungeon.act(a);
