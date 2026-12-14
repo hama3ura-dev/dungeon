@@ -600,6 +600,26 @@ body:not(.kbd-nav) .t-menu button:hover:not(:disabled), .t-menu button:focus-vis
 .zk-panel > .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .zk-panel > .cmd { flex: none; max-height: 55%; }   /* 詳しい 画面が 長くても ボタンの 欄は 縮めない（中身の 欄が スクロール） */
 .zk-count { margin: 0; color: var(--ash); font-size: 13px; }
+
+/* ---------- 冒険の書（タイトル・お城の 上に 重ねる 1枚の 画面。js/book.js） ---------- */
+#book-layer {
+  position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: center;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(#141a4a 0%, #0b0a09 100%);
+}
+#book-layer[hidden] { display: none; }
+#book-layer .m-panel { height: 100%; }
+.bk-panel > .m-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.bk-panel > .cmd { flex: none; }
+.bk-lead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ash); }
+.bk-sum { margin: 0; font-size: 13px; line-height: 1.6; }
+.bk-text {
+  flex: 1 1 auto; min-height: 140px; width: 100%; box-sizing: border-box; resize: none;
+  padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: #0b0a09; color: var(--bone);
+  font: 13px/1.5 ui-monospace, Consolas, monospace; word-break: break-all;
+}
+.bk-text:focus { outline: 2px solid var(--torch); outline-offset: 0; }
+.bk-peek:empty { display: none; }
 .zk-grid { margin-top: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; }
 .zk-thumb { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 /* 絵を タップすると 詳しい 画面（js/zukan.js） */

@@ -268,7 +268,7 @@ export function choose(container, title, options, opts = {}) {
     const myDepth = modalDepth;   // 上に 画面が 重なっている あいだは キーを 受けない
 
     function onKey(e) {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;   // 文字の 欄（冒険の書 など）では 文字を 打つ
       if (modalDepth !== myDepth) return;
       const card = document.activeElement?.closest?.("#party .pcard.pickable");
       if (card && (e.key === "Enter" || e.key === " ")) {

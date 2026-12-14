@@ -20,7 +20,7 @@ export const isStandalone = () =>
   matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 const ua = navigator.userAgent;
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+export const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const isMacSafari = /Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua) && !isIOS;
 const isAndroid = /Android/.test(ua);
 const isWindows = /Windows/.test(ua);

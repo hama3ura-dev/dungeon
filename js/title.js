@@ -1,12 +1,16 @@
-// タイトル画面：「はじめから」「とちゅうから」を選ぶ
+// タイトル画面：「はじめから」「とちゅうから」を選ぶ。下の 段に「アイコン化」「冒険の書を読む」（ほかの 機種の セーブを 読む。js/book.js）
 // セーブデータが無い（または localStorage が使えない）ときは「とちゅうから」を選べない
 
 import { hasSave, deleteSave } from "./state.js";
 import { bgmEnabled, setBgm } from "./bgm.js";
-import { iconLabel, isStandalone, makeIcon } from "./install.js";
+import { iconLabel, isStandalone, isIOS, makeIcon } from "./install.js";
+import { readBookScreen } from "./book.js";
 import { PROGRAM_VERSION } from "./config.js";
 
 const bgmLabel = () => `♪ BGM：${bgmEnabled() ? "ON" : "OFF"}`;
+// iPhone・iPad は ホーム画面の アイコンと Safari で セーブが 別々。ブラウザで 開いている ときは 先に アイコン化して もらう
+const bookNote = () => isIOS && !isStandalone()
+  ? "先に アイコン化して、アイコンから 開いて 読みこんで ください" : "ほかの 機種の セーブを 読みこみます";
 
 export const TOWER_SVG = `
 <svg class="t-tower" viewBox="0 0 120 220" aria-hidden="true">
@@ -91,6 +95,10 @@ export function runTitle() {
       </div>
       <p class="t-note">${iconLabel()}</p>
       <p class="t-install-note" role="status"></p>`}
+      <div class="t-menu t-menu-sub">
+        <button type="button" role="menuitem" class="t-book">冒険の書を読む</button>
+      </div>
+      <p class="t-note t-book-note">${bookNote()}</p>
       <button type="button" class="t-bgm" aria-pressed="${bgmEnabled()}">${bgmLabel()}</button>
     </div>
     <p class="t-version">program ver ${PROGRAM_VERSION}</p>`;
@@ -120,7 +128,9 @@ export function runTitle() {
   }
 
   return new Promise(resolve => {
+    const book = document.getElementById("book-layer");
     function onKey(e) {
+      if (!book.hidden) return;                     // 冒険の書の 画面が 上に ある あいだは そちらの キー操作
       if (e.key === "Escape" && !confirmBox.hidden) { e.preventDefault(); showConfirm(false); return; }
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown" && !(!confirmBox.hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight"))) return;
       e.preventDefault();
@@ -137,6 +147,13 @@ export function runTitle() {
         t.setAttribute("aria-pressed", bgmEnabled());
         return;
       }
+      if (e.target.closest(".t-book")) {
+        readBookScreen().then(loaded => {
+          if (!loaded) { layer.querySelector(".t-book")?.focus(); return; }
+          finish("continue");                        // 読みこんだ 冒険で「とちゅうから」と 同じに 始める
+        });
+        return;
+      }
       if (e.target.closest(".t-install")) {
         const note = layer.querySelector(".t-install-note");
         makeIcon().then(text => { note.textContent = text; });
@@ -149,12 +166,14 @@ export function runTitle() {
       if (!b || b.disabled) return;
       if (b.dataset.v === "new" && canContinue && !yes) { showConfirm(true); return; }
       if (yes) deleteSave();
-
+      finish(b.dataset.v);
+    }
+    function finish(v) {
       removeEventListener("keydown", onKey);
       layer.removeEventListener("click", onClick);
       layer.hidden = true;
       layer.innerHTML = "";
-      resolve(b.dataset.v);
+      resolve(v);
     }
     addEventListener("keydown", onKey);
     layer.addEventListener("click", onClick);

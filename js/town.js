@@ -10,6 +10,7 @@ import { tavern } from "./tavern.js";
 import { SPELLS } from "./spells/index.js";
 import { shop } from "./shop.js";
 import { openZukan, zukanOpen, zukanNote } from "./zukan.js";
+import { writeBookScreen } from "./book.js";
 import { esc } from "./util.js";
 import { bgmEnabled, setBgm, playBgm, playSe, wantedBgm } from "./bgm.js";
 import { townIcon } from "./townicons.js";
@@ -385,12 +386,15 @@ async function castle(p, note = "") {
         note: dailyDone() ? "今日は 報告ずみ（明日 また 報告できる）" : `1日1回　褒美 ${dailyReward()} G` }] : []),
       // モンスター図鑑：はじめて 酒場に 入るまでは 選べない（js/zukan.js）
       { label: "モンスター図鑑", value: "zukan", disabled: !zukanOpen(), note: zukanNote() },
+      // 冒険の書：今の 冒険を 文字に して ほかの 機種へ 移す（読むのは タイトルの「冒険の書を読む」。js/book.js）
+      { label: "冒険の書", value: "book", note: "ほかの 機種へ 移す" },
       { label: detail ? "しょうさいを とじる" : "しょうさい", value: "detail", note: "塔の ことと 褒美の 説明" },
       { label: "お城を出る", value: BACK },
     ], { focus: back ?? (reports.length ? "report" : dailyOpen() && !dailyDone() ? "daily" : BACK) });
     back = null;
     if (cmd === BACK) return;
-    if (cmd === "zukan") { await openZukan(); back = "zukan"; continue; }   // もどったら カーソルは 図鑑の ボタンに
+    if (cmd === "zukan") { await openZukan(); back = "zukan"; continue; }
+    if (cmd === "book") { await writeBookScreen(); back = "book"; continue; }   // もどったら カーソルは 図鑑の ボタンに
     if (cmd === "detail") { detail = !detail; continue; }
     if (cmd === "daily") { await report(p, dailyReport()); continue; }
 
