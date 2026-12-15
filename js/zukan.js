@@ -6,7 +6,7 @@
 // 見え方：
 //   出会って いない … 名前は ？？？、絵は 黒い 影
 //   出会った（にげても よい）… 名前と 絵
-//   倒した … 能力値・特技・経験値・ゴールド・弱点（戦闘で 見つけた もの）・倒した 数
+//   倒した … 能力値・特技・経験値・ゴールド・弱点（戦闘で 見つけた もの。ボスは 倒せば ぜんぶ）・倒した 数
 // 画面は #zukan-layer（下の パーティー表示も おおう 1枚の 画面）。もどると お城の メニューへ。
 
 import { state } from "./state.js";
@@ -125,7 +125,7 @@ function detailHtml(e) {
     ["倒した 数", r.kills],
   ];
   const skills = skillLines(d);
-  const el = elementLine(d.id);
+  const el = e.boss ? bossElementLine(d) : elementLine(d.id);
   return head + `
     <table class="zk-stats"><tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
     <p class="zk-sub">特技</p>
@@ -159,6 +159,14 @@ function effectText(s) {
   if (s.buffDef) parts.push(`${who} 守りを 上げる`);
   if (s.drain) parts.push("与えた ダメージの ぶん 回復する");
   return parts.join("、") || "なにかを する";
+}
+
+/** ボスは 1回しか 戦えないので、倒したら 属性の 効き方を データ どおり ぜんぶ 出す（weak・resist） */
+function bossElementLine(d) {
+  const names = list => list.map(e => ELEMENTS[e]).join("・");
+  const weak = d.weak ?? [], resist = d.resist ?? [];
+  if (!weak.length && !resist.length) return "弱点も 効きにくい 属性も ない";
+  return [weak.length ? `弱点：${names(weak)}` : "", resist.length ? `効きにくい：${names(resist)}` : ""].filter(Boolean).join("　");
 }
 
 /** 戦闘で 見つけた 属性の 効き方（state.flags.elements。js/battle.js の learnElement） */

@@ -111,7 +111,7 @@
   1階 巨大にゃんぷっぷ   giantnyanpuppu.webp      もとは slime.svg（色違い）
   2階 ツチコノ村上さん   tsuchikonomurakami.webp  もとは mushroom.svg（色違い）
   3階 村上さん           murakami.webp            もとは goblin.svg（色違い）
-  4階 しゅりろ           shuriro.webp             もとは wizard.svg（色違い）
+  4階 しゅいろ           shuriro.webp             もとは wizard.svg（色違い）
   5階 藍（暴走中）       ai.webp                  もとは darkknight.svg（色違い）
 
 

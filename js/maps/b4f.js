@@ -5,9 +5,9 @@ export default {
   id: "b4f",
   name: "塔 4階",
   boss: {
-    name: "しゅりろ",
-    text: "上り階段の 前で、しゅりろが 端末を たたいている。\n「藍の ところへは 行かせない」",
-    intro: "しゅりろが こちらを ふりむいた！",
+    name: "しゅいろ",
+    text: "上り階段の 前で、しゅいろが 端末を たたいている。\n「藍の ところへは 行かせない」",
+    intro: "しゅいろが こちらを ふりむいた！",
     enemies: [{ id: "shuriro", count: 1 }, { id: "necromancer", count: 1 }],
   },
   startDir: 0,

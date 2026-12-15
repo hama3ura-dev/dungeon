@@ -32,11 +32,12 @@ export const monsters = [
     tint: "hue-rotate(180deg) saturate(.6) brightness(1.2)", size: 1.25,
     level: 14, hp: [390, 450], def: 3, agi: 11, atk: [21, 42], attacks: 2, sleepResist: 70,
     spell: { name: "ながい しごとの はなし", chance: 30, target: "all", status: "sleep", statusChance: 40 },
+    weak: ["ice"],
     exp: 2240, gold: [300, 450],
   },
   {
     // 4階のボス
-    id: "shuriro", name: "しゅりろ", img: "img/monster/wizard.svg", flee: 0,
+    id: "shuriro", name: "しゅいろ", img: "img/monster/wizard.svg", flee: 0,
     tint: "hue-rotate(200deg) saturate(1.6)", size: 1.25,
     level: 18, hp: [396, 462], def: 5, agi: 14, atk: [22, 39], attacks: 2, sleepResist: 100,
     spell: { name: "きょうせい デプロイ", chance: 30, target: "all", dmg: [28, 45] },
@@ -46,6 +47,7 @@ export const monsters = [
       { name: "レビューまち", mp: 6, target: "all", status: "sleep", statusChance: 35 },
     ],
     poisonResist: 50,
+    weak: ["fire"],
     exp: 5040, gold: [500, 700],
   },
   {
@@ -61,6 +63,7 @@ export const monsters = [
       { name: "けいさんの あらし", mp: 10, target: "all", dmg: [35, 53] },
     ],
     poisonResist: 100,
+    weak: ["thunder"],
     exp: 16240, gold: [1000, 1500],
   },
 ];
