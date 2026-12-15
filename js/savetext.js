@@ -14,8 +14,9 @@
 export const SAVE_KEY = "mygame-dungeon-save-v2";          // js/state.js と 同じ
 export const BACKUP_KEY = SAVE_KEY + "-text-backup";        // 上書きする 前の セーブ
 const FORMAT = 1;
-const HEAD = "==== Misskeyの塔 冒険の書", TAIL = "==== ここまで ====";
-const PER_GROUP = 8, GROUPS_PER_LINE = 6;                   // 8文字 × 6 ＝ 1行 53文字（空白 こみ）
+const HEAD = "==== 冒険の書", TAIL = "==== ここまで ====";   // 頭の 行は 日時こみで 半角 35文字ぶん（前の 版の「==== Misskeyの塔 セーブ」なども 読める）
+const PER_GROUP = 8, GROUPS_PER_LINE = 4;                   // 8文字 × 4 ＝ 1行 35文字（空白 こみ。スマホの 幅に 入る）
+// 読むときは 英字 以外を 捨てるので、区切り方を 変えても 前に 書いた ものは そのまま 読める
 
 // ---------------------------------------------------------------- 英字（52文字）⇔ バイト
 

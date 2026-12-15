@@ -86,7 +86,7 @@ export async function readBookScreen() {
   try {
     p.body.innerHTML = `<p class="bk-lead">ほかの 機種の お城で 書き写した 冒険の書を、下の 欄に 貼りつけて ください。</p>
       <textarea class="bk-text" spellcheck="false" autocomplete="off" aria-label="冒険の書を 貼りつける 欄"
-        placeholder="==== Misskeyの塔 冒険の書 …… の 行から「==== ここまで ====」まで"></textarea>
+        placeholder="==== 冒険の書 …… の 行から「==== ここまで ====」まで"></textarea>
       <div class="bk-peek"></div>`;
     const area = p.body.querySelector(".bk-text");
     const peek = p.body.querySelector(".bk-peek");
