@@ -65,7 +65,7 @@ dungeon.setRendering(false);           // タイトル画面の間は3Dを描か
 const back = resumeAfterLogin();
 if (back) {
   document.getElementById("title-layer").hidden = true;   // はじめから 出ている タイトルの 夜空を しまう
-  goTown(back === "login" ? "" : "Misskey での ログインを とりやめた。", { tavern: back });
+  goTown(back === "login" ? "" : "Misskey での ログインを とりやめた。", { tavern: back, noSave: true });
 } else {
   setMode("title");
   playBgm("title");                    // ブラウザの きまりで、画面に 1回 さわってから 鳴りはじめる
@@ -77,7 +77,7 @@ if (back) {
   if (loaded && state.where === "dungeon" && MAPS[state.pos.map] && state.pos.x != null) setTimeout(resumeDungeon);
   else goTown(loaded
     ? "セーブデータを 読み込んだ。"
-    : "ようこそ、城下町 ルーメンへ。");             // する ことは 街の 画面の「目的」に 出る
+    : "ようこそ、城下町 ルーメンへ。", { noSave: true });   // 始めた ときは セーブしない（はじめから で 前の セーブを すぐ 消さない）             // する ことは 街の 画面の「目的」に 出る
 }
 
 /* ================= 街 ================= */
@@ -90,6 +90,7 @@ async function goTown(message, opts) {
   for (const c of cured) delete c.status.poison;
   if (cured.length) message = [message, `${cured.map(c => c.name).join("・")}の 毒は 街の 空気で 消えた。`].filter(Boolean).join("　");
   resetRooms();                        // 街に もどると 玄室の 敵が もどる
+  if (!opts?.noSave) autoSave();       // 街に もどった ところで オートセーブ（歩いて 出た・かえりみち・全滅の あと など、どの もどり方でも）
   playBgm("town");
   dungeon.setPaused(true);
   dungeon.setRendering(false);         // 街にいる間は3Dを描かない
@@ -116,6 +117,7 @@ function enterDungeon() {
   dungeon.setRendering(true);
   dungeon.setPaused(false);
   refresh();
+  autoSave();                          // 塔に 入った ところで オートセーブ（1階の 入り口から とちゅうから で 再開できる）
 }
 
 /** 階を移る。at: "S"（下り階段に立つ）/ ">"（上り階段に立つ）。街から 塔に 入る ときも ここ。
@@ -547,7 +549,7 @@ async function stoneDeath() {
   await wipe();
 }
 
-/** オートセーブ（キャンプを とじた とき・戦闘の 直前と 勝った あと・全滅の あと 報告するか 決めた とき）。
+/** オートセーブ（街に もどった とき・塔に 入った とき・キャンプを とじた とき・戦闘の 直前と 勝った あと・全滅の あと 報告するか 決めた とき）。
     街の 施設を 出た ときは js/town.js、召喚の あとは js/tavern.js。保存できない ブラウザでは 1回だけ 知らせる */
 let saveWarned = false;
 function autoSave() {
@@ -606,11 +608,9 @@ async function camp() {
   if (x != null) footEvent(currentMap(), x, y, dir, null);
 }
 
-/** キャンプ・ステータス画面の かえりみち（"town"）・きかん（"entrance"）。移ったら true（オートセーブも する） */
+/** キャンプ・ステータス画面の かえりみち（"town"）・きかん（"entrance"）。移ったら true（オートセーブも する。街は goTown が する） */
 function leaveByMagic(r) {
   if (r === "town") {
-    state.where = "town";
-    autoSave();                         // 街に もどった ところで セーブ
     goTown("かえりみちの じゅもんで 街へ もどった。");
     return true;
   }
