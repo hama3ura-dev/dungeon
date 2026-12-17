@@ -277,9 +277,19 @@ body:not(.kbd-nav) .cmd button.danger:hover:not(:disabled), .cmd button.danger:f
    高さは コマンド 6個（2列×3段。説明つきの ボタン 49.5px）＋ 見出しが ぴったり 入る 大きさ */
 #battle-layer .cmd {
   grid-template-columns: 1fr 1fr; align-content: start;
-  height: 184px; overflow-y: auto; overscroll-behavior: contain;
+  /* overflow-y: auto に しない：Windows の Chrome で、この 欄が スクロールできる（呪文が 多い）と
+     画面の いちばん 上（3D の 天井の あたり）に 真っ黒な 箱が 出る（2026-12）。
+     ブラウザの スクロールは 使わず、ホイール・指・矢印キー・右の 細い 棒で 動かす（battle.js の softScroll） */
+  height: 184px; overflow-y: hidden; padding-right: 18px; touch-action: none;
   background: rgb(11, 10, 9);   /* 下に ある 移動ボタンが 透けて 見えないように */
 }
+#battle-layer .b-bottom { position: relative; }
+/* 呪文・どうぐが 多い ときの 右の 細い 棒（どこまで 見ているか）。棒の 上・下を 押すと 1画面ぶん 動く */
+#battle-layer .cmd-bar {
+  position: absolute; right: 6px; width: 6px; border-radius: 3px; background: rgba(233, 224, 207, .12); cursor: pointer;
+}
+#battle-layer .cmd-bar[hidden] { display: none; }
+#battle-layer .cmd-bar i { position: absolute; left: 0; right: 0; border-radius: 3px; background: rgba(233, 224, 207, .55); }
 
 /* ---------- 街・メニュー（#main 全体に重ねる） ---------- */
 #town-layer, #menu-layer, #status-layer {

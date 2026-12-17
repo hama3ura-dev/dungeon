@@ -50,6 +50,7 @@ export async function startBattle(encounter, opts = {}) {
     log: layer.querySelector(".b-log"),
     cmd: layer.querySelector(".cmd"),
   };
+  softScroll(ui.cmd);
   ui.enemies.addEventListener("click", e => {
     const fig = e.target.closest("figure.pickable");
     if (fig && groupPick) groupPick(Number(fig.dataset.gid));
@@ -188,6 +189,62 @@ function refresh(activeIdx = -1) {
     ui.enemies.append(fig);
   }
   markPickable();
+}
+
+/**
+ * コマンド欄を ブラウザの スクロール（overflow: auto）を 使わずに 動かす。
+ * Windows の Chrome で、この 欄が スクロールできると 画面の 上に 真っ黒な 箱が 出る ため（css の #battle-layer .cmd）。
+ *   ホイール：上下に 動く ／ 指：なぞって 動く（なぞった ときは ボタンを 押さない）／ 矢印キー：ui.js の choose が scrollIntoView で 動かす
+ *   右の 細い 棒：どこまで 見ているか。棒の 上・下を 押すと 1画面ぶん 動く
+ */
+function softScroll(box) {
+  const bar = document.createElement("div");
+  bar.className = "cmd-bar";
+  bar.hidden = true;
+  const thumb = document.createElement("i");
+  bar.append(thumb);
+  box.after(bar);
+  const maxTop = () => box.scrollHeight - box.clientHeight;
+  const update = () => {
+    const max = maxTop();
+    bar.hidden = max <= 1;
+    if (bar.hidden) return;
+    const h = box.offsetHeight - 16;
+    bar.style.top = `${box.offsetTop + 8}px`;
+    bar.style.height = `${h}px`;
+    const th = Math.max(24, h * box.clientHeight / box.scrollHeight);
+    thumb.style.height = `${th}px`;
+    thumb.style.top = `${(h - th) * Math.min(1, box.scrollTop / max)}px`;
+  };
+  box.addEventListener("scroll", update);
+  new MutationObserver(update).observe(box, { childList: true });
+  new ResizeObserver(update).observe(box);
+  box.addEventListener("wheel", e => {
+    if (maxTop() <= 0) return;
+    e.preventDefault();
+    box.scrollTop += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? box.clientHeight : 1);
+  }, { passive: false });
+  let startY = null, startTop = 0, dragged = false;
+  box.addEventListener("touchstart", e => { startY = e.touches[0].clientY; startTop = box.scrollTop; dragged = false; }, { passive: true });
+  box.addEventListener("touchmove", e => {
+    if (startY === null) return;
+    const d = startY - e.touches[0].clientY;
+    if (Math.abs(d) > 8) dragged = true;
+    if (dragged) { e.preventDefault(); box.scrollTop = startTop + d; }
+  }, { passive: false });
+  box.addEventListener("touchend", () => { startY = null; });
+  box.addEventListener("click", e => {          // なぞって 動かした あとの タップは ボタンを 押さない
+    if (!dragged) return;
+    dragged = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  bar.addEventListener("click", e => {
+    const r = thumb.getBoundingClientRect();
+    if (e.clientY < r.top) box.scrollTop -= box.clientHeight * 0.8;
+    else if (e.clientY > r.bottom) box.scrollTop += box.clientHeight * 0.8;
+  });
+  update();
 }
 
 function flash(target) {
