@@ -8,6 +8,7 @@ import { playSe } from "./bgm.js";
 import { FLOORS } from "./maps/index.js";
 import { state } from "./state.js";
 import { TEX_GEN, OVERLAY_GEN, DECAL_GEN, BASE_KINDS, OVERLAY_KINDS, DECAL_KINDS, TINTED_OVERLAYS, tintColors, tinted, compose } from "./dungeontex.js";
+import { loadAnimWebp, frameAt } from "./animwebp.js";
 
 const NONE = 0, WALL = 1, DOOR = 2, LOCKED = 3, ONEWAY = 4, GATE = 5;
 // 格子戸：壁の 位置に #。鉄の 格子だけの 戸で、閉まっていても 向こうが 見える。開くと 天井へ 上がって 通れる
@@ -162,8 +163,43 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     return { tex, own };
   }
   let curArt = null;
+  /* 動く 絵（アニメーション WebP）：壁・床・天井と 格子戸・階段・床の しかけの 専用の 絵が 動く WebP なら、コマに 分けて tick で 貼りかえる。
+     扉・鍵の 扉・レバー・文字の 板は 壁の 最初の コマに 重ねた まま（動かない）。js/animwebp.js */
+  let anims = [];                                      // 今の 階で 動いて いる 絵 { tex, canvas, anim, cur }
+  const animCache = new Map();                         // url → Promise（今の 階の ぶんだけ 覚える）
+  function startAnims(m) {
+    for (const [url, p] of animCache) if (!url.includes(`/${m.id}.webp`)) { p.then(a => a?.frames.forEach(f => f.close())); animCache.delete(url); }
+    const art = curArt;
+    for (const k of [...BASE_KINDS, ...DECAL_KINDS]) {
+      if (!art.own[k]) continue;
+      const url = `img/${k}/${m.id}.webp`;
+      if (!animCache.has(url)) animCache.set(url, loadAnimWebp(url));
+      animCache.get(url).then(anim => {
+        if (!anim || curArt !== art || map !== m) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = anim.width; canvas.height = anim.height;
+        const tex = art.tex[k];
+        tex.image = canvas;
+        anims.push({ tex, canvas, anim, cur: -1 });
+      });
+    }
+  }
+  function stepAnims() {
+    if (!anims.length) return;
+    const now = performance.now();
+    for (const a of anims) {
+      const i = frameAt(a.anim, now);
+      if (i === a.cur) continue;
+      a.cur = i;
+      const g = a.canvas.getContext("2d");
+      g.clearRect(0, 0, a.canvas.width, a.canvas.height);
+      g.drawImage(a.anim.frames[i], 0, 0);
+      a.tex.needsUpdate = true;
+    }
+  }
   function applyArt(art) {
     if (curArt) for (const t of Object.values(curArt.tex)) t.dispose();   // 前の 階の 絵は 画面の 記憶から 消す
+    anims = [];
     curArt = art;
     const decalMats = { gate: [trapMats.gate], elevator: [trapMats.elevator], damage: [trapMats.damage], message: [trapMats.message],
                         stairs_down: [stairMats.down], stairs_up: [stairMats.top, stairMats.front] };
@@ -175,10 +211,12 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     const known = foundReady.get(m.id);
     applyArt(buildArt(m, known ?? codeFound));
     setTint(m);
-    if (!known) findFloorArt(m).then(found => {
+    if (known) startAnims(m);
+    else findFloorArt(m).then(found => {
       if (map !== m) return;
       applyArt(buildArt(m, found));
       setTint(m);
+      startAnims(m);
     });
     if (!preloaded) { preloaded = true; for (const f of FLOORS) findFloorArt(f); }   // ほかの 階の 絵も 先に 読んでおく
   }
@@ -769,6 +807,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       }
     }
     keepChestsAhead();
+    stepAnims();                                       // 動く 絵（5階の 光の 点滅 など）
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(tick);

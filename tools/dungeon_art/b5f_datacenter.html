@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>5階 データセンターの 絵（光が 点滅する WebP）</title>
+<!--
+  5階（サーバールーム）の 床・壁・天井・扉の 絵を コードで 描く ページ。
+    床：明るい 灰色の 床パネル。左右の 端（マスの さかい目）と 中央に、電源が 通う 光の 波線（流れる 光と 点滅）
+    壁：白い パネルの 壁。中央より 上に、少し 間を あけて 2本の 光の ライン（点滅して 光が 流れる）
+    天井：灰色の パネルに LED の 照明。ゆっくり 明るく なったり 暗く なったり
+    扉：アルミの 自動ドア（背景 透明。ゲームが 壁の 絵に 重ねる。動かない 絵）
+    鍵の 扉：同じ 自動ドアに 赤い「LOCK」の 表示と 赤い ランプ（img/lock/b5f.webp。動かない 絵）
+    スイッチ：配電盤の ナイフスイッチ（switch_up ＝ ON、switch_down ＝ OFF。動かない 絵）
+    格子戸：前の 鉄格子（img/gate/b5f_back.webp）に 電気が 流れる（バチバチ 動く）
+  開くと 動く 見本が 出る。
+  本番の 絵を 作るとき：python tools/dungeon_art/make_b5f_datacenter.py
+    （ヘッドレスの Edge で この ページを ?dump で 開き、コマを 取り出して アニメーション WebP に まとめる）
+  絵を 変えたい ときは 下の drawFloor・drawWall・drawCeil・drawDoor を 直す。
+-->
+<style>
+  body { margin: 0; padding: 12px; background: #111; color: #ddd; font: 14px sans-serif; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; }
+  canvas { width: 256px; height: 256px; image-rendering: auto; background: #333; }
+  figcaption { margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">5階 データセンターの 絵（見本。動いて いるのが そのまま WebP の コマに なる）</h1>
+<div class="row" id="row"></div>
+<script>
+const S = 512;
+const TAU = Math.PI * 2;
+
+/* ---------- コマの 数と 1コマの 長さ（ミリ秒）。t は 0〜1 で 1周 ---------- */
+const ANIMS = {
+  floor: { frames: 16, ms: 100, q: 0.8, draw: drawFloor },    // 1.6秒で 1周（q：WebP の 画質。床は 細かいので 少し 下げて 軽く）
+  wall:  { frames: 16, ms: 100, q: 0.9, draw: drawWall },     // 1.6秒で 1周
+  ceil:  { frames: 16, ms: 200, q: 0.9, draw: drawCeil },     // 3.2秒で 1周（ゆっくり）
+  gate:  { frames: 12, ms: 70, q: 0.9, draw: drawGate },      // 格子戸に 電気（バチバチ。0.84秒で 1周）
+};
+const STATIC = { door: g => drawDoor(g, false), lock: g => drawDoor(g, true),   // lock：鍵の かかった 扉（赤い LOCK と 赤い ランプ）
+                 switch_up: g => drawSwitch(g, true), switch_down: g => drawSwitch(g, false) };   // 配電盤の ナイフスイッチ（up ＝ ON・まだ、down ＝ OFF・作動ずみ）
+
+/* ---------- 道具 ---------- */
+// 同じ 結果に なる 乱数（作り直しても 同じ 絵）
+function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
+// 薄暗さ（暴走した 藍が 電気を たくさん 使って いる ので 5階は 少し 暗い）：床・壁・天井の 面に 重ねる 暗い 色の 濃さ
+const DIM = 0.45;
+const dim = g => { g.fillStyle = `rgba(12, 18, 30, ${DIM})`; g.fillRect(0, 0, S, S); };
+const glowColor = a => `rgba(70, 225, 255, ${a})`;      // 光の 色（青白い シアン）
+const coreColor = a => `rgba(225, 252, 255, ${a})`;     // 光の 芯（ほぼ 白）
+// 0〜1 の 点滅の 強さ：cos の 波を 少し 角ばらせて「チカッ」と させる
+const blink = (t, phase = 0) => { const c = 0.5 + 0.5 * Math.cos(TAU * (t + phase)); return 0.35 + 0.65 * c ** 2; };
+
+/** 床パネル 1枚（左上 x,y・一辺 n）：面・ふち・ネジ */
+function panel(g, x, y, n, face, light, dark) {
+  g.fillStyle = face; g.fillRect(x, y, n, n);
+  const gr = g.createLinearGradient(x, y, x + n, y + n);
+  gr.addColorStop(0, "rgba(255,255,255,.10)"); gr.addColorStop(1, "rgba(0,0,0,.08)");
+  g.fillStyle = gr; g.fillRect(x, y, n, n);
+  g.fillStyle = light; g.fillRect(x, y, n, 3); g.fillRect(x, y, 3, n);
+  g.fillStyle = dark; g.fillRect(x, y + n - 3, n, 3); g.fillRect(x + n - 3, y, 3, n);
+}
+/** 細かい ざらつき（金属・塗装の 感じ） */
+function grain(g, seed, alpha, x = 0, y = 0, w = S, h = S) {
+  const r = rng(seed);
+  for (let i = 0; i < w * h / 40; i++) {
+    g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${alpha * r()})` : `rgba(0,0,0,${alpha * r()})`;
+    g.fillRect(x + r() * w | 0, y + r() * h | 0, 1, 1);
+  }
+}
+
+/* ================= 床 =================
+   マスごとに くり返す 絵なので、光の 線は たて（左の 端・中央・右の 端）と よこ（上の 端・中央・下の 端）の 両方に 引く。
+   端の 線は マスの さかい目（x=0 と x=512）に 引くので、となりの マスと つながって 1本に なる。
+   どちらを 向いても「左右の 端と 中央」に 光の 波線が 見える */
+function drawFloor(g, t) {
+  // 床パネル 2×2（明るい 灰色）。2枚は 通気の 穴あき
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    panel(g, i * 256, j * 256, 256, "#c9cdd2", "#e4e7ea", "#9aa0a7");
+    if ((i + j) % 2 === 1) {                     // 穴あき パネル
+      g.fillStyle = "#8f959c";
+      for (let yy = 40; yy < 230; yy += 14) for (let xx = 40; xx < 230; xx += 14) {
+        g.beginPath(); g.arc(i * 256 + xx, j * 256 + yy, 3, 0, TAU); g.fill();
+      }
+    }
+  }
+  grain(g, 11, 0.05);
+  dim(g);                                         // 面を 少し 暗く（光の 線は この 後に 描くので 明るい まま）
+  // 光の 溝（暗い みぞ）→ 光の 波線
+  const lines = [];
+  for (const p of [0, 256, 512]) { lines.push({ axis: "y", at: p }); lines.push({ axis: "x", at: p }); }
+  for (const L of lines) wave(g, L, "groove");
+  const b = blink(t);
+  for (const L of lines) wave(g, L, "glow", b, t);
+}
+/** 波線：axis "y" は たてに 走る 線（x = at の まわりで 波打つ）、"x" は よこ */
+function wave(g, L, mode, b = 1, t = 0) {
+  const amp = 7, len = 128;                       // 波の 高さ・1つの 波の 長さ（512 で 割り切れる → となりの マスと つながる）
+  const pt = s => {
+    const o = amp * Math.sin(TAU * s / len);
+    return L.axis === "y" ? [L.at + o, s] : [s, L.at + o];
+  };
+  const path = () => { g.beginPath(); for (let s = -4; s <= S + 4; s += 4) { const [x, y] = pt(s); s < 0 ? g.moveTo(x, y) : g.lineTo(x, y); } };
+  g.lineCap = "round"; g.lineJoin = "round";
+  if (mode === "groove") {
+    path(); g.strokeStyle = "#6b737b"; g.lineWidth = 16; g.stroke();
+    path(); g.strokeStyle = "#454c53"; g.lineWidth = 10; g.stroke();
+    return;
+  }
+  // にじむ 光 → 線 → 芯
+  path(); g.strokeStyle = glowColor(0.22 * b); g.lineWidth = 22; g.stroke();
+  path(); g.strokeStyle = glowColor(0.55 * b); g.lineWidth = 9; g.stroke();
+  path(); g.strokeStyle = coreColor(0.5 + 0.5 * b); g.lineWidth = 3; g.stroke();
+  // 流れる 光の かたまり（電気が 通る）。1周で 1マスぶん 進む
+  for (const k of [0, 0.5]) {
+    const c = ((t + k) % 1) * S;
+    for (let d = -60; d <= 0; d += 3) {
+      const s = c + d, a = (1 + d / 60) ** 2;
+      for (const ss of [s, s - S, s + S]) {
+        if (ss < -12 || ss > S + 12) continue;
+        const [x, y] = pt(ss);
+        const gr = g.createRadialGradient(x, y, 0, x, y, 14);
+        gr.addColorStop(0, coreColor(0.9 * a)); gr.addColorStop(0.4, glowColor(0.5 * a)); gr.addColorStop(1, glowColor(0));
+        g.fillStyle = gr; g.fillRect(x - 14, y - 14, 28, 28);
+      }
+    }
+  }
+}
+
+/* ================= 壁 =================
+   白い パネルの 壁。上の ふち・下の 幅木は 濃い 灰色。中央より 上に 光の ライン 2本（間を あける）。
+   よこに ならぶ 壁と つながるように、模様は 512 で くり返す */
+function drawWall(g, t) {
+  // 白い パネル（上下 2段）
+  g.fillStyle = "#e6eaee"; g.fillRect(0, 0, S, S);
+  const gr = g.createLinearGradient(0, 0, 0, S);
+  gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(0.55, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,.10)");
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  grain(g, 21, 0.06);
+  // パネルの 目地（たて：端と 中央、よこ：ライン帯の 上下）
+  g.fillStyle = "#b9c0c7";
+  for (const x of [0, 256]) g.fillRect(x - 1, 34, 3, 430);
+  g.fillRect(0, 270, S, 3);
+  g.fillStyle = "#ffffff"; g.fillRect(2, 273, S, 2);
+  // 下の パネルの くぼみ（角の 丸い 四角）
+  for (const x of [24, 280]) roundRect(g, x, 300, 208, 140, 14, "#dde2e7", "#c3cad1", "#f7f9fa");
+  // 上の ふち（濃い 灰色）
+  g.fillStyle = "#59626b"; g.fillRect(0, 0, S, 34);
+  g.fillStyle = "#7c858e"; g.fillRect(0, 30, S, 4);
+  // 幅木と 通気の すきま
+  g.fillStyle = "#4b535b"; g.fillRect(0, 464, S, 48);
+  g.fillStyle = "#6c757e"; g.fillRect(0, 464, S, 4);
+  g.fillStyle = "#2c3238";
+  for (let x = 20; x < S; x += 32) g.fillRect(x, 482, 20, 4), g.fillRect(x, 492, 20, 4);
+  dim(g);                                         // 面を 少し 暗く（光の ラインは 明るい まま）
+  // 光の ライン 2本（中央より 上：y = 150 と 205）。溝 → 光
+  const ys = [150, 205];
+  for (const y of ys) {
+    g.fillStyle = "#9aa3ac"; g.fillRect(0, y - 11, S, 22);
+    g.fillStyle = "#3a4249"; g.fillRect(0, y - 7, S, 14);
+  }
+  ys.forEach((y, i) => strip(g, y, blink(t, i * 0.5), t, i));
+}
+/** 壁の 光の ライン（よこ）。b：点滅の 強さ、i：何本め（光の 流れる 向きを 変える） */
+function strip(g, y, b, t, i) {
+  const gr = g.createLinearGradient(0, y - 16, 0, y + 16);
+  gr.addColorStop(0, glowColor(0)); gr.addColorStop(0.5, glowColor(0.45 * b)); gr.addColorStop(1, glowColor(0));
+  g.fillStyle = gr; g.fillRect(0, y - 16, S, 32);
+  g.fillStyle = glowColor(0.75 * b); g.fillRect(0, y - 4, S, 8);
+  g.fillStyle = coreColor(0.45 + 0.55 * b); g.fillRect(0, y - 1.5, S, 3);
+  // 流れる 光（1本めは 右へ、2本めは 左へ）
+  const c = (i === 0 ? t : 1 - t) * S;
+  for (const cc of [c, c - S, c + S]) {
+    const h = g.createRadialGradient(cc, y, 0, cc, y, 70);
+    h.addColorStop(0, coreColor(0.85)); h.addColorStop(0.25, glowColor(0.55)); h.addColorStop(1, glowColor(0));
+    g.fillStyle = h; g.fillRect(cc - 70, y - 18, 140, 36);
+  }
+}
+function roundRect(g, x, y, w, h, r, face, dark, light) {
+  const p = () => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  p(); g.fillStyle = face; g.fill();
+  p(); g.strokeStyle = dark; g.lineWidth = 3; g.stroke();
+  g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, r - 2); g.strokeStyle = light; g.lineWidth = 1.5; g.stroke();
+}
+
+/* ================= 天井 =================
+   灰色の パネル 4×4。まん中に 長い LED の 照明（マスごとに 1つ → 一定の 間隔で ならぶ）。
+   明るさは ゆっくり 上がったり 下がったり（3.2秒で 1周） */
+function drawCeil(g, t) {
+  g.fillStyle = "#a9afb6"; g.fillRect(0, 0, S, S);
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) panel(g, i * 128, j * 128, 128, "#a9afb6", "#c0c5cb", "#80868d");
+  grain(g, 31, 0.08);
+  dim(g);
+  const k = 0.5 - 0.5 * Math.cos(TAU * t);            // 0〜1（なめらかに）
+  const L = 0.3 + 0.55 * k;                              // 明るさ
+  // 照明の まわりの 明るさ（天井が 照らされる）
+  const halo = g.createRadialGradient(256, 256, 40, 256, 256, 300);
+  halo.addColorStop(0, `rgba(220, 245, 255, ${0.55 * L})`); halo.addColorStop(1, "rgba(220, 245, 255, 0)");
+  g.fillStyle = halo; g.fillRect(0, 0, S, S);
+  // 照明の 枠 → 光る 板
+  const x = 96, y = 206, w = 320, h = 100;
+  g.fillStyle = "#5d646c"; g.beginPath(); g.roundRect(x - 10, y - 10, w + 20, h + 20, 12); g.fill();
+  g.fillStyle = "#3a4047"; g.beginPath(); g.roundRect(x - 4, y - 4, w + 8, h + 8, 8); g.fill();
+  const lite = g.createLinearGradient(0, y, 0, y + h);
+  const v = Math.round(150 + 105 * L);
+  lite.addColorStop(0, `rgb(${v - 20}, ${v}, ${v})`); lite.addColorStop(0.5, `rgb(${v}, ${v}, ${v})`); lite.addColorStop(1, `rgb(${v - 20}, ${v}, ${v})`);
+  g.fillStyle = lite; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill();
+  // LED の つぶ（すじ）
+  g.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * L})`;
+  for (let i = 0; i < 2; i++) g.fillRect(x + 12, y + 30 + i * 38, w - 24, 4);
+  // 四すみの 小さな 表示灯（青）
+  for (const [cx, cy] of [[64, 64], [448, 64], [64, 448], [448, 448]]) {
+    const d = g.createRadialGradient(cx, cy, 0, cx, cy, 14);
+    d.addColorStop(0, coreColor(0.9 * L)); d.addColorStop(0.4, glowColor(0.6 * L)); d.addColorStop(1, glowColor(0));
+    g.fillStyle = d; g.fillRect(cx - 14, cy - 14, 28, 28);
+  }
+}
+
+/* ================= 扉（アルミの 自動ドア。背景 透明） =================
+   locked：鍵の かかった 扉（上の 光の 帯と ランプが 赤、まん中に 赤い「LOCK」の 表示） */
+function drawDoor(g, locked = false) {
+  const lit = locked ? a => `rgba(255, 60, 50, ${a})` : glowColor;                 // 光の 帯の 色
+  const litCore = locked ? a => `rgba(255, 215, 205, ${a})` : coreColor;
+  const fx = 76, fy = 44, fw = 360, fh = S - fy;      // 枠の 外側
+  // 枠（濃い 灰色の 金属）
+  g.fillStyle = "#4a5259"; g.beginPath(); g.roundRect(fx, fy, fw, fh + 20, [18, 18, 0, 0]); g.fill();
+  g.fillStyle = "#6b747d"; g.beginPath(); g.roundRect(fx + 6, fy + 6, fw - 12, fh + 20, [14, 14, 0, 0]); g.fill();
+  // 上の 光の 帯（青）と 表示灯（緑）
+  g.fillStyle = "#2b3137"; g.fillRect(fx + 22, fy + 16, fw - 44, 14);
+  const bar = g.createLinearGradient(0, fy + 16, 0, fy + 30);
+  bar.addColorStop(0, lit(0.3)); bar.addColorStop(0.5, litCore(0.95)); bar.addColorStop(1, lit(0.3));
+  g.fillStyle = bar; g.fillRect(fx + 30, fy + 20, fw - 60, 6);
+  // 表示灯：ふつうは 緑 1つ、鍵の 扉は 赤 2つ（大きめ）
+  for (const cx of locked ? [228, 284] : [256]) {
+    const r = locked ? 16 : 12;
+    const lamp = g.createRadialGradient(cx, fy + 46, 0, cx, fy + 46, r);
+    if (locked) { lamp.addColorStop(0, "rgba(255,225,215,1)"); lamp.addColorStop(0.4, "rgba(255,50,40,.95)"); lamp.addColorStop(1, "rgba(255,50,40,0)"); }
+    else { lamp.addColorStop(0, "rgba(220,255,220,1)"); lamp.addColorStop(0.4, "rgba(80,240,120,.9)"); lamp.addColorStop(1, "rgba(80,240,120,0)"); }
+    g.fillStyle = lamp; g.fillRect(cx - r, fy + 46 - r, r * 2, r * 2);
+  }
+  // 左右の 戸（アルミ：へアライン の 銀色）
+  const top = fy + 62, bottom = S;
+  for (const [x0, x1] of [[fx + 20, 254], [258, fx + fw - 20]]) {
+    const w = x1 - x0;
+    const al = g.createLinearGradient(x0, 0, x1, 0);
+    al.addColorStop(0, "#9ea6ae"); al.addColorStop(0.35, "#d9dee3"); al.addColorStop(0.6, "#c3c9cf"); al.addColorStop(1, "#8f979f");
+    g.fillStyle = al; g.fillRect(x0, top, w, bottom - top);
+    const r = rng(x0);
+    for (let y = top; y < bottom; y += 2) { g.fillStyle = `rgba(255,255,255,${0.10 * r()})`; g.fillRect(x0, y, w, 1); }
+    // たての 細い 窓（暗い ガラス）
+    const wx = x0 + (x0 < 256 ? w - 58 : 30), wy = top + 60;
+    g.fillStyle = "#59626b"; g.beginPath(); g.roundRect(wx - 3, wy - 3, 34, 166, 8); g.fill();
+    const gl = g.createLinearGradient(wx, wy, wx + 28, wy + 160);
+    gl.addColorStop(0, "#1c2630"); gl.addColorStop(0.5, "#2f4252"); gl.addColorStop(1, "#141b22");
+    g.fillStyle = gl; g.beginPath(); g.roundRect(wx, wy, 28, 160, 6); g.fill();
+    g.fillStyle = "rgba(200,240,255,.25)"; g.fillRect(wx + 5, wy + 8, 3, 70);
+    // 下の よこ みぞ
+    g.fillStyle = "rgba(60,68,76,.55)";
+    for (const yy of [top + 300, top + 312]) g.fillRect(x0 + 10, yy, w - 20, 3);
+    // 戸の ふち
+    g.strokeStyle = "rgba(70,78,86,.8)"; g.lineWidth = 2; g.strokeRect(x0 + 1, top + 1, w - 2, bottom - top);
+  }
+  // まん中の 合わせ目
+  g.fillStyle = "#2b3137"; g.fillRect(254, top, 4, bottom - top);
+  if (locked) lockPanel(g, top + 222);
+}
+/** 鍵の 扉の まん中の 表示板：黒い 板に 赤く 光る「LOCK」（y：板の 上の はし） */
+function lockPanel(g, y) {
+  const x = 156, w = 200, h = 64;
+  g.fillStyle = "#3b4249"; g.beginPath(); g.roundRect(x - 6, y - 6, w + 12, h + 12, 12); g.fill();
+  g.fillStyle = "#0d0f12"; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill();
+  const glow = g.createRadialGradient(256, y + h / 2, 10, 256, y + h / 2, 110);
+  glow.addColorStop(0, "rgba(255,40,30,.35)"); glow.addColorStop(1, "rgba(255,40,30,0)");
+  g.fillStyle = glow; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill();
+  g.font = "bold 44px 'Segoe UI', Arial, sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  if ("letterSpacing" in g) g.letterSpacing = "6px";
+  g.shadowColor = "rgba(255,40,30,.95)"; g.shadowBlur = 14;
+  g.fillStyle = "#ff3b2f"; g.fillText("LOCK", 259, y + h / 2 + 2);
+  g.shadowBlur = 0;
+  g.fillStyle = "rgba(255,200,190,.85)"; g.fillText("LOCK", 259, y + h / 2 + 2);
+  g.fillStyle = "#ff3b2f"; g.globalAlpha = 0.55; g.fillText("LOCK", 259, y + h / 2 + 2); g.globalAlpha = 1;
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+  // すみの 小さな 赤い 点（表示板の 電源）
+  g.fillStyle = "#ff3b2f";
+  for (const cx of [x + 10, x + w - 10]) { g.beginPath(); g.arc(cx, y + 10, 3, 0, TAU); g.fill(); }
+}
+
+/* ================= 配電盤の ナイフスイッチ（背景 透明。壁の 絵に 重なる） =================
+   on：刃が 上の 受け金具に 入って いる（電気が 通る）。off：刃を 下へ 倒した（電源 OFF）。
+   刃は 左右 2本の 銅の 板。まん中の 横の 棒に 赤い 握りが ついて いて、それを 持って 上げ下げ する。
+   下の drawSwitchBody は 大きく 描いて ある。SWITCH_SCALE の 大きさに 縮めて 壁の まん中に 置く（ケーブルは 上の はしまで のびる） */
+const SWITCH_SCALE = 0.5;
+function drawSwitch(g, on) {
+  g.save();
+  g.translate(256, 256); g.scale(SWITCH_SCALE, SWITCH_SCALE); g.translate(-256, -250);   // 箱の まん中（256, 250）を 絵の まん中へ
+  drawSwitchBody(g, on);
+  g.restore();
+}
+function drawSwitchBody(g, on) {
+  const bx = 136, by = 40, bw = 240, bh = 420;          // 配電盤の 箱
+  // 上へ のびる 太い ケーブル 2本
+  for (const x of [214, 298]) {
+    const top = 250 - 256 / SWITCH_SCALE;              // 縮めた ときに 絵の 上の はしに なる 高さ
+    g.fillStyle = "#1d2125"; g.fillRect(x - 9, top, 18, by + 4 - top);
+    g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(x - 5, top, 3, by + 4 - top);
+  }
+  // 箱（灰色の 鉄）
+  g.fillStyle = "#3e464e"; g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.fill();
+  const gr = g.createLinearGradient(bx, 0, bx + bw, 0);
+  gr.addColorStop(0, "#8b949c"); gr.addColorStop(0.5, "#aab2b9"); gr.addColorStop(1, "#7f8890");
+  g.fillStyle = gr; g.beginPath(); g.roundRect(bx + 6, by + 6, bw - 12, bh - 12, 9); g.fill();
+  for (const [x, y] of [[bx + 18, by + 18], [bx + bw - 18, by + 18], [bx + 18, by + bh - 18], [bx + bw - 18, by + bh - 18]]) {
+    g.fillStyle = "#59626a"; g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fill();
+    g.fillStyle = "#c8ced3"; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2.5, 0, TAU); g.fill();
+  }
+  // 上の 表示：ON（緑）・OFF（赤）の ランプ
+  g.fillStyle = "#23282d"; g.beginPath(); g.roundRect(bx + 40, by + 22, bw - 80, 40, 8); g.fill();
+  g.font = "bold 18px 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  const lamp = (cx, color, lit, label) => {
+    const r = g.createRadialGradient(cx, by + 42, 0, cx, by + 42, 11);
+    r.addColorStop(0, lit ? "#fff" : color[1]); r.addColorStop(0.5, lit ? color[0] : color[1]); r.addColorStop(1, color[1]);
+    g.fillStyle = r; g.beginPath(); g.arc(cx, by + 42, 9, 0, TAU); g.fill();
+    if (lit) { g.shadowColor = color[0]; g.shadowBlur = 12; g.beginPath(); g.arc(cx, by + 42, 6, 0, TAU); g.fill(); g.shadowBlur = 0; }
+    g.fillStyle = lit ? color[0] : "#69727a"; g.fillText(label, cx + 30, by + 43);
+  };
+  lamp(bx + 62, ["#45f07a", "#1f4a2c"], on, "ON");
+  lamp(bx + 142, ["#ff4636", "#4c1f1c"], !on, "OFF");
+  // 黄色と 黒の 注意の 札（稲妻）
+  const wy = by + bh - 58;
+  g.fillStyle = "#f2c230"; g.beginPath(); g.roundRect(bx + 70, wy, bw - 140, 36, 5); g.fill();
+  g.save(); g.beginPath(); g.roundRect(bx + 70, wy, bw - 140, 36, 5); g.clip();
+  g.fillStyle = "#1c1c1c";
+  for (let x = bx + 40; x < bx + bw; x += 22) { g.beginPath(); g.moveTo(x, wy + 36); g.lineTo(x + 10, wy + 36); g.lineTo(x + 22, wy + 28); g.lineTo(x + 12, wy + 28); g.fill(); }
+  g.restore();
+  g.fillStyle = "#1c1c1c";
+  g.beginPath(); g.moveTo(262, wy + 3); g.lineTo(246, wy + 17); g.lineTo(256, wy + 17); g.lineTo(249, wy + 27); g.lineTo(267, wy + 12); g.lineTo(257, wy + 12); g.closePath(); g.fill();
+  // 台（黒い 石の 絶縁板）
+  const px = bx + 40, py = by + 78, pw = bw - 80, ph = 266;
+  g.fillStyle = "#15191c"; g.beginPath(); g.roundRect(px, py, pw, ph, 6); g.fill();
+  g.fillStyle = "#262c31"; g.beginPath(); g.roundRect(px + 4, py + 4, pw - 8, ph - 8, 4); g.fill();
+  const jawY = py + 34, hingeY = py + 140, L = 98;     // 受け金具・ちょうつがいの 高さ、刃の 長さ
+  const xs = [222, 290];                                // 左右の 刃の 位置
+  const copper = (x, y, w, h) => {
+    const c = g.createLinearGradient(x, 0, x + w, 0);
+    c.addColorStop(0, "#9a5a2a"); c.addColorStop(0.45, "#f0b27a"); c.addColorStop(1, "#8a4d22");
+    g.fillStyle = c; g.fillRect(x, y, w, h);
+  };
+  for (const x of xs) {
+    // 受け金具（上。2枚の 銅の 板で はさむ）と 白い がいし
+    g.fillStyle = "#d8d2c4"; g.beginPath(); g.roundRect(x - 18, jawY - 24, 36, 16, 4); g.fill();
+    copper(x - 13, jawY - 12, 6, 34); copper(x + 7, jawY - 12, 6, 34);
+    // ちょうつがい（下）
+    g.fillStyle = "#d8d2c4"; g.beginPath(); g.roundRect(x - 18, hingeY + 8, 36, 16, 4); g.fill();
+    copper(x - 13, hingeY - 12, 6, 24); copper(x + 7, hingeY - 12, 6, 24);
+    g.fillStyle = "#5b3a1e"; g.beginPath(); g.arc(x, hingeY, 6, 0, TAU); g.fill();
+    g.fillStyle = "#e9b98a"; g.beginPath(); g.arc(x - 1.5, hingeY - 1.5, 2.5, 0, TAU); g.fill();
+  }
+  // 刃（ON：上の 受け金具まで、OFF：下へ）と まん中の 握り
+  const tipY = on ? hingeY - L : hingeY + L;
+  for (const x of xs) {
+    const y0 = Math.min(hingeY, tipY), y1 = Math.max(hingeY, tipY);
+    g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x - 5 + 4, y0 + 4, 10, y1 - y0);
+    copper(x - 5, y0, 10, y1 - y0);
+  }
+  for (const x of xs) {  // ちょうつがいの ピンは 刃の 上に 見せる
+    g.fillStyle = "#5b3a1e"; g.beginPath(); g.arc(x, hingeY, 5, 0, TAU); g.fill();
+    g.fillStyle = "#e9b98a"; g.beginPath(); g.arc(x - 1.5, hingeY - 1.5, 2, 0, TAU); g.fill();
+  }
+  const barY = on ? tipY + 18 : tipY - 18;              // 横の 棒（白い 絶縁）
+  g.fillStyle = "#e6e1d6"; g.beginPath(); g.roundRect(xs[0] - 16, barY - 7, xs[1] - xs[0] + 32, 14, 5); g.fill();
+  g.fillStyle = "#a49d8e"; g.fillRect(xs[0] - 14, barY + 3, xs[1] - xs[0] + 28, 3);
+  // 握り（赤）：手前に つき出して いる ので、ON は 少し 下、OFF は 少し 上に 見える
+  const hy = on ? barY + 10 : barY - 10;
+  const hg = g.createLinearGradient(236, 0, 276, 0);
+  hg.addColorStop(0, "#8e1a16"); hg.addColorStop(0.4, "#ff5a48"); hg.addColorStop(1, "#7a1410");
+  g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.roundRect(241, hy - 28 + 7, 40, 56, 14); g.fill();
+  g.fillStyle = hg; g.beginPath(); g.roundRect(236, hy - 28, 40, 56, 14); g.fill();
+  g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(245, hy - 20, 5, 40);
+  // ON の ときは 受け金具に 小さな 青い 光（電気が 通って いる）
+  if (on) for (const x of xs) {
+    const s = g.createRadialGradient(x, jawY, 0, x, jawY, 16);
+    s.addColorStop(0, coreColor(0.9)); s.addColorStop(0.4, glowColor(0.6)); s.addColorStop(1, glowColor(0));
+    g.fillStyle = s; g.fillRect(x - 16, jawY - 16, 32, 32);
+  }
+}
+
+/* ================= 格子戸に 電気 =================
+   前の 5階の 鉄格子（img/gate/b5f_back.webp）に、青白い 電気を 足す。
+   ゲームでは 半分より 薄い ところは 描かれない（alphaTest 0.5）ので、光は 濃いめに 描く */
+let gateImg = null, gateBars = { xs: [], ys: [] };
+async function loadGate() {
+  gateImg = new Image();
+  gateImg.src = "../../img/gate/b5f_back.webp";
+  await gateImg.decode();
+  // 格子の 棒の 位置を 絵から 探す（たての 棒：y=256 の 行、よこの 棒：たての 棒の 間の 列）
+  const c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"); g.drawImage(gateImg, 0, 0, S, S);
+  const a = g.getImageData(0, 0, S, S).data, op = (x, y) => a[(y * S + x) * 4 + 3] > 128;
+  const runs = get => { const out = []; let s = -1; for (let i = 0; i <= S; i++) { const o = i < S && get(i); if (o && s < 0) s = i; if (!o && s >= 0) { out.push((s + i - 1) / 2); s = -1; } } return out; };
+  gateBars.xs = runs(x => op(x, 256));
+  const mid = Math.round((gateBars.xs[1] + gateBars.xs[2]) / 2);
+  gateBars.ys = runs(y => op(mid, y));
+}
+function bolt(g, x0, y0, x1, y1, r, rough) {
+  const n = 7, pts = [[x0, y0]];
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    pts.push([x0 + (x1 - x0) * k + (r() - 0.5) * rough * (y1 !== y0 ? 1 : 0.4), y0 + (y1 - y0) * k + (r() - 0.5) * rough]);
+  }
+  pts.push([x1, y1]);
+  const path = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
+  g.lineCap = "round"; g.lineJoin = "round";
+  path(); g.strokeStyle = glowColor(0.75); g.lineWidth = 7; g.stroke();
+  path(); g.strokeStyle = coreColor(1); g.lineWidth = 2.5; g.stroke();
+}
+function drawGate(g, t) {
+  const fi = Math.round(t * ANIMS.gate.frames);
+  const r = rng(1000 + fi * 7919);
+  g.drawImage(gateImg, 0, 0, S, S);
+  // 棒が 青く 光る（強さは コマごとに ちらつく）
+  g.save(); g.globalCompositeOperation = "source-atop";
+  g.fillStyle = glowColor(0.1 + 0.15 * r()); g.fillRect(0, 0, S, S);
+  g.restore();
+  const { xs, ys } = gateBars;
+  // 棒の 上を 走る 光（たての 棒の 何本かに）
+  for (const x of xs) {
+    if (r() < 0.45) continue;
+    const y = r() * S, len = 40 + r() * 90;
+    g.fillStyle = coreColor(0.9); g.fillRect(x - 1.5, y, 3, len);
+    g.fillStyle = glowColor(0.7); g.fillRect(x - 4, y + 6, 8, len - 12);
+  }
+  // となりの 棒の 間に とぶ 稲妻（2〜4本）
+  const n = 3 + Math.floor(r() * 4);
+  for (let i = 0; i < n && xs.length > 1; i++) {
+    const j = Math.floor(r() * (xs.length - 1)), y = 30 + r() * (S - 60);
+    bolt(g, xs[j], y, xs[j + 1], y + (r() - 0.5) * 30, r, 26);
+  }
+  // たまに たての 長い 稲妻（棒に そって）
+  if (r() < 0.5 && xs.length) {
+    const x = xs[Math.floor(r() * xs.length)], y = r() * 300;
+    bolt(g, x, y, x + (r() - 0.5) * 20, y + 120 + r() * 80, r, 22);
+  }
+  // 棒が 交わる ところの 火花
+  for (let i = 0; i < 4 && ys.length; i++) {
+    const x = xs[Math.floor(r() * xs.length)], y = ys[Math.floor(r() * ys.length)];
+    const s = g.createRadialGradient(x, y, 0, x, y, 12);
+    s.addColorStop(0, coreColor(1)); s.addColorStop(0.5, glowColor(0.85)); s.addColorStop(1, glowColor(0));
+    g.fillStyle = s; g.fillRect(x - 12, y - 12, 24, 24);
+  }
+}
+
+/* ================= 見本と 取り出し ================= */
+const dump = location.search.includes("dump");
+const row = document.getElementById("row");
+function canvasOf(draw, t) {
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d");
+  draw(g, t);
+  return c;
+}
+(async () => {
+await loadGate();
+if (dump) {
+  // コマを webp に して <pre> に 書き出す（make_b5f_datacenter.py が 読む）
+  const out = [];
+  for (const [kind, a] of Object.entries(ANIMS)) {
+    for (let i = 0; i < a.frames; i++) {
+      const url = canvasOf(a.draw, i / a.frames).toDataURL("image/webp", a.q);
+      out.push(`<pre hidden data-id="${kind}" data-i="${i}" data-ms="${a.ms}">${url}</pre>`);
+    }
+  }
+  for (const [kind, draw] of Object.entries(STATIC)) {
+    const url = canvasOf(draw).toDataURL("image/webp", 1);   // 扉・スイッチは 劣化なし（1コマ）
+    out.push(`<pre hidden data-id="${kind}" data-i="0" data-ms="0">${url}</pre>`);
+  }
+  document.body.insertAdjacentHTML("beforeend", out.join(""));
+} else {
+  // 動く 見本
+  const live = [];
+  for (const [kind, a] of Object.entries(ANIMS)) {
+    const c = document.createElement("canvas"); c.width = c.height = S;
+    const f = document.createElement("figure"); f.append(c, Object.assign(document.createElement("figcaption"), { textContent: `${kind}（${a.frames}コマ × ${a.ms}ms）` }));
+    row.append(f);
+    live.push({ c, a });
+  }
+  for (const [kind, draw] of Object.entries(STATIC)) {
+    const c = canvasOf(draw);
+    const f = document.createElement("figure"); f.append(c, Object.assign(document.createElement("figcaption"), { textContent: `${kind}（動かない）` }));
+    row.append(f);
+  }
+  const loop = now => {
+    for (const { c, a } of live) {
+      const i = Math.floor(now / a.ms) % a.frames;
+      const g = c.getContext("2d"); g.clearRect(0, 0, S, S); a.draw(g, i / a.frames);
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+})();
+</script>
+</body>
+</html>

@@ -164,9 +164,20 @@
   ・壁・床・天井は 1マスに 1枚ずつ くり返し 貼る。上下左右が つながる 絵に すると 継ぎ目が 目立たない
   ・形式：WebP（劣化なし で 保存すると ドット絵が にじまない）
 
+■ 動く 絵（アニメーション WebP。2026-12-17）
+  ・壁・床・天井（img/wall・floor・ceil/{階の id}.webp）と 格子戸・階段・床の しかけ（gate・stairs_down・stairs_up・elevator・damage・message）は、アニメーション WebP を 置くと 動く。
+    ゲームが ファイルを コマに 分けて（js/animwebp.js）、コマの 長さどおりに 貼りかえる（js/dungeon.js の startAnims・stepAnims）
+  ・扉・鍵の 扉・スイッチ・文字の 板は、壁の 最初の コマに 重ねた まま 動かない
+  ・コマが 多い・大きいと 重く なる（1コマ 512×512 で 約 1MB の 記憶を 使う。今は 1つの 絵 16コマまで に している）
+  ・5階（サーバールーム）は データセンターの 絵（白い 壁・明るい 灰色の 床・アルミの 自動ドア・光の 点滅。鍵の 扉は 赤い LOCK と 赤い ランプ、スイッチは 配電盤の ナイフスイッチ（ON→OFF）、格子戸は 電気が バチバチ 流れる 動く 絵）
+      作り直し：python tools/dungeon_art/make_b5f_datacenter.py（格子戸は 前の 鉄格子 img/gate/b5f_back.webp に 電気を 足して 作る ので、b5f_back.webp は 消さない）
+        薄暗さは b5f_datacenter.html の DIM（0 で 暗く しない）、スイッチの 大きさは SWITCH_SCALE（1 で 壁 いっぱい）
+        （絵は tools/dungeon_art/b5f_datacenter.html が 描く。ブラウザで 開くと 動く 見本が 出る。Chrome か Edge を ヘッドレスで 使う）
+      前の 5階の 絵：img/wall・floor・ceil・door・lock・switch_up・switch_down・gate/b5f_back.webp（もどす ときは b5f.webp に 上書きする）
+
 ■ 見本を 作り直す（新しい 階を 足したとき など）
     python tools/dungeon_art/make_webp.py          まだ ない ものだけ 作る
-    python tools/dungeon_art/make_webp.py --force  ぜんぶ 作り直す（差し替えた 本番の 絵も 上書きされる ので 注意）
+    python tools/dungeon_art/make_webp.py --force  ぜんぶ 作り直す（差し替えた 本番の 絵も 上書きされる ので 注意。5階の データセンターの 絵も 消える）
   ・Edge（ヘッドレス）が 動かない ときは、ブラウザで
     http://localhost:8770/tools/dungeon_art/make_webp.html を 開き、絵の 下の 名前を 押して 保存し、
     img/{種類}/ に 置く（名前の 「種類/」の 部分が フォルダ）
