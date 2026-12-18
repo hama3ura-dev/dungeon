@@ -74,6 +74,7 @@ button:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
 }
 #msg {
   position: absolute; left: 10px; right: 10px; bottom: 10px; text-align: center;
+  z-index: 3; color: #fff;               /* 3D（ダークゾーンの 真っ暗・あかりの 65% の 黒も）より 前に、白い 文字で */
   background: rgba(11, 10, 9, .8); border: 1px solid var(--line); padding: 6px 10px; border-radius: 4px;
   opacity: 0; transition: opacity .25s; pointer-events: none;
   white-space: pre-line;                 /* メッセージの 床・壁の 文は \n で 改行できる */

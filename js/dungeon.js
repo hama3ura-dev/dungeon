@@ -20,6 +20,7 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];          // 北 東 南 西
 const DIR_NAME = ["北", "東", "南", "西"];
 // 地図の 記号：'-' '|' 壁 / 'D' 扉 / 'L' 鍵の かかった 扉（その階の 鍵で 開く）
 // H は すり抜ける 壁（Hidden）：見た目も ぶつかり方も 壁と 同じ あつかいで、loadMap で 通れる 辺に 登録する
+//   あかり（ほしあかり・ランタン）が あると 壁が ない ように 見える（片方からだけ 通れる 壁は 通れる 側から だけ）
 // $ は 壁の スイッチ：壁と 同じく 通れない。レバーの 絵が ある 側から 進むと main.js の onSwitch が 呼ばれる
 // m は メッセージの 壁：壁と 同じく 通れない。文字の 板が ある 側から 進むと 各階の messages の 文が 出る
 const edgeType = ch => (ch === "-" || ch === "|" || ch === "H" || ch === "$" || ch === "m") ? WALL : ch === "D" ? DOOR : ch === "L" ? LOCKED
@@ -33,7 +34,8 @@ const CELL_OK = /^[ SGEPZRMWX>@a-z]$/;
 const EDGE_OK = /^[ \-|DLH#$m^>v<]$/;
 // マスの 記号：a〜z は 宝箱（中身は 各階の chests に書く）、R は 玄室（main.js が 戦闘を 起こす。見た目は ふつうの 床）
 //   E エレベーター（床に 金属の 台）／ P ダメージ床（床に 色の ついた 絵。色は 各階の damageFloor.color）
-//   Z ダークゾーン（外からは 黒い かたまり。中に いると 何も 見えず、オートマップにも 残らない）
+//   Z ダークゾーン（外からは 黒い かたまり。中に いると 何も 見えず、オートマップにも 残らない。
+//     あかり（ほしあかり・ランタン）が あれば 中では 3Dの 画面 ぜんたいが 65% の 黒で 見え、灰色の 枠が 出る。外からは 黒い まま）
 //   M メッセージの 床（床に 白い 枠。乗ると 各階の messages の 文が 出る。main.js の onMoved）
 //   X 岩（マス まるごと 壁）。となりの 通路との 間は 壁の 文字が なくても 壁に なる（loadMap の sealRock）。
 //     扉や ワープで 中に 入ると main.js が「いしのなかにいる」→ 全滅
@@ -56,6 +58,14 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   scene.background = new THREE.Color(0x000000);
   scene.fog = new THREE.Fog(0x000000, 0.6, 4.2);
   const camera = new THREE.PerspectiveCamera(75, 1, 0.02, 50);
+  // ダークゾーンの 中で あかりが ある ときに 3Dの 画面 ぜんたいに かぶせる 黒（65%）。カメラの すぐ 前に 置く 板
+  const darkVeil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.65, depthTest: false, depthWrite: false, fog: false }));
+  darkVeil.position.z = -0.05;
+  darkVeil.renderOrder = 999;
+  darkVeil.visible = false;
+  camera.add(darkVeil);
+  scene.add(camera);
   // 目の 位置：マスの まんなかより 少し うしろ（向いている 方の 反対）に 下げる。
   // まんなかだと 目の前の 壁まで 0.5マスで、スマホでは 画面が 壁で いっぱいに なるため
   const EYE_BACK = 0.2;
@@ -245,6 +255,12 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   //   エレベーター・ダメージ床・メッセージの 床・格子戸の 絵は 階ごと（img/{種類}/{階の id}.webp。showArt で 貼る）
   trapMats.message = floorDecal();
   const darkGeo = new THREE.BoxGeometry(1, 1, 1);
+  // あかり（ほしあかり・ランタン）が あって ダークゾーンの 中に いる とき：黒い かたまりは 消して 灰色の 枠だけ 出し、
+  //   3Dの 画面 ぜんたいに 65% の 黒（darkVeil）を かぶせる。外から 見る ときは あかりが あっても ふつうの 黒い かたまりの まま
+  const darkEdgeGeo = new THREE.EdgesGeometry(darkGeo);
+  const darkEdgeMat = new THREE.LineBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.55 });
+  // あかりが ある ときの すり抜ける 壁：壁が ない ように 見せる（片方からだけ 通れる 壁は 通れる 側の 面だけ 消す）
+  const hiddenFace = new THREE.MeshBasicMaterial({ visible: false });
   // 格子戸：格子の ところだけ 絵が ある 透明な 板（両面。背景 透明の 絵）
   trapMats.gate = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   const gateGeo = new THREE.PlaneGeometry(1, 1);
@@ -286,6 +302,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   let locked = true;                 // この階の 鍵を 持っていない か（鍵の 扉を 通れるか の 判定だけに 使う）
   let chestMeshes = {}, openedChests = new Set();
   let secret = new Map();            // すり抜ける 壁（辺の 名前 → { x, y, d, oneWay }）
+  let wallMeshes = {}, secretMeshes = [], darkMeshes = [];   // 壁の 板（辺の 名前 → 板）・すり抜ける 壁の 板・ダークゾーンの かたまり
   let passed = new Set();            // 通った ことの ある 一方通行の 扉・すり抜ける 壁（辺の 名前。オートマップに 出す）
   let gateMeshes = {}, gatesOpen = new Set();   // 格子戸（辺の 名前 → 板）と 開いている 格子戸
   let switchDefs = new Map(), switchMeshes = {}, switchesOn = new Set();   // 壁の スイッチ（辺の 名前 → 決まり）・板・おろした スイッチ
@@ -485,7 +502,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
 
     // 前の階の物を片付ける
     scene.remove(level);
-    level.traverse(o => { if (o.geometry && o.geometry !== wallGeo && o.geometry !== darkGeo && o.geometry !== gateGeo) o.geometry.dispose(); });
+    level.traverse(o => { if (o.geometry && o.geometry !== wallGeo && o.geometry !== darkGeo && o.geometry !== darkEdgeGeo && o.geometry !== gateGeo) o.geometry.dispose(); });
     level = new THREE.Group();
     scene.add(level);
 
@@ -533,6 +550,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
       if (cellAt(x, y) === "W" && !warpDefs.has(`${x},${y}`)) console.warn(`warps：(${x},${flipY(y)}) の W の 飛ぶ 先が ない`);
     gateMeshes = {};
+    wallMeshes = {};
     function addEdge(type, x, z, vertical, ch, key) {
       if (type === GATE) {
         // 格子戸：格子の 絵だけの 透明な 板。開いていれば 天井へ 上げておく
@@ -565,6 +583,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       mesh.position.set(x, 0, z);
       if (vertical) mesh.rotation.y = Math.PI / 2;
       if (ch === "$") { mesh.userData.vertical = vertical; switchMeshes[key] = mesh; paintSwitch(key); }
+      wallMeshes[key] = mesh;
       level.add(mesh);
     }
     for (let yy = 0; yy <= H; yy++) for (let x = 0; x < W; x++) {
@@ -588,6 +607,13 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       const d = DIR_KEY[s.dir];
       if (d === undefined || edge(s.x, flipY(s.y), d) !== WALL) { console.warn("secretWalls：壁の ない 場所", s); continue; }
       secret.set(edgeKey(s.x, flipY(s.y), d), { x: s.x, y: flipY(s.y), d, oneWay: !!s.oneWay });
+    }
+    // あかりで 消す 板（片方からだけ 通れる 壁は、通れる マスから 見える 面：北・西の 壁なら 面4、南・東なら 面5）
+    secretMeshes = [];
+    for (const [key, s] of secret) {
+      const mesh = wallMeshes[key];
+      if (!mesh) continue;
+      secretMeshes.push({ mesh, face: s.oneWay ? (s.d === 0 || s.d === 3 ? 4 : 5) : null, orig: mesh.material.slice() });
     }
 
     // 床と天井
@@ -616,6 +642,7 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       level.add(c);
     }
     // 床の しかけ：E エレベーター・P ダメージ床（床の 絵）、Z ダークゾーン（黒い かたまり）
+    darkMeshes = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const ch = cellAt(x, y);
       if (ch === "E" || ch === "P") {
@@ -631,6 +658,10 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
       } else if (ch === "Z") {
         const b = new THREE.Mesh(darkGeo, trapMats.dark);
         b.position.set(x, 0, y);
+        const frame = new THREE.LineSegments(darkEdgeGeo, darkEdgeMat);   // 灰色の 枠（あかりが あって 中に いる ときだけ）
+        frame.visible = false;
+        b.add(frame);
+        darkMeshes.push(b);
         level.add(b);
       }
     }
@@ -654,9 +685,20 @@ export function createDungeon({ onMoved, onPass, onSwitch, onMessage }) {
   let baseFar = 4.2, sightBonus = 0, inDark = false;
   // ダークゾーン（Z）の 中では 霧を 目の前まで 寄せて、何も 見えなく する
   function applyFog() {
+    // あかり（ほしあかりの 呪文・ほしあかりのランタン）が あれば、ダークゾーンの 中でも 3Dの 画面 ぜんたいが 65% の 黒で 見える
+    const lit = sightBonus > 0, blind = inDark && !lit;
     // 目を うしろに 下げた ぶん（EYE_BACK）霧も 遠くに して、見える マス数は 変えない
-    scene.fog.near = inDark ? 0 : 0.6 + EYE_BACK;
-    scene.fog.far = inDark ? 0.01 : baseFar + sightBonus + EYE_BACK;
+    scene.fog.near = blind ? 0 : 0.6 + EYE_BACK;
+    scene.fog.far = blind ? 0.01 : baseFar + sightBonus + EYE_BACK;
+    const see = inDark && lit;
+    for (const b of darkMeshes) b.children[0].visible = see;   // 灰色の 枠
+    trapMats.dark.visible = !see;          // 中に いる あいだは 黒い かたまりを 描かない（枠だけ）
+    darkVeil.visible = see;
+    // すり抜ける 壁：あかりが あれば 壁が ない ように 見える
+    for (const s of secretMeshes) {
+      if (s.face == null) s.mesh.visible = !lit;
+      else s.mesh.material[s.face] = lit ? hiddenFace : s.orig[s.face];
+    }
   }
   function checkDark() {
     const d = map ? cellAt(px, py) === "Z" : false;

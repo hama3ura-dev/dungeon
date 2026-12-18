@@ -176,7 +176,9 @@ function onMoved({ map: mapId, x, y, dir, moved, visited }) {
   if (cell === "X") { stoneDeath(); return; }
   // ダークゾーン（Z）：外から 入ったときに 知らせる
   const fromCell = from?.map === mapId && from.x != null ? dungeon.cellAt(from.x, from.y) : null;
-  if (cell === "Z" && fromCell !== "Z") say("まっくらで 何も 見えない……", 1800);
+  // あかり（ほしあかり・ランタン）が あれば ダークゾーンの 中も うっすら 見える（js/dungeon.js の applyFog）
+  const lit = state.flags.starlight || state.party.some(c => alive(c) && c.sight > 0);
+  if (cell === "Z" && fromCell !== "Z") say(lit ? "まっくらだが、あかりで うっすら 見える……" : "まっくらで 何も 見えない……", 1800);
   if (cell !== "Z" && fromCell === "Z") say("暗やみを ぬけた。", 1400);
   // ダメージ床（P）：1歩ごとに 生きている 仲間の HPが 減る（1より 下には ならない）。そのあと ふつうに 敵と 出会う ことも ある
   if (cell === "P") damageFloor(map);

@@ -8,13 +8,17 @@ import { esc } from "./util.js";
 export const BACK = "__back__";
 
 /* ---------- ダンジョン画面の一言メッセージ ---------- */
-let msgTimer = 0;
+let msgTimer = 0, msgSeq = 0;
 export function say(text, ms = 1400) {
   const el = document.getElementById("msg");
   el.textContent = text;
   el.classList.add("show");
   clearTimeout(msgTimer);
-  msgTimer = setTimeout(() => el.classList.remove("show"), ms);
+  // 消す 時間は 画面に 出てから 数える（塔に 入った 直後などは 3Dの 準備で しばらく 画面が 描かれず、出ない うちに 消えて しまう ため）
+  const id = ++msgSeq;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (id === msgSeq) msgTimer = setTimeout(() => el.classList.remove("show"), ms);
+  }));
 }
 
 /* ---------- パネル（街・キャンプなどの窓） ---------- */
